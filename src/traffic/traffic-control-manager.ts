@@ -13,6 +13,7 @@ import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import type { Milliseconds } from 'ootk';
+import { findCarrierOverlap, type UplinkCarrier, uplinkCarriers } from './uplink-carriers';
 
 /** Tolerance in degrees for determining if antenna is pointing at satellite */
 const POINTING_TOLERANCE_DEG = 2;
@@ -45,6 +46,27 @@ export interface HandoverReadiness {
   hasCarrierLock: boolean;
   /** Current C/N ratio in dB (null if not locked) */
   cnRatio_dB: number | null;
+  /** What is not ready, for the operator. Null when ready, and at stations whose amplifier has no warm-up. */
+  notReadyReason?: string | null;
+}
+
+/**
+ * What keeps a station's transmit chain from taking traffic. The transfer itself unmutes the converter and enables the
+ * amplifier, so those may still be off. Only stations whose amplifier has a warm-up are held to this.
+ */
+function getTransmitNotReadyReasons(gs: GroundStation): string[] {
+  const frontEnd = gs.rfFrontEnds[0];
+  if (!frontEnd?.hpaWarmupS) return [];
+
+  const reasons: string[] = [];
+  const { buc } = frontEnd.state;
+  const hpaReason = frontEnd.hpaModule.getNotReadyReason();
+  if (hpaReason) reasons.push(hpaReason);
+  if (!buc.isPowered) reasons.push('BUC power is off');
+  else if (!buc.isExtRefLocked) reasons.push('BUC is not locked to the reference');
+  if (frontEnd.modemCarriers(false).length === 0) reasons.push('TX modem is not transmitting');
+
+  return reasons;
 }
 
 /**
@@ -157,6 +179,9 @@ export class TrafficControlManager {
       targetStationId,
     });
 
+    const { notReadyReason } = this.checkStationReadiness(targetStationId, satelliteId);
+    if (notReadyReason) this.logHandover_(`Handover not available yet, ${notReadyReason}`);
+
     return true;
   }
 
@@ -205,6 +230,14 @@ export class TrafficControlManager {
     const ownership = this.trafficOwnership_.get(satelliteId);
     if (!ownership) return false;
     if (!ownership.isHandoverInProgress) return false;
+    // The equipment decides now: the ready flag is as old as the last step
+    const target = ownership.handoverTargetStationId ? this.findStation_(ownership.handoverTargetStationId) : undefined;
+    const reasons = target ? getTransmitNotReadyReasons(target) : [];
+    if (reasons.length > 0) {
+      this.logHandover_(`Handover refused, ${ownership.handoverTargetStationId}: ${reasons.join('; ')}`);
+
+      return false;
+    }
     if (!ownership.sourceStationReady || !ownership.targetStationReady) return false;
 
     const previousOwner = ownership.owningGroundStationId;
@@ -299,9 +332,16 @@ export class TrafficControlManager {
     const hasCarrierLock = signalInfo?.hasLock ?? false;
     const linkMargin = (cnRatio ?? -Infinity) - TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
 
+    const hasMargin = (cnRatio ?? 0) >= TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB;
+    const hasWarmup = Boolean(gs.rfFrontEnds[0]?.hpaWarmupS);
+    const reasons = getTransmitNotReadyReasons(gs);
+    if (!hasCarrierLock) reasons.push('no receive carrier lock');
+    else if (!hasMargin) reasons.push(`receive C/N is under ${TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB} dB`);
+
     return {
       groundStationId,
-      isReady: hasCarrierLock && (cnRatio ?? 0) >= TrafficControlManager.MIN_HANDOVER_CN_RATIO_DB,
+      isReady: reasons.length === 0,
+      notReadyReason: hasWarmup && reasons.length > 0 ? `${groundStationId}: ${reasons.join('; ')}` : null,
       linkMargin_dB: linkMargin,
       hasCarrierLock,
       cnRatio_dB: cnRatio,
@@ -335,7 +375,8 @@ export class TrafficControlManager {
   }
 
   /**
-   * Check for dual transmission violation (multiple ground stations transmitting to same satellite)
+   * Check for dual transmission violation: two ground stations whose carriers overlap in frequency at the same satellite,
+   * on the same polarization. Separate frequencies or opposite polarizations are normal shared use.
    * Emits DUAL_TRANSMISSION_VIOLATION event if detected (only once per violation)
    */
   private checkDualTransmission_(): void {
@@ -350,24 +391,27 @@ export class TrafficControlManager {
       if (!satellite) continue;
 
       // Find all ground stations transmitting to this satellite
-      const transmittingStations: string[] = [];
+      const transmitting: { id: string; carriers: UplinkCarrier[] }[] = [];
 
       for (const gs of sim.groundStations) {
         // A LEO sits at a different az/el from each site
         const view = satellite instanceof OrbitalSatellite ? satellite.geometryFor(observerFromLocation(gs.state.location)) : satellite;
         if (this.isTransmittingToSatellite_(gs, view.az, view.el)) {
-          transmittingStations.push(gs.state.id);
+          transmitting.push({ id: gs.state.id, carriers: uplinkCarriers(gs) });
         }
       }
 
-      // If more than one station is transmitting, emit violation
-      if (transmittingStations.length > 1) {
+      const pairs = transmitting.flatMap((second, i) => transmitting.slice(0, i).map((first) => ({ first, second })));
+      for (const { first, second } of pairs) {
+        const overlap = findCarrierOverlap(first.carriers, second.carriers);
+        if (!overlap) continue;
         this.dualTransmissionViolationEmitted_ = true;
 
         EventBus.getInstance().emit(Events.DUAL_TRANSMISSION_VIOLATION, {
           satelliteNoradId: satId,
-          groundStation1Id: transmittingStations[0],
-          groundStation2Id: transmittingStations[1],
+          groundStation1Id: first.id,
+          groundStation2Id: second.id,
+          overlap,
           detectedAt: SimClock.nowMs(),
         });
 
@@ -390,10 +434,20 @@ export class TrafficControlManager {
     const rfFrontEnd = gs.rfFrontEnds[0];
     if (!rfFrontEnd) return;
 
+    rfFrontEnd.hpaModule.withdrawEnableRequest?.();
     // Turn off HPA first
     if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.handleHpaToggle();
-      this.logHandover_('HPA disabled (handover)', groundStationId, 'RF FE');
+      // An amplifier without power refuses the toggle; clear its enable, or the output returns with the power
+      if (!rfFrontEnd.hpaModule.state.isPowered) {
+        rfFrontEnd.hpaModule.state.isHpaEnabled = false;
+        rfFrontEnd.hpaModule.state.isHpaSwitchEnabled = false;
+      }
+      if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
+        this.logHandover_('HPA disable refused (handover): the amplifier is in Local', groundStationId, 'RF FE');
+      } else {
+        this.logHandover_('HPA disabled (handover)', groundStationId, 'RF FE');
+      }
     }
 
     // Then mute BUC
@@ -430,8 +484,11 @@ export class TrafficControlManager {
       this.logHandover_('BUC output UNMUTED (handover)', groundStationId, 'RF FE');
     }
 
-    // Then turn on HPA
-    if (!rfFrontEnd.hpaModule.state.isHpaEnabled) {
+    // Then turn on HPA, unless the rack has control of it or it has tripped
+    const refusal = (rfFrontEnd.isHpaLocal ? rfFrontEnd.hpaModule.getControlBlockReason() : null) ?? rfFrontEnd.hpaModule.tripBlockReason;
+    if (refusal) {
+      this.logHandover_(`HPA enable refused (handover): ${refusal}`, groundStationId, 'RF FE');
+    } else if (!rfFrontEnd.hpaModule.state.isHpaEnabled) {
       rfFrontEnd.hpaModule.state.isHpaSwitchEnabled = false; // Ensure switch is off before toggling
       rfFrontEnd.hpaModule.handleHpaToggle();
       if (rfFrontEnd.hpaModule.state.isHpaEnabled) {
@@ -446,6 +503,10 @@ export class TrafficControlManager {
    */
   private logHandover_(message: string, stationId?: string, system = 'HANDOVER'): void {
     EventAutoLogger.getInstance().logAction(message, system, stationId);
+  }
+
+  private findStation_(stationId: string): GroundStation | undefined {
+    return SimulationManager.getInstance().groundStations.find((g) => g.state.id === stationId);
   }
 
   /** Main update loop - monitors link quality during handover */

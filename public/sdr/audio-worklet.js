@@ -9,6 +9,22 @@
 
 const HALF_TAPS = 8;
 const PHASES = 128;
+/** Blocks of audio held at least, so that one block may come a whole block late. */
+const HOLD_BLOCKS = 2;
+/** After a gap the amount held grows by this factor, up to LEARNED_MAX_MS. */
+const GAP_GROWTH = 1.5;
+/** Three blocks at 1 MS/s, 131 ms each. More would be heard as a slow receiver. */
+const LEARNED_MAX_MS = 400;
+/** Hold this much more than the longest wait between two blocks */
+const WAIT_MARGIN_MS = 30;
+/** Quiet for this long: give back what was learned, this many ms each second */
+const FORGET_AFTER_MS = 120_000;
+const FORGET_MS_PER_S = 0.5;
+/** A burst may carry this many blocks above the target before the oldest audio is dropped */
+const BURST_BLOCKS = 2.2;
+/** Blocks and incidents kept to find out where a wait came from */
+const TRACE_BLOCKS = 6;
+const MAX_INCIDENTS = 8;
 
 /** Windowed-sinc interpolation table: PHASES + 1 rows of 2 * HALF_TAPS taps, each row summing to 1. */
 function sincTable(cutoff) {
@@ -41,9 +57,12 @@ export class ElasticBuffer {
    */
   constructor(o) {
     this.outputRateHz = o.outputRateHz;
-    // 65 ms: two 16.4 ms blocks of margin under the lowest level in steady state. A 45 ms target left about 30 ms,
+    // Least amount to hold (see holdMs). 65 ms: two 16.4 ms blocks of margin under the lowest level in steady state. A 45 ms target left about 30 ms,
     // and one 28 ms dropout was measured when the browser opened another window.
     this.targetMs = o.targetMs ?? 65;
+    /** Amount to hold learned from gaps in this session, ms. 0 until the first gap. */
+    this.learnedMs = 0;
+    this.lastWaitMs = null;
     /** Trim back to the target when this much more than the target is buffered. */
     this.maxExtraMs = o.maxExtraMs ?? 150;
     this.capacityS = o.capacityS ?? 2;
@@ -73,6 +92,10 @@ export class ElasticBuffer {
     this.arrivalGapMaxMs = 0;
     this.lastSourceMs = null;
     this.lastArrivalMs = null;
+    /** The last blocks, and copies of that list from when the audio ran dry or was trimmed */
+    this.trace = [];
+    this.incidents = [];
+    this.isDry = false;
     this.underruns = 0;
     this.overruns = 0;
     this.droppedSamples = 0;
@@ -88,6 +111,44 @@ export class ElasticBuffer {
   /** Audio waiting to be played, ms. */
   get occupancyMs() {
     return this.inputRateHz ? ((this.written - this.pos) / this.inputRateHz) * 1000 : 0;
+  }
+
+  /**
+   * Amount of audio to hold now, ms. The simulated USB radio delivers 54.6 ms or more at a time: a 65 ms target would leave
+   * only half a block of margin, so the target follows the block length, and grows after a gap on a computer that is too busy.
+   */
+  get holdMs() {
+    return Math.max(this.targetMs, HOLD_BLOCKS * this.lastBlockMs, this.learnedMs);
+  }
+
+  /** More than this above the target is dropped, ms */
+  get extraMs() {
+    return Math.max(this.maxExtraMs, BURST_BLOCKS * this.lastBlockMs);
+  }
+
+  /**
+   * Learn from the wait before this block. The wait itself says how much to hold, so one gap is enough, and a wait that
+   * was only just covered counts before it is ever heard.
+   */
+  learn(waitMs, atMs) {
+    const needMs = Math.min(LEARNED_MAX_MS, waitMs + WAIT_MARGIN_MS);
+    if (needMs >= this.holdMs) {
+      this.learnedMs = needMs;
+      this.lastWaitMs = atMs;
+    } else if (this.learnedMs > 0) {
+      this.lastWaitMs ??= atMs;
+      if (atMs - this.lastWaitMs > FORGET_AFTER_MS) {
+        this.learnedMs = Math.max(0, this.learnedMs - (FORGET_MS_PER_S * waitMs) / 1000);
+      }
+    }
+  }
+
+  /** Keep the way of the last blocks */
+  note(kind) {
+    if (this.incidents.length === MAX_INCIDENTS) {
+      this.incidents.shift();
+    }
+    this.incidents.push({ kind, holdMs: this.holdMs, blocks: [...this.trace] });
   }
 
   setInputRate(rateHz) {
@@ -109,6 +170,9 @@ export class ElasticBuffer {
     this.integral = 0;
     this.correction = 0;
     this.draining = false;
+    this.learnedMs = 0;
+    this.lastWaitMs = null;
+    this.lastArrivalMs = null;
     this.probes.length = 0;
   }
 
@@ -125,7 +189,7 @@ export class ElasticBuffer {
    * @param {Float32Array} samples mono audio at rateHz
    * @param {number} rateHz
    * @param {boolean} afterBreak these samples do not follow the previous ones
-   * @param {{ arrivedAtMs: number, blockMs: number } | null} meta
+   * @param {{ arrivedAtMs: number, blockMs: number, atMs?: number, seq?: number, startedAtMs?: number, sentAtMs?: number } | null} meta
    */
   push(samples, rateHz, afterBreak, meta) {
     this.setInputRate(rateHz);
@@ -157,28 +221,43 @@ export class ElasticBuffer {
       if (!afterBreak && this.lastSourceMs !== null && Number.isFinite(meta.arrivedAtMs)) {
         this.sourceGapMaxMs = Math.max(this.sourceGapMaxMs, meta.arrivedAtMs - this.lastSourceMs);
       }
+      this.lastBlockMs = meta.blockMs;
       if (!afterBreak && this.lastArrivalMs !== null && Number.isFinite(meta.atMs)) {
-        this.arrivalGapMaxMs = Math.max(this.arrivalGapMaxMs, meta.atMs - this.lastArrivalMs);
+        const waitMs = meta.atMs - this.lastArrivalMs;
+        this.arrivalGapMaxMs = Math.max(this.arrivalGapMaxMs, waitMs);
+        this.learn(waitMs, meta.atMs);
       }
       this.lastSourceMs = Number.isFinite(meta.arrivedAtMs) ? meta.arrivedAtMs : null;
       this.lastArrivalMs = Number.isFinite(meta.atMs) ? meta.atMs : null;
-      this.lastBlockMs = meta.blockMs;
+      // The first three times are on the workers' clock, `atMs` on the sound card's
+      const { seq, arrivedAtMs, startedAtMs, sentAtMs, atMs } = meta;
+      const step = { seq, arrivedAtMs, startedAtMs, sentAtMs, atMs, occupancyMs: this.occupancyMs };
+      this.trace.push(step);
+      // The block that came too late is the one that explains it
+      if (this.isDry) {
+        this.incidents.at(-1)?.blocks.push(step);
+        this.isDry = false;
+      }
+      if (this.trace.length > TRACE_BLOCKS) {
+        this.trace.shift();
+      }
       this.probes.push({ at: start, arrivedAtMs: meta.arrivedAtMs, blockMs: meta.blockMs });
       if (this.probes.length > 16) {
         this.probes.shift();
       }
     }
     const occ = this.occupancyMs;
-    if (occ > this.targetMs + this.maxExtraMs) {
+    if (occ > this.holdMs + this.extraMs) {
       // Far too much buffered (the sound card stalled, or audio arrived in a burst): drop the oldest, keep the target
-      const keep = Math.round((this.targetMs / 1000) * rateHz);
+      const keep = Math.round((this.holdMs / 1000) * rateHz);
       const drop = Math.floor(this.written - this.pos) - keep;
       if (drop > 0) {
         this.pos += drop;
         this.overruns++;
+        this.note('trim');
         this.droppedSamples += drop;
         this.fadeInLeft = Math.round(this.outputRateHz * 0.003);
-        this.smoothedMs = this.targetMs;
+        this.smoothedMs = this.holdMs;
       }
     }
     if (this.state === 'idle') {
@@ -212,9 +291,10 @@ export class ElasticBuffer {
       return;
     }
     const occNow = this.occupancyMs;
+    const holdMs = this.holdMs;
     if (this.state === 'filling') {
       // Start a little above the target: blocks arrive in lumps and the level sags by one lump before the next
-      if (occNow < this.targetMs + this.lastBlockMs / 2) {
+      if (occNow < holdMs + this.lastBlockMs / 2) {
         out.fill(0);
         this.framesSilent += n;
 
@@ -222,19 +302,19 @@ export class ElasticBuffer {
       }
       // Lumps can carry the level well past that threshold. Skip the excess, so playback starts at the level the
       // loop will hold and latency does not depend on how the first blocks happened to arrive.
-      const startAt = this.written - ((this.targetMs + this.lastBlockMs / 2) / 1000) * rate;
+      const startAt = this.written - ((holdMs + this.lastBlockMs / 2) / 1000) * rate;
       if (startAt > this.pos) {
         this.pos = startAt;
       }
       this.state = 'playing';
-      this.smoothedMs = this.targetMs;
+      this.smoothedMs = holdMs;
       this.integral = 0;
       this.fadeInLeft = Math.round(this.outputRateHz * 0.003);
     }
     // Rate control: hold the smoothed level at the target with a slow proportional-integral loop
     const dt = n / this.outputRateHz;
     this.smoothedMs += (occNow - this.smoothedMs) * Math.min(1, dt / 1.0);
-    const error = (this.smoothedMs - this.targetMs) / 1000;
+    const error = (this.smoothedMs - holdMs) / 1000;
     this.integral = Math.max(-0.001, Math.min(0.001, this.integral + 0.0008 * error * dt));
     this.correction = Math.max(-0.003, Math.min(0.003, 0.04 * error + this.integral));
     const step = (rate / this.outputRateHz) * (1 + this.correction);
@@ -296,6 +376,10 @@ export class ElasticBuffer {
       out.fill(0, i);
       this.framesSilent += n - i;
       this.underruns++;
+      this.note('dry');
+      this.isDry = true;
+      this.learnedMs = Math.min(LEARNED_MAX_MS, holdMs * GAP_GROWTH);
+      this.lastWaitMs = null;
       this.state = 'filling';
       this.pos = this.written;
       this.probes.length = 0;
@@ -317,7 +401,7 @@ export class ElasticBuffer {
       occupancyMinMs: this.occN ? this.occMin : this.occupancyMs,
       occupancyMeanMs: this.occN ? this.occSum / this.occN : this.occupancyMs,
       occupancyMaxMs: this.occN ? this.occMax : this.occupancyMs,
-      targetMs: this.targetMs,
+      targetMs: this.holdMs,
       correctionPpm: this.state === 'playing' ? this.correction * 1e6 : 0,
       underruns: this.underruns,
       overruns: this.overruns,
@@ -327,6 +411,7 @@ export class ElasticBuffer {
       breaksFaded: this.breaksFaded,
       sourceGapMaxMs: this.sourceGapMaxMs,
       arrivalGapMaxMs: this.arrivalGapMaxMs,
+      incidents: this.incidents,
       probe: this.probe,
       frame,
     };
@@ -352,7 +437,7 @@ if (typeof registerProcessor === 'function') {
           m.port.onmessage = (e) => {
             const a = e.data;
             if (a.type === 'audio') {
-              this.buffer.push(a.samples, a.rateHz, a.afterBreak, { arrivedAtMs: a.arrivedAtMs, blockMs: a.blockMs, atMs: currentTime * 1000 });
+              this.buffer.push(a.samples, a.rateHz, a.afterBreak, { ...a, samples: undefined, atMs: currentTime * 1000 });
             } else if (a.type === 'flush') {
               this.buffer.flush();
             }

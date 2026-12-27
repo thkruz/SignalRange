@@ -1,36 +1,11 @@
 /**
- * @file radio-kinds - What each supported USB radio is and can do, as data
- * @description The engine and the controls ask this table instead of assuming a HackRF. Pure: no browser or driver
- * imports, so the I/O worker, the page and the tests all read the same facts. Receive only.
+ * @file radio-kinds - What each simulated receiver is and can do, as data
+ * @description The engine and the controls ask this table. Pure, so the I/O worker, the page and the tests all read the
+ * same facts. 'hackrf' is the simulated wideband receiver, 'rtlsdr' the simulated USB SDR. Receive only.
  */
 
 export type RadioKind = 'hackrf' | 'rtlsdr';
 export type WireFormat = 'cs8' | 'cu8';
-
-export interface UsbId {
-  vendorId: number;
-  productId: number;
-}
-
-export const HACKRF_USB_ID: UsbId = { vendorId: 0x1d50, productId: 0x6089 };
-/** RTL2832U boards: the generic one and the one many dongles report. Same as the driver's RTLSDR_USB_FILTERS. */
-export const RTLSDR_USB_IDS: readonly UsbId[] = [
-  { vendorId: 0x0bda, productId: 0x2838 },
-  { vendorId: 0x0bda, productId: 0x2832 },
-];
-/** Everything the browser's USB chooser offers. */
-export const SDR_USB_FILTERS: readonly UsbId[] = [HACKRF_USB_ID, ...RTLSDR_USB_IDS];
-
-/** Which driver a USB device needs, or null when it is not a radio this program supports. */
-export function detectRadioKind(id: UsbId): RadioKind | null {
-  if (id.vendorId === HACKRF_USB_ID.vendorId && id.productId === HACKRF_USB_ID.productId) {
-    return 'hackrf';
-  }
-
-  return RTLSDR_USB_IDS.some((r) => r.vendorId === id.vendorId && r.productId === id.productId) ? 'rtlsdr' : null;
-}
-
-export const usbIdsFor = (kind: RadioKind): readonly UsbId[] => (kind === 'hackrf' ? [HACKRF_USB_ID] : RTLSDR_USB_IDS);
 
 /** R820T2 gain steps in dB (rftk RTLSDR_R820T_GAINS_DB). The control offers these plus Auto. */
 export const RTL_GAIN_STEPS_DB: readonly number[] = [
@@ -44,7 +19,6 @@ export interface RateRange {
 
 export interface RadioCapabilities {
   kind: RadioKind;
-  name: string;
   wireFormat: WireFormat;
   /** Valid sample rates, Hz, as ranges. */
   sampleRateRanges: readonly RateRange[];
@@ -55,14 +29,11 @@ export interface RadioCapabilities {
   /** Fraction of the sample rate that is usable bandwidth. */
   usableFraction: number;
   gain: { model: 'lna-vga' } | { model: 'tuner-steps'; stepsDb: readonly number[]; canAuto: true };
-  /** Whether the driver counts lost samples itself. */
-  exactLossCounts: boolean;
 }
 
 export const RADIO_CAPABILITIES: Record<RadioKind, RadioCapabilities> = {
   hackrf: {
     kind: 'hackrf',
-    name: 'HackRF One',
     wireFormat: 'cs8',
     sampleRateRanges: [{ minHz: 2_000_000, maxHz: 20_000_000 }],
     defaultSampleRateHz: 8_000_000,
@@ -70,11 +41,9 @@ export const RADIO_CAPABILITIES: Record<RadioKind, RadioCapabilities> = {
     tuning: { minHz: 1_000_000, maxHz: 6_000_000_000 },
     usableFraction: 0.84,
     gain: { model: 'lna-vga' },
-    exactLossCounts: false,
   },
   rtlsdr: {
     kind: 'rtlsdr',
-    name: 'RTL-SDR',
     wireFormat: 'cu8',
     sampleRateRanges: [
       { minHz: 225_001, maxHz: 300_000 },
@@ -86,7 +55,6 @@ export const RADIO_CAPABILITIES: Record<RadioKind, RadioCapabilities> = {
     tuning: { minHz: 24_000_000, maxHz: 1_766_000_000 },
     usableFraction: 0.8,
     gain: { model: 'tuner-steps', stepsDb: RTL_GAIN_STEPS_DB, canAuto: true },
-    exactLossCounts: false,
   },
 };
 
@@ -146,22 +114,8 @@ export function convertToFloat(format: WireFormat, bytes: Uint8Array, out: Float
   }
 }
 
-const KERBEROS_NAME = 'KerberosSDR';
-
-/** What the UI calls a radio: "KerberosSDR tuner 2" for a KerberosSDR serial 001..004, else product name and serial. */
-export function radioIdentity(device: { productName?: string | null; serialNumber?: string | null }, kind: RadioKind = 'rtlsdr'): string {
-  const name = device.productName?.trim() || capabilitiesFor(kind).name;
-  const serial = device.serialNumber?.trim() ?? '';
-  const tuner = /^00([1-4])$/u.exec(serial);
-  if (name === KERBEROS_NAME && tuner) {
-    return `${KERBEROS_NAME} tuner ${tuner[1]}`;
-  }
-
-  return serial ? `${name} ${kind === 'hackrf' ? serial.slice(-8) : serial}` : name;
-}
-
 /**
- * Starting tuner gain for an RTL-SDR, dB (a table step). Not 'auto': with an antenna near broadcast FM the tuner's own
+ * Starting tuner gain for the USB SDR, dB (a table step). Not 'auto': with an antenna near broadcast FM the tuner's own
  * gain control drove 32 % of samples to full scale on a KerberosSDR (the native tools clip the same way), while a
  * lower step stays clean. Not 19.7 either: on a V3 with a quarter-wave antenna a strong local station reached full
  * scale at that step (bench check, 2026-12-18), and the simulated radio's strongest local does the same. The user can

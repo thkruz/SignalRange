@@ -46,21 +46,22 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * on the 1370 MHz SAR-2 carrier, BUC muted. GW-01 is the shared default.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0689: Knowledge of network systems management principles and tools
- *   - T0129: Coordinate and manage system operations schedules
  *   - K0737: Knowledge of network operations planning
  *
  * Supporting Codes:
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** SH-02 as Fiona left it: stowed south, modem on SAR-2, BUC muted. Deep clone, never spread. */
@@ -81,7 +82,7 @@ shetlandDebut.rfFrontEnds[0].buc = { ...shetlandDebut.rfFrontEnds[0].buc, isMute
 export const natsEuScenario5Data: ScenarioData = {
   id: 'nats-eu-scenario5',
   url: 'nats-eu/scenarios/nats-eu-scenario5',
-  imageUrl: 'nats-eu/5/card.png',
+  imageUrl: 'nats-eu/5/card.webp',
   number: 5,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -189,7 +190,7 @@ export const natsEuScenario5Data: ScenarioData = {
     // ============================================================
     {
       id: 'galway-dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Sweep the home board first. Open the GW-01 dashboard and confirm which alarms are active.',
       groundStation: 'GW-01',
@@ -259,7 +260,7 @@ export const natsEuScenario5Data: ScenarioData = {
     // ============================================================
     {
       id: 'allocate-galway',
-      nice: ['T0129', 'K0689', 'S0421'],
+      nice: ['K0689', 'S0421'],
       title: 'Allocate the Galway Contacts',
       description:
         'On the Contact Plan console, assign the two Galway contacts, SAR-1 (28 degree pass) and SAR-2 (25 degree pass), to GW-01. Those are the passes this site has worked all week, and Galway keeps them.',
@@ -293,7 +294,7 @@ export const natsEuScenario5Data: ScenarioData = {
     },
     {
       id: 'hand-shetland-the-overlaps',
-      nice: ['T0129', 'K0737'],
+      nice: ['K0737'],
       title: 'Hand Shetland the Overlaps',
       description: "The two remaining contacts overlap the ones Galway is working, so Galway can't take them as well. Give both to SH-02, which is what a second site is for.",
       groundStation: 'GW-01',
@@ -338,7 +339,7 @@ export const natsEuScenario5Data: ScenarioData = {
     },
     {
       id: 'validate-the-plan',
-      nice: ['T0129', 'K0689'],
+      nice: ['K0689'],
       title: 'Validate the Contact Plan',
       description: 'Check that every contact is allocated and no site is double-booked. The plan status should then read DECONFLICTED, and you can publish it to Fiona.',
       groundStation: 'GW-01',
@@ -468,7 +469,7 @@ export const natsEuScenario5Data: ScenarioData = {
     },
     {
       id: 'shetland-rx-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Shetland Receiver',
       description:
         'Fiona left modem 1 on the 1370 MHz SAR-2 carrier after her last acceptance run. Retune it to 1414 MHz for SAR-1, then put the analyzer on the 1389 MHz beacon with a 2 MHz span.',
@@ -485,7 +486,7 @@ export const natsEuScenario5Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1389 MHz',
+          description: 'SH-02 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -586,7 +587,7 @@ export const natsEuScenario5Data: ScenarioData = {
     },
     {
       id: 'read-shetland-peak',
-      nice: ['K0740', 'K0773'],
+      nice: ['K0740', 'K0773', 'T0153'],
       title: 'Read the Shetland Peak',
       description:
         'Around 14:04:42 the bird peaks at 24 degrees, 860 km from Shetland. Confirm C/N of 9 dB or better at the top of the pass, then compare it with what Galway gets from the same bird.',
@@ -628,7 +629,7 @@ export const natsEuScenario5Data: ScenarioData = {
     // ============================================================
     {
       id: 'hand-back-to-galway',
-      nice: ['S0421', 'K0773', 'T0129'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Hand Back and Retune Galway',
       description:
         'Shetland sets at 14:08, and then Fiona takes her console back. Select GW-01, retune modem 1 to the 1370 MHz SAR-2 carrier, put the analyzer on its 1397 MHz beacon and point the tracker at azimuth 130, elevation 5 degrees, where SAR-2 comes up. SAR-2 clears the mask at 14:18.',
@@ -652,7 +653,7 @@ export const natsEuScenario5Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1397 MHz',
+          description: 'GW-01 Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -672,7 +673,7 @@ export const natsEuScenario5Data: ScenarioData = {
     // ============================================================
     {
       id: 'acquire-sar2-galway',
-      nice: ['S0421', 'K1032', 'T0153'],
+      nice: ['S0421', 'K1032'],
       title: 'Acquire MERIDIAN-SAR-2',
       description:
         'Turn on program-track for SAR-2 on the GW-01 pedestal, then confirm its 1397 MHz beacon on RX analysis once it clears the mask. Fiona is taking the same bird straight overhead at Shetland.',
@@ -759,7 +760,7 @@ export const natsEuScenario5Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-the-network',
-      nice: ['T1580', 'K0645', 'K0689'],
+      nice: ['K0645', 'K0689'],
       title: 'Log the First Network Day',
       description:
         'Four contacts on the plan, four worked: two by you, one by Charlie and one by Fiona. Write the day into the network log in the form the next planner will need.',
@@ -896,7 +897,7 @@ export const natsEuScenario5Data: ScenarioData = {
       'read-shetland-peak': {
         text: `
         <p>
-          "That's the Shetland peak, about nine point eight at the top. Charlie'll get eleven and he'll mention it, but it's the same bird and we're a hundred kilometres further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
+          "That's the Shetland peak, about nine point eight at the top. Charlie'll get eleven and he'll mention it, but it's the same bird and we're a hundred kilometers further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
         </p>
         `,
         character: Character.FIONA_MACLEOD,

@@ -16,6 +16,7 @@ import type { RepeaterConfig } from './ops/repeater';
 import type { SatLinkConfig } from './ops/satellite-link';
 import type { AntennaKind, AntennaState } from './rf/antenna-model';
 import type { CoaxFault, CoaxTypeId } from './rf/feedline';
+import type { BenchPlaceId } from './ui/bench3d/places';
 
 export const HAM_STATION_SCHEMA = 'c3-tech-v1';
 
@@ -228,4 +229,8 @@ export interface HamStationConfig {
   seatRequiresPowerOff?: boolean;
   /** Free bench wiring: enables the `build.*` and `coax.set` actions */
   build?: BenchBuildConfig;
+  /** The room of the 3D bench; the shack when absent. */
+  bench3d?: BenchPlaceId;
+  /** Antennas that are in the yard: the 3D bench has the end of their lead at the wall plate. For the picture only. */
+  outside3d?: readonly string[];
 }

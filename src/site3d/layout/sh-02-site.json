@@ -1,0 +1,10 @@
+{
+  "name": "Shetland",
+  "assets": "cctv/sh-02/indoor/",
+  "hasModeledCables": false,
+  "from": "gw-01",
+  "walls": {
+    "ops-room": "#c3d6ea",
+    "room": "#dfe6ea"
+  }
+}

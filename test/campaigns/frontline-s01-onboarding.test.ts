@@ -15,8 +15,6 @@ describe('Frontline S1 onboarding (N4)', () => {
       const rows = objective.conditions.filter((c) => !c.hidden);
       expect(rows.length).toBeGreaterThan(0);
       for (const row of rows) {
-        // The record-baseline and handover rows are filed through the form button, not found in the scene
-        if (objective.id === 's1-record-baseline' || objective.id === 's1-hand-over-post') continue;
         expect(row.next, `${objective.id}: ${row.description}`).toBeTruthy();
       }
     }
@@ -24,7 +22,7 @@ describe('Frontline S1 onboarding (N4)', () => {
 
   it('introduces the laptop, cable run and tent control on the objective that first needs them', () => {
     const start = frontlineScenario1Data.dialogClips?.objectivesOnStart ?? {};
-    expect(start['s1-identify-equipment']?.text).toMatch(/tent control/iu);
+    expect(start['s1-identify-equipment']?.text).toMatch(/tent door/iu);
     expect(start['s1-check-condition']?.text).toMatch(/cable run/iu);
     expect(start['s1-establish-connection']?.text).toMatch(/laptop/iu);
   });

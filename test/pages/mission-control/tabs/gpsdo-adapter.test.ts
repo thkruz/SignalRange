@@ -251,6 +251,17 @@ describe('GPSDOAdapter', () => {
       const display = containerEl.querySelector('#gpsdo-holdover-duration') as HTMLElement;
       expect(display.textContent).toBe('1h 1m 1s');
     });
+
+    it('should count a negative holdover error toward the limit', () => {
+      Object.assign(mockGpsdoModule.state, { isLocked: false, isInHoldover: true, holdoverError: -30 });
+      adapter.update();
+
+      const progress = containerEl.querySelector('#gpsdo-holdover-progress') as HTMLElement;
+      expect(progress.style.width).toBe('75%');
+      expect(progress.className).toContain('bg-danger');
+      expect(containerEl.querySelector('#gpsdo-holdover-ttl')?.textContent).toBe('~6.0 hrs');
+      expect(containerEl.querySelector('#gpsdo-holdover-error')?.textContent).toBe('-30.00 μs');
+    });
   });
 
   describe('dispose', () => {

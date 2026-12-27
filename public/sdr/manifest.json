@@ -2,35 +2,43 @@
   "artifacts": {
     "wasm": {
       "file": "rftk-dsp.wasm",
-      "bytes": 628457,
-      "sha256": "5914198c58db3424cb660fc8d0612dd7b2f47f443e37369027cd6fb2e93936f0"
+      "bytes": 629989,
+      "sha256": "2f8e86f6655e70cdd01f73e59f227d0f038ede1697686e3d7ee88a37d39d6779"
     },
     "wasm-simd": {
       "file": "rftk-dsp-simd.wasm",
-      "bytes": 1009457,
-      "sha256": "96c522ff1d62048bf6549d2452fe14eed3bf92a5fd2b73a7ad8eff23ab6e4f0c"
+      "bytes": 1011131,
+      "sha256": "b0bcac49e7a7941a9e145eaa65a293c02ac415850abfdb49dc905224a05227e8"
     }
   },
   "builtWith": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-  "rftkCommit": "b7dd179e9d797b2382f867d51ab3528a74440091",
+  "rftkCommit": "f4a5ad61782dedbc12c9b7e96ccae94cd0e3b720",
   "source": {
     "repository": "rftk (git submodule lib/rftk)",
-    "commit": "b7dd179e9d797b2382f867d51ab3528a74440091",
-    "commitDate": "2026-12-17T07:04:34-05:00",
+    "commit": "f4a5ad61782dedbc12c9b7e96ccae94cd0e3b720",
+    "commitDate": "2026-12-26T11:02:40-05:00",
     "dirty": false,
     "paths": [
       "crates/rftk-dsp",
       "crates/rftk-dsp-wasm",
       "packages/dsp-wasm/scripts/build.mjs"
     ],
-    "files": 38,
-    "sha256": "6efbf3640c776bf750d7d99acf0fbe8d8981ef9a505893cc0f51af92d8b60542",
+    "files": 40,
+    "sha256": "fafb64199437431c8dbe6ad122267eb2fb38d190d09847bed3c380a69a00f693",
     "cargoLockSha256": "ee15791e1183f7cbb84130598ff8ddec178b3be6650b1ea92a4bd9ebfbfe4ec5"
   },
   "toolchain": {
     "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
-    "rustcVerbose": "rustc was not on PATH when this manifest was written",
-    "cargo": null,
+    "rustcVerbose": [
+      "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "binary: rustc",
+      "commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+      "commit-date: 2026-11-25",
+      "host: x86_64-pc-windows-msvc",
+      "release: 1.100.1",
+      "LLVM version: 23.1.5"
+    ],
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
     "target": "wasm32-unknown-unknown"
   },
   "build": {
@@ -62,5 +70,5 @@
     "Compare the sha256 of packages/dsp-wasm/dist/*.wasm with artifacts.*.sha256 here.",
     "The same checksums were obtained from a second build on the machine that made these files. A build on another host or toolchain version has not been compared and may differ."
   ],
-  "syncedAt": "2026-12-17T12:10:39.259Z"
+  "syncedAt": "2026-12-26T16:03:33.338Z"
 }

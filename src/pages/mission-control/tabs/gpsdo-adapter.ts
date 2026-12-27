@@ -312,10 +312,13 @@ export class GPSDOAdapter {
       }
     }
 
+    // The error can be negative; the limit is on its size
+    const errorSize = Math.abs(state.holdoverError);
+
     // Update holdover progress bar
     const holdoverProgress = this.domCache_.get('holdoverProgress');
     if (holdoverProgress) {
-      const percentage = Math.min(100, (state.holdoverError / 40) * 100);
+      const percentage = Math.min(100, (errorSize / 40) * 100);
       holdoverProgress.style.width = `${percentage}%`;
       // Change color based on severity
       holdoverProgress.classList.remove('bg-success', 'bg-warning', 'bg-danger');
@@ -331,9 +334,9 @@ export class GPSDOAdapter {
     // Update time to limit
     const holdoverTtl = this.domCache_.get('holdoverTtl');
     if (holdoverTtl) {
-      if (isPowered && state.isInHoldover && state.holdoverError < 40) {
+      if (isPowered && state.isInHoldover && errorSize < 40) {
         // Drift rate is ~1.67 μs/hour
-        const remaining = (40 - state.holdoverError) / 1.67;
+        const remaining = (40 - errorSize) / 1.67;
         holdoverTtl.textContent = `~${remaining.toFixed(1)} hrs`;
       } else if (isPowered && state.isInHoldover) {
         holdoverTtl.textContent = 'EXCEEDED';

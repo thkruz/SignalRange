@@ -30,3 +30,20 @@ export function scaleDragging(draggie: Draggabilly, element: HTMLElement, contai
     drag.dragPoint.y = y;
   });
 }
+
+/**
+ * Leave what a finger does inside a window to the page. Draggabilly takes every touch on its box and cancels it, so a
+ * tap on a button or an answer never becomes a click. Call this before Draggabilly is made: only the bar drags then.
+ */
+export function letFingersUse(box: HTMLElement, onTouch: () => void): void {
+  box.addEventListener(
+    'touchstart',
+    (event) => {
+      const target = event.target as Element;
+      if (target.closest('.draggable-box__title-bar') && !target.closest('button')) return;
+      event.stopImmediatePropagation();
+      onTouch();
+    },
+    { passive: true }
+  );
+}

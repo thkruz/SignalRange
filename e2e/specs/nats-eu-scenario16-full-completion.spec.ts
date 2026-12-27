@@ -2,6 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { advanceMissionClockToUtc, waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import {
+  answerPendingQuizFrom,
   answerSystemQuiz,
   assignContact,
   closeWorkingDocumentIfOpen,
@@ -35,14 +36,15 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  *   command window 12:18:20Z - 12:27:20Z
  *   SH-02 MERIDIAN-SAR-2  AOS 12:21:16Z  max el 28.0 at 12:26:05Z  LOS 12:30:51Z
  *
- * Objective flow (20):
+ * Objective flow (21):
  *  1. review-mission-brief          2. resolve-the-slipped-pass     3. galway-reference-check
  *  4. galway-crypto-check           5. galway-uplink-setup          6. preposition-galway-for-sar1
  *  7. shetland-alarm-sweep          8. remove-the-drive             9. confirm-shetland-buc-cooling
  * 10. arm-shetland-for-sar2        11. acquire-sar1-at-galway      12. chain-up-for-the-command
  * 13. command-the-playback         14. command-on-holdover         15. check-the-shetland-pass
  * 16. secure-galway                17. confirm-galway-reference-recovered
- * 18. close-the-shetland-alarm     19. customer-impact             20. actions-and-open-items
+ * 18. close-the-shetland-alarm     19. customer-impact             20. check-the-recovery-drill
+ * 21. actions-and-open-items
  */
 test.describe('nats-eu Scenario 16 Full Completion', () => {
   test.describe.configure({ mode: 'serial' });
@@ -246,6 +248,21 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
     await answerSystemQuiz(page, 'None he can see');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Customer Impact');
+  });
+
+  test('[check-the-recovery-drill] judges the restore drill', async () => {
+    await closeWorkingDocumentIfOpen(page);
+    const answers = [
+      { questionHint: 'Which record is missing', answerText: 'The SH-02 record of the 12:21Z' },
+      { questionHint: 'What is the verdict', answerText: 'Fail: it met the time limit' },
+    ];
+    const first = await answerPendingQuizFrom(page, answers);
+    await answerPendingQuizFrom(
+      page,
+      answers.filter((a) => a.questionHint !== first)
+    );
+    await dismissDialogIfPresent(page);
+    await waitForObjectiveComplete(missionControl, 'Check the Recovery Drill');
   });
 
   test('[actions-and-open-items] writes the actions line and completes', async () => {

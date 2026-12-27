@@ -29,7 +29,7 @@ import { S11_DOWNLINK_MHZ, S11_TONE_HZ, S11_UPLINK_MHZ, s11Station } from './s11
 export const hamTechS11Data: ScenarioData = {
   id: 'ham-tech-s11',
   url: 'ham-sdr/scenarios/ham-tech-s11',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s11.webp',
   number: 11,
   title: 'A Contact Through Space',
   subtitle: 'Prepare a duplexed satellite station, acquire the downlink while receiving only, follow the Doppler shift and complete a grid-square exchange',
@@ -49,7 +49,7 @@ export const hamTechS11Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'read-pass-card',
-        nice: ['K0645'],
+        nice: ['K1032'],
         title: 'Read the Pass Card',
         description:
           'Fill in the pass worksheet: the uplink frequency, the access tone, the Doppler shift on the 145.900 MHz downlink and which way it moves as the satellite rises.',
@@ -58,7 +58,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'prepare-paths',
-        nice: ['K0645'],
+        nice: ['T1567', 'T0431', 'K1032'],
         title: 'Prepare Both Paths',
         description: `Inspect the duplexer. Set the handheld to ${S11_UPLINK_MHZ.toFixed(3)} MHz with the ${S11_TONE_HZ.toFixed(1)} Hz access tone and no more than 2.5 W, and set the SDR to the ${S11_DOWNLINK_MHZ.toFixed(3)} MHz downlink in FM.`,
         points: 15,
@@ -76,7 +76,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'acquire-downlink',
-        nice: ['K0645'],
+        nice: ['K1032'],
         title: 'Acquire the Downlink',
         description: 'Without transmitting, point the Yagi toward the rising satellite, tune the SDR to follow the Doppler shift and copy the satellite beacon.',
         points: 20,
@@ -84,7 +84,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'first-uplink',
-        nice: ['K0645'],
+        nice: ['T1092', 'K1032'],
         title: 'Send a Modest Uplink',
         description:
           'Correct the uplink for Doppler, key a short CQ with your call sign, and keep the SDR on the downlink while you transmit, and hear your own signal come back. The satellite must accept it and the SDR must not be overloaded.',
@@ -97,7 +97,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'follow-doppler',
-        nice: ['K0645'],
+        nice: ['K1032'],
         title: 'Retune for the Changing Shift',
         description: 'Key up again at least 90 seconds later with the uplink retuned so that the satellite receiver sees it within 1.5 kHz of 435.900 MHz.',
         points: 10,
@@ -105,7 +105,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'grid-exchange',
-        nice: ['K0645'],
+        nice: ['K1032', 'K0645'],
         title: 'Exchange Grid Squares',
         description:
           'Call CQ through the satellite. When W0GRD answers with a grid square, reply with your grid and identify with KF0SRT. Your own signal coming back is not the contact.',
@@ -114,7 +114,7 @@ export const hamTechS11Data: ScenarioData = {
       },
       {
         id: 'explain-fading',
-        nice: ['K0645'],
+        nice: ['K1032'],
         title: 'Explain the Fading',
         description: 'Operators often report a satellite signal that rises and falls at a steady rhythm. Pick the cause and the fix on the worksheet.',
         points: 5,

@@ -245,17 +245,29 @@
 }
 .trx-mem { display: flex; align-items: flex-end; gap: 10px; }
 .trx-tag-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* An engraved plate with a screw at each end; the letters are cut through to the white core */
 .trx-tag {
-  width: 9.5rem;
-  padding: 4px 8px;
+  width: 11rem;
+  min-height: 34px;
+  padding: 4px 22px;
   border: 0;
-  border-radius: 3px;
-  background: #efe6cf;
-  color: #26201a;
-  font-family: 'Comic Neue', 'Segoe Print', 'Bradley Hand', cursive;
-  font-size: 1rem;
-  box-shadow: inset 0 1px 2px #0005;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 11px 50%, #d8d4cb 0 1.5px, #8b867c 2px 4px, #0000 4.5px),
+    radial-gradient(circle at calc(100% - 11px) 50%, #d8d4cb 0 1.5px, #8b867c 2px 4px, #0000 4.5px),
+    linear-gradient(#2a2d30, #17191b);
+  color: #f3efe6;
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Liberation Sans Narrow', Arial, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-shadow: 0 -1px 0 #000c;
+  box-shadow: inset 0 1px 0 #ffffff38, inset 0 0 0 1px #00000080, 0 2px 3px #0009;
+  cursor: text;
 }
+.trx-tag::placeholder { color: #a9a69e; font-weight: 400; opacity: 1; }
+.trx-tag:hover { box-shadow: inset 0 1px 0 #ffffff66, inset 0 0 0 1px #ffffff40, 0 2px 3px #0009; }
 .trx-tag:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
 
 /* ---- the desk: mic, call card, heard pad ---- */
@@ -323,7 +335,7 @@
 .trx-pad-lines { font-size: 0.95rem; }
 .trx-pad-lines .badge { font-family: system-ui, sans-serif; }
 
-/* ---- forms: a handheld is held upright with the mic and cards on the desk beside it; a mobile rig is a compact desk box ---- */
+/* ---- forms: a handheld lies beside its mic, call card and notepad; a mobile rig is a compact desk box ---- */
 .trx-room[data-form='handheld'] { flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: clamp(14px, 2vw, 32px); }
 .trx-room[data-form='handheld'] .trx-stage { width: auto; flex: 0 1 auto; min-width: 0; }
 .trx-room[data-form='handheld'] .trx-desk { width: auto; flex: 0 1 auto; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 14px; max-width: 460px; }
@@ -342,9 +354,7 @@
   border-radius: 34px;
 }
 .trx-body[data-form='handheld'] .trx-vfd { min-height: 100px; padding: 6px 16px 8px; }
-.trx-body[data-form='handheld'] .trx-keys { align-content: start; }
 .trx-body[data-form='handheld'] .trx-knobs { grid-template-columns: repeat(4, auto); justify-content: center; gap: 8px 12px; }
-.trx-body[data-form='handheld'] .trx-keys { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'modes pad' 'fn pad'; }
 .trx-body[data-form='handheld'] .trx-sub { padding: 6px 12px 4px; gap: 6px 14px; }
 .trx-body[data-form='handheld'] .trx-knob-main { --trx-k: 150px; }
 .trx-body[data-form='handheld'] .trx-digits { font-size: clamp(2.2rem, 4vw, 3.2rem); }

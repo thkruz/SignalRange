@@ -19,7 +19,7 @@ import { s09Station } from './s09-station';
 export const hamTechS09Data: ScenarioData = {
   id: 'ham-tech-s09',
   url: 'ham-sdr/scenarios/ham-tech-s09',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s09.webp',
   number: 9,
   title: 'Send the Message',
   subtitle: 'Connect a laptop to a radio through an audio and PTT interface, decode a packet, and send a message that the far station acknowledges',
@@ -35,7 +35,7 @@ export const hamTechS09Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'trace-connections',
-        nice: ['K0645'],
+        nice: ['T0431', 'K0787'],
         title: 'Trace the Connections',
         description: 'Inspect the radio lead to the interface, then match receive audio, transmit audio, push-to-talk and the radio lead to the connections that carry them.',
         points: 10,
@@ -48,7 +48,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'fix-receive-input',
-        nice: ['K0645'],
+        nice: ['T0531', 'T1567'],
         title: 'Fix the Receive Input',
         description: "The radio hears the training node but the software does not decode it. Select the interface as the sound input and decode the node's reference packet.",
         points: 15,
@@ -56,7 +56,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'set-transmit-audio',
-        nice: ['K0645'],
+        nice: ['T1567', 'T1092'],
         title: 'Set the Transmit Audio',
         description:
           'Set the output device to the interface, set the transmit level between 4 and 6, and keep notification sounds on the laptop speakers. Then send a short unconnected test frame to confirm a clean transmission.',
@@ -65,7 +65,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'enter-identity',
-        nice: ['K0645'],
+        nice: ['T1567'],
         title: 'Enter Your Station Identity',
         description: 'Enter your call sign KF0SRT, the destination KD0RLY and the path WIDE1-1 in the packet software.',
         points: 10,
@@ -73,7 +73,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'connect-and-send',
-        nice: ['K0645'],
+        nice: ['K0812'],
         title: 'Connect and Send',
         description: 'Connect to KD0RLY and send the message from the exercise card. The window saying "sent" is not enough. Wait for the far station\'s acknowledgment.',
         points: 20,
@@ -81,7 +81,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'recover-lost-frame',
-        nice: ['K0645'],
+        nice: ['T0513', 'K0812'],
         title: 'Recover a Lost Frame',
         description: 'Use the test control to corrupt the next frame, send the message again, and let the software retry until the far station acknowledges it.',
         points: 15,
@@ -89,7 +89,7 @@ export const hamTechS09Data: ScenarioData = {
       },
       {
         id: 'compare-networks',
-        nice: ['K0645'],
+        nice: ['K0812'],
         title: 'Compare the Digital Networks',
         description:
           'Use the reference page to tell position reports, linked voice, Winlink email and mesh networks apart, and answer the two questions about acknowledgments and privileges.',

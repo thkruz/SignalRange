@@ -5,6 +5,7 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { DialogHistoryBox } from '@app/modal/dialog-history-box';
 import { DraggableHtmlBox } from '@app/modal/draggable-html-box';
+import { HintManager } from '@app/modal/hint-manager';
 import { QuizManager } from '@app/modal/quiz-manager';
 import { ObjectivesManager } from '@app/objectives';
 import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
@@ -262,6 +263,8 @@ export class SimulationManager {
     if (SimulationManager.instance_) {
       // Stop the animation loop
       SimulationManager.instance_.isDestroyed_ = true;
+      // What they put on the page and the window would keep the whole mission in memory
+      for (const station of SimulationManager.instance_.groundStations) station.destroy();
       SimulationManager.instance_.scheduler_?.dispose();
       SimulationManager.instance_.unsubscribeClock_?.();
       document.removeEventListener('visibilitychange', SimulationManager.instance_.boundVisibilityHandler_);
@@ -284,6 +287,7 @@ export class SimulationManager {
     // Clean up singleton managers
     ObjectivesManager.destroy();
     QuizManager.destroy();
+    HintManager.destroy();
     EventAutoLogger.destroy();
     OpsLogManager.destroy();
     OpsLogModal.destroy();

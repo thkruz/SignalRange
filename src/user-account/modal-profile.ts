@@ -3,7 +3,8 @@ import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { ModalConfirm } from '@app/engine/ui/modal-confirm';
 import { errorManagerInstance } from '@app/engine/utils/errorManager';
 import { setMenuPause } from '@app/game-menu/menu-pause';
-import { syncManager } from '@app/sync/storage';
+import { loadMissionRuntime } from '@app/mission-runtime';
+import { accountDataHtml, bindAccountData, leaveAfterDelete } from './account-data-panel';
 import { type AchievementProgress, achievementCatalog, evaluateAchievements } from './achievement-catalog';
 import { achievementToast } from './achievement-toast';
 import { Auth } from './auth';
@@ -29,6 +30,8 @@ export class ModalProfile extends DraggableModal {
   private loadGeneration_ = 0;
   private returnFocus_: HTMLElement | null = null;
   private accountId_: string | null = null;
+  private isDeleted_ = false;
+  private isShown_ = false;
 
   private constructor() {
     super(ModalProfile.id, { title: 'Operator profile' });
@@ -54,7 +57,8 @@ export class ModalProfile extends DraggableModal {
       </div>
       <div class="profile-tabs" role="tablist" aria-label="Profile sections">${TABS.map((tab) => `<button type="button" role="tab" id="profile-tab-${tab.id}" aria-controls="profile-panel-${tab.id}" aria-selected="${tab.id === this.activeTab_}" tabindex="${tab.id === this.activeTab_ ? 0 : -1}" data-profile-tab="${tab.id}">${tab.label}</button>`).join('')}</div>
       <div class="profile-status" id="profile-status" role="status"><span>Loading your service record…</span>
-        <button type="button" id="profile-retry" hidden>Retry</button></div>
+        <button type="button" id="profile-retry" hidden>Retry</button>
+        <button type="button" id="profile-status-logout" hidden>Log out</button></div>
       <div class="profile-panels" id="profile-panels" hidden>
         <section role="tabpanel" id="profile-panel-record" aria-labelledby="profile-tab-record" tabindex="0"></section>
         <section role="tabpanel" id="profile-panel-achievements" aria-labelledby="profile-tab-achievements" tabindex="0" hidden>
@@ -76,6 +80,7 @@ export class ModalProfile extends DraggableModal {
           <div class="profile-account-actions"><button type="button" id="logout-btn">Log out</button></div>
           <div class="profile-reset"><h2>Reset service record</h2><p>This removes saved checkpoints, mission progress, and the achievements earned from those results.</p>
             <button type="button" id="clear-progress-btn">Clear progress</button></div>
+          ${accountDataHtml()}
         </section>
       </div>
     </div>`;
@@ -105,12 +110,17 @@ export class ModalProfile extends DraggableModal {
         this.renderAwards_();
       };
     });
-    this.boxEl!.querySelector<HTMLButtonElement>('#logout-btn')!.onclick = () => void this.handleLogout_();
+    for (const id of ['logout-btn', 'profile-status-logout']) this.boxEl!.querySelector<HTMLButtonElement>(`#${id}`)!.onclick = () => void this.handleLogout_();
     this.boxEl!.querySelector<HTMLButtonElement>('#clear-progress-btn')!.onclick = () => this.handleClearProgress_();
     this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!.onclick = () => void this.loadProfile_();
     this.boxEl!.querySelector<HTMLSelectElement>('#profile-achievement-style')!.onchange = (event) => {
       achievementToast.setStyle((event.target as HTMLSelectElement).value === 'card' ? 'card' : 'compact');
     };
+    bindAccountData(
+      this.boxEl!,
+      () => this.accountId_,
+      () => this.showDeleted_()
+    );
     this.boxEl!.addEventListener('keydown', (event) => this.handleKeydown_(event));
     const close = this.boxEl!.querySelector<HTMLElement>('#modal-profile-close')!;
     close.setAttribute('role', 'button');
@@ -135,6 +145,7 @@ export class ModalProfile extends DraggableModal {
     setMenuPause('profile', true);
     this.returnFocus_ = document.activeElement as HTMLElement | null;
     super.open();
+    this.isShown_ = true;
     const achievementStyle = this.boxEl?.querySelector<HTMLSelectElement>('#profile-achievement-style');
     if (achievementStyle) achievementStyle.value = achievementToast.style;
     this.selectTab_(this.activeTab_);
@@ -146,7 +157,9 @@ export class ModalProfile extends DraggableModal {
     setMenuPause('profile', false);
     ++this.loadGeneration_;
     super.close();
+    this.isShown_ = false;
     this.returnFocus_?.focus();
+    if (this.isDeleted_ && this.accountId_) leaveAfterDelete(this.accountId_);
   }
 
   private handleKeydown_(event: KeyboardEvent): void {
@@ -155,9 +168,9 @@ export class ModalProfile extends DraggableModal {
       this.close();
     }
     if (event.key !== 'Tab') return;
-    const focusable = [...this.boxEl!.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]), select:not(:disabled), [tabindex="0"]')].filter(
-      (element) => !element.closest('[hidden]')
-    );
+    const focusable = [
+      ...this.boxEl!.querySelectorAll<HTMLElement>('button:not(:disabled):not([tabindex="-1"]), select:not(:disabled), input:not(:disabled), [tabindex="0"]'),
+    ].filter((element) => !element.closest('[hidden]'));
     const first = focusable[0];
     const last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) {
@@ -186,9 +199,12 @@ export class ModalProfile extends DraggableModal {
     const status = this.boxEl!.querySelector<HTMLElement>('#profile-status')!;
     const panels = this.boxEl!.querySelector<HTMLElement>('#profile-panels')!;
     const retry = this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!;
+    // The usual button is in the panels, which stay hidden when the record does not load
+    const logout = this.boxEl!.querySelector<HTMLButtonElement>('#profile-status-logout')!;
     status.hidden = false;
     panels.hidden = true;
     retry.hidden = true;
+    logout.hidden = true;
     status.querySelector('span')!.textContent = 'Loading your service record…';
     this.setText_('profile-name', 'Loading profile…');
     for (const id of ['profile-initials', 'profile-score', 'profile-completed', 'profile-earned', 'profile-email', 'profile-member-since']) this.setText_(id, '—');
@@ -224,7 +240,29 @@ export class ModalProfile extends DraggableModal {
       this.setText_('profile-name', 'Operator profile');
       status.querySelector('span')!.textContent = 'Your service record could not be loaded. Check your connection and try again.';
       retry.hidden = false;
+      logout.hidden = false;
     }
+  }
+
+  /** Nothing of the old record stays on screen; every way out of the window goes to the start page */
+  private showDeleted_(): void {
+    this.isDeleted_ = true;
+    // Closed while the data was being deleted: a mission would go on without being saved
+    if (!this.isShown_ && this.accountId_) {
+      leaveAfterDelete(this.accountId_);
+      return;
+    }
+    ++this.loadGeneration_;
+    const status = this.boxEl!.querySelector<HTMLElement>('#profile-status')!;
+    const leave = this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!;
+    this.boxEl!.querySelector<HTMLElement>('#profile-panels')!.hidden = true;
+    for (const id of ['profile-score', 'profile-completed', 'profile-earned']) this.setText_(id, '—');
+    status.hidden = false;
+    status.querySelector('span')!.textContent = 'Your SignalRange data is deleted. You are still signed in.';
+    leave.textContent = 'Go to the start page';
+    leave.hidden = false;
+    leave.onclick = () => this.close();
+    leave.focus();
   }
 
   private setText_(id: string, value: string): void {
@@ -265,7 +303,7 @@ export class ModalProfile extends DraggableModal {
   private async performClearProgress_(): Promise<void> {
     try {
       await getUserDataService().deleteAllProgress();
-      await syncManager.clearStorage();
+      await (await loadMissionRuntime()).syncManager.clearStorage();
       window.location.reload();
     } catch (error) {
       errorManagerInstance.error(error as Error, 'Failed to clear progress');

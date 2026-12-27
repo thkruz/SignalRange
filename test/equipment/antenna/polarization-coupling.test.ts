@@ -23,6 +23,7 @@ import { Satellite } from '../../../src/equipment/satellite/satellite';
 import { EventBus } from '../../../src/events/event-bus';
 import { Events } from '../../../src/events/events';
 import { SignalOrigin } from '../../../src/signal-origin';
+import { SimulationManager } from '../../../src/simulation/simulation-manager';
 import type { dBi, dBm, FECType, Hertz, ModulationType, RfFrequency, RfSignal } from '../../../src/types';
 
 vi.mock('../../../src/simulation/simulation-manager', () => ({
@@ -107,6 +108,59 @@ describe('receive polarization coupling from angles', () => {
     // skew 45 / feed 0: both carriers 45 off the port: -3.01 dB each
     expect(receive(45, 0, 'H') - REF_DBM).toBeCloseTo(-3.01, 1);
     expect(receive(45, 0, 'V') - REF_DBM).toBeCloseTo(-3.01, 1);
+  });
+});
+
+describe('rain lowers the isolation between polarizations (rainXpdDb)', () => {
+  const RAIN_MMH = 80;
+
+  /** One downlink through the site's path, the antenna and the splitter: what the splitter's coupling alone did to it */
+  function wet(label: 'H' | 'V', rainMmH: number) {
+    const antenna = new HeadlessAntenna(ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR, { azimuth: 180, elevation: 30, polarization: 0 } as never, 1, 1);
+    antenna.updateRainRate(rainMmH);
+    const signal = { signalId: 'd', frequency: 11.7e9, power: 0, polarization: label, rotation: 0, bandwidth: 1e6 } as unknown as RfSignal;
+    const path = antenna as unknown as { pathArrivals_: (sources: PathSource[]) => PathArrival[]; receive_: (arrival: PathArrival) => RfSignal };
+    const [arrival] = path.pathArrivals_([{ id: 'd', kind: 'space', direction: { azDeg: 180, elDeg: 30 }, rangeKm: 38_000, dopplerFactor: 1, carriers: [signal] }]);
+    const atAntenna = path.receive_(arrival);
+
+    document.body.innerHTML = '<div id="test-root"></div>';
+    EventBus.getInstance().clear(Events.UPDATE);
+    const fe = createRFFrontEnd('test-root');
+    fe.omtModule.state.crossPolIsolation = ISO_DB;
+    (fe.device.omt as unknown as { memory: { unitIsolationDb: number } }).memory.unitIsolationDb = ISO_DB;
+    fe.device.omt.update({
+      rxCarriers: [atAntenna],
+      txCarriers: [],
+      txDistortion: [],
+      antenna: { polarizationDeg: 0, isLoopback: false, isLinearFeed: true, xpdDb: XPD_DB },
+      hpaToFeedLossDb: 0,
+      preLnaLossDb: 0,
+    });
+
+    return { antenna, fe, couplingDb: (fe.omtModule.rxSignalsOut[0].power as number) - (atAntenna.power as number), xpdDb: (atAntenna as { rainXpdDb?: number }).rainXpdDb };
+  }
+
+  // Feed 0, skew 0: the receive port is at 90, so H is the opposite polarization and V the wanted one
+  it('the opposite polarization gets stronger at the splitter output by the rain leakage, the wanted one does not move', () => {
+    const rain = wet('H', RAIN_MMH);
+    const xpdDb = rain.xpdDb as number;
+
+    expect(xpdDb).toBeGreaterThan(10);
+    expect(xpdDb).toBeLessThan(45);
+    expect(rain.couplingDb - wet('H', 0).couplingDb).toBeCloseTo(10 * Math.log10((LEAK_RX + 10 ** (-xpdDb / 10)) / LEAK_RX), 2);
+    expect(wet('V', RAIN_MMH).couplingDb).toBeCloseTo(wet('V', 0).couplingDb, 2);
+  });
+
+  it('the polarization loss in the antenna figures is the coupling of the splitter, in rain too', () => {
+    const { antenna, fe, couplingDb: atSplitterDb } = wet('H', RAIN_MMH);
+    const carrier = { signalId: 'd', frequency: 11.7e9, polarization: 'H', rotation: 0 };
+    const tracked = antenna as unknown as { rfFrontEnd_: unknown; satView_: () => unknown; trackedPolLoss_dB_: (f: number) => number };
+    tracked.rfFrontEnd_ = fe;
+    tracked.satView_ = () => ({ az: 180, el: 30, rotation: 0, txSignal: [carrier] });
+    antenna.state.targetSatelliteId = 1;
+    vi.mocked(SimulationManager.getInstance).mockReturnValueOnce({ getSatByNoradId: () => ({}) } as never);
+
+    expect(-tracked.trackedPolLoss_dB_(11.7e9)).toBeCloseTo(atSplitterDb, 2);
   });
 });
 

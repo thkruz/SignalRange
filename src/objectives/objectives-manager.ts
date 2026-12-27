@@ -35,6 +35,7 @@ import { SecurityConsoleCore } from '@app/security-console/security-console-core
 import { missionNowMs } from '@app/simulation/mission-clock';
 import { SimClock, STEPS_PER_SECOND } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { RoomLog } from '@app/site3d/station/room-log';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
 import { TrafficControlManager } from '@app/traffic/traffic-control-manager';
@@ -57,6 +58,7 @@ import {
   OFF_TAB_NUDGE_SECONDS,
   TAB_HINT_DELAY_SECONDS,
   TimeSkipOffer,
+  UNIT_READ_DWELL_SECONDS,
 } from './objective-types';
 import { escapeWhereText, whereSuffix } from './where-locator';
 import './objectives-manager.css';
@@ -123,6 +125,12 @@ export class ObjectivesManager {
    */
   private readonly evidenceFacts_ = new Map<string, EvidenceFactRegistry>();
 
+  /**
+   * Force complete the current active objective and advance to next, for the developer menu. Absent in production.
+   * @returns true if an objective was completed, false if none available
+   */
+  declare forceCompleteCurrentObjective?: () => boolean;
+
   private constructor(objectives: Objective[], scenarioTimeLimit?: number) {
     this.eventBus_ = EventBus.getInstance();
     this.requiresChange_ = resolveRequiresChange(objectives);
@@ -181,8 +189,33 @@ export class ObjectivesManager {
     // Subscribe to update loop
     this.eventBus_.on(Events.UPDATE, this.boundUpdateHandler_);
 
-    // Developer/E2E hook (same pattern as window.advanceSimClock): dump the
-    // live per-condition evaluation of one objective. The checklist shows only
+    this.installDevHooks_();
+
+    // Subscribe to quiz events for timer control
+    this.eventBus_.on(Events.QUIZ_PASSED, this.boundQuizPassedHandler_);
+    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizCompletedHandler_);
+    // Decisions pause and resume the timers the same way a quiz does
+    this.eventBus_.on(Events.DECISION_GRADED, this.boundDecisionGradedHandler_);
+    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionResolvedHandler_);
+
+    // An open quiz or decision holds every countdown until it is answered or
+    // closed. No reset here: an intro dialog may already hold before this exists.
+    this.eventBus_.on(Events.QUIZ_SHOW, this.boundQuizHoldOn_);
+    this.eventBus_.on(Events.QUIZ_DISMISSED, this.boundQuizHoldOff_);
+    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizHoldOff_);
+    this.eventBus_.on(Events.DECISION_SHOW, this.boundDecisionHoldOn_);
+    this.eventBus_.on(Events.DECISION_DISMISSED, this.boundDecisionHoldOff_);
+    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionHoldOff_);
+
+    // Subscribe to asset selection events for ground-station-selected condition
+    this.eventBus_.on(Events.ASSET_SELECTED, this.boundAssetSelectedHandler_);
+  }
+
+  /** Test and developer hooks. In the production build this does nothing: `pnpm run bundle:hooks` checks it. */
+  private installDevHooks_(): void {
+    if (!__DEV_HOOKS__) return;
+    // window.debugObjective: dump the live per-condition evaluation of one
+    // objective. The checklist shows only
     // the latched result, so a spec that fails on "objective not complete"
     // cannot tell an unmet condition from an unobserved one from a stale
     // render - call window.debugObjective('<id>') to see all three.
@@ -223,24 +256,66 @@ export class ObjectivesManager {
       this.applyTimeSkip(deltaMs);
     };
 
-    // Subscribe to quiz events for timer control
-    this.eventBus_.on(Events.QUIZ_PASSED, this.boundQuizPassedHandler_);
-    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizCompletedHandler_);
-    // Decisions pause and resume the timers the same way a quiz does
-    this.eventBus_.on(Events.DECISION_GRADED, this.boundDecisionGradedHandler_);
-    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionResolvedHandler_);
+    this.forceCompleteCurrentObjective = () => {
+      // Find first active, non-completed, non-failed objective
+      const activeObjective = this.objectiveStates_.find((state) => state.isActive && !state.isCompleted && !state.isFailed);
 
-    // An open quiz or decision holds every countdown until it is answered or
-    // closed. No reset here: an intro dialog may already hold before this exists.
-    this.eventBus_.on(Events.QUIZ_SHOW, this.boundQuizHoldOn_);
-    this.eventBus_.on(Events.QUIZ_DISMISSED, this.boundQuizHoldOff_);
-    this.eventBus_.on(Events.QUIZ_COMPLETED, this.boundQuizHoldOff_);
-    this.eventBus_.on(Events.DECISION_SHOW, this.boundDecisionHoldOn_);
-    this.eventBus_.on(Events.DECISION_DISMISSED, this.boundDecisionHoldOff_);
-    this.eventBus_.on(Events.DECISION_RESOLVED, this.boundDecisionHoldOff_);
+      if (!activeObjective) {
+        return false;
+      }
 
-    // Subscribe to asset selection events for ground-station-selected condition
-    this.eventBus_.on(Events.ASSET_SELECTED, this.boundAssetSelectedHandler_);
+      // Mark all conditions as satisfied and maintenance complete
+      for (const condState of activeObjective.conditionStates) {
+        condState.isSatisfied = true;
+        condState.isMaintenanceComplete = true;
+        condState.satisfiedAt = SimClock.nowMs();
+        condState.observed = true; // a force-completed objective counts as observed
+        condState.changeArmed = true;
+      }
+
+      // Mark objective as complete
+      activeObjective.isCompleted = true;
+      activeObjective.completedAt = SimClock.nowMs();
+      activeObjective.isTimerRunning = false;
+
+      // Collapse the objective
+      this.collapsedObjectiveIds_.add(activeObjective.objective.id);
+
+      // Emit completion event
+      LocatePulse.getInstance().objectiveCompleted(activeObjective.objective);
+      this.eventBus_.emit(Events.OBJECTIVE_COMPLETED, {
+        objectiveId: activeObjective.objective.id,
+        objective: activeObjective.objective,
+        completedAt: activeObjective.completedAt,
+      });
+
+      // Activate dependent objectives
+      this.activateDependentObjectives_(activeObjective.objective.id);
+
+      // Handle freezing objectives - start scenario timer and resume simulated time
+      if (activeObjective.objective.freezesScenarioTimer) {
+        this.scenarioTimerRunning_ = true;
+        this.scenarioStartTime_ = missionNowMs();
+        if (OpsLogManager.isInitialized()) {
+          OpsLogManager.getInstance().resume();
+        }
+        this.eventBus_.emit(Events.SCENARIO_UNLOCKED);
+      }
+
+      // Check if all objectives are complete
+      if (this.areAllObjectivesCompleted()) {
+        this.stopAllTimers();
+        if (OpsLogManager.isInitialized()) {
+          OpsLogManager.getInstance().pause();
+        }
+        this.eventBus_.emit(Events.OBJECTIVES_ALL_COMPLETED, {
+          completedObjectives: this.objectiveStates_,
+          totalTime: this.getElapsedTime(),
+        });
+      }
+
+      return true;
+    };
   }
 
   /**
@@ -306,6 +381,7 @@ export class ObjectivesManager {
    */
   static destroy(): void {
     LocatePulse.destroy();
+    RoomLog.leave();
     if (ObjectivesManager.instance_) {
       ObjectivesManager.instance_.eventBus_.off(Events.UPDATE, ObjectivesManager.instance_.boundUpdateHandler_);
       ObjectivesManager.instance_.eventBus_.off(Events.QUIZ_PASSED, ObjectivesManager.instance_.boundQuizPassedHandler_);
@@ -322,13 +398,15 @@ export class ObjectivesManager {
       CountdownHold.reset();
       ObjectivesManager.instance_.eventBus_.off(Events.ASSET_SELECTED, ObjectivesManager.instance_.boundAssetSelectedHandler_);
 
-      delete (window as unknown as { debugObjective?: unknown }).debugObjective;
-      const hooks = window as unknown as { advanceClock?: (deltaMs: number) => void };
-      if (OpsLogManager.isInitialized()) {
-        const opsLog = OpsLogManager.getInstance();
-        hooks.advanceClock = opsLog.advanceClock.bind(opsLog);
-      } else {
-        delete hooks.advanceClock;
+      if (__DEV_HOOKS__) {
+        delete (window as unknown as { debugObjective?: unknown }).debugObjective;
+        const hooks = window as unknown as { advanceClock?: (deltaMs: number) => void };
+        if (OpsLogManager.isInitialized()) {
+          const opsLog = OpsLogManager.getInstance();
+          hooks.advanceClock = opsLog.advanceClock.bind(opsLog);
+        } else {
+          delete hooks.advanceClock;
+        }
       }
 
       ObjectivesManager.instance_ = null;
@@ -458,72 +536,6 @@ export class ObjectivesManager {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
     return `${mins}:${secs.toString().padStart(2, '0')}`;
-  }
-
-  /**
-   * Force complete the current active objective and advance to next.
-   * Used by developer menu for testing/debugging.
-   * @returns true if an objective was completed, false if none available
-   */
-  forceCompleteCurrentObjective(): boolean {
-    // Find first active, non-completed, non-failed objective
-    const activeObjective = this.objectiveStates_.find((state) => state.isActive && !state.isCompleted && !state.isFailed);
-
-    if (!activeObjective) {
-      return false;
-    }
-
-    // Mark all conditions as satisfied and maintenance complete
-    for (const condState of activeObjective.conditionStates) {
-      condState.isSatisfied = true;
-      condState.isMaintenanceComplete = true;
-      condState.satisfiedAt = SimClock.nowMs();
-      condState.observed = true; // a force-completed objective counts as observed
-      condState.changeArmed = true;
-    }
-
-    // Mark objective as complete
-    activeObjective.isCompleted = true;
-    activeObjective.completedAt = SimClock.nowMs();
-    activeObjective.isTimerRunning = false;
-
-    // Collapse the objective
-    this.collapsedObjectiveIds_.add(activeObjective.objective.id);
-
-    // Emit completion event
-    LocatePulse.getInstance().objectiveCompleted(activeObjective.objective);
-    this.eventBus_.emit(Events.OBJECTIVE_COMPLETED, {
-      objectiveId: activeObjective.objective.id,
-      objective: activeObjective.objective,
-      completedAt: activeObjective.completedAt,
-    });
-
-    // Activate dependent objectives
-    this.activateDependentObjectives_(activeObjective.objective.id);
-
-    // Handle freezing objectives - start scenario timer and resume simulated time
-    if (activeObjective.objective.freezesScenarioTimer) {
-      this.scenarioTimerRunning_ = true;
-      this.scenarioStartTime_ = missionNowMs();
-      if (OpsLogManager.isInitialized()) {
-        OpsLogManager.getInstance().resume();
-      }
-      this.eventBus_.emit(Events.SCENARIO_UNLOCKED);
-    }
-
-    // Check if all objectives are complete
-    if (this.areAllObjectivesCompleted()) {
-      this.stopAllTimers();
-      if (OpsLogManager.isInitialized()) {
-        OpsLogManager.getInstance().pause();
-      }
-      this.eventBus_.emit(Events.OBJECTIVES_ALL_COMPLETED, {
-        completedObjectives: this.objectiveStates_,
-        totalTime: this.getElapsedTime(),
-      });
-    }
-
-    return true;
   }
 
   /**
@@ -724,6 +736,18 @@ export class ObjectivesManager {
         this.expireObjectiveTimer_(state);
       }
     }
+  }
+
+  /**
+   * Charge the mission limit for an equipment wait the operator fast-forwards. It costs what waiting in real time
+   * costs there, so the time bonus is the same either way. Objective countdowns are left alone.
+   */
+  applyEquipmentWait(deltaMs: number): void {
+    if (!Number.isFinite(deltaMs) || deltaMs <= 0 || this.isMissionComplete_()) return;
+    if (!this.scenarioTimerRunning_ || this.scenarioTimeRemaining_ <= 0 || this.getMissionClockHold() !== null) return;
+
+    this.scenarioTimeRemaining_ = Math.max(0, this.scenarioTimeRemaining_ - deltaMs / 1000);
+    if (this.scenarioTimeRemaining_ <= 0) this.handleScenarioTimeout_();
   }
 
   /**
@@ -1266,12 +1290,15 @@ export class ObjectivesManager {
           currentCondState.isMaintenanceComplete = savedCondState.isMaintenanceComplete;
           currentCondState.observed = savedCondState.observed;
           currentCondState.lostTimestamps = savedCondState.lostTimestamps || [];
-          // A save from before requiresChange (or one taken mid-objective)
-          // carries no activation baseline; do not make a reloading player
-          // undo work to tick it
-          currentCondState.changeArmed = savedCondState.changeArmed ?? true;
+          // An active objective in a save from before requiresChange carries
+          // no activation baseline; do not make a reloading player undo work
+          // to tick it. An objective still to come takes its baseline when it
+          // activates.
+          const needsBaseline = (savedState.isActive || savedState.isCompleted) && this.requiresChange_.get(currentCondState.condition);
+          currentCondState.changeArmed = needsBaseline ? (savedCondState.changeArmed ?? true) : undefined;
           currentCondState.changeBaseline = savedCondState.changeBaseline;
           currentCondState.lockLostSeen = savedCondState.lockLostSeen;
+          currentCondState.unitReadSeconds = savedCondState.unitReadSeconds;
         }
       });
     }
@@ -1287,6 +1314,7 @@ export class ObjectivesManager {
     // Resume OpsLogManager if no freezing objective is incomplete
     // (scenario should be unlocked if freezing objective was already completed)
     const hasIncompleteFreezingObjective = this.objectiveStates_.some((state) => state.objective.freezesScenarioTimer && !state.isCompleted);
+    if (hasIncompleteFreezingObjective) this.scenarioTimerRunning_ = false;
     if (!hasIncompleteFreezingObjective && OpsLogManager.isInitialized()) {
       OpsLogManager.getInstance().resume();
     }
@@ -1369,7 +1397,7 @@ export class ObjectivesManager {
       }
 
       html += `<li class="objective-item ${stateClass} ${collapsedClass}" data-objective-id="${objective.id}">`;
-      html += `<div class="objective-header" onclick="this.parentElement.classList.toggle('collapsed');">`;
+      html += '<div class="objective-header">';
       html += `<span class="accordion-icon"></span>`;
       html += `<strong>${fillDialogTokens(objective.title)}</strong> - ${stateLabel}`;
 
@@ -1719,6 +1747,7 @@ export class ObjectivesManager {
       condState.changeBaseline = undefined;
       condState.tabHintSeconds = 0;
       condState.lockLostSeen = undefined;
+      condState.unitReadSeconds = undefined;
     }
   }
 
@@ -2126,8 +2155,8 @@ export class ObjectivesManager {
    * @returns the objective ids marked complete, or null when refused / unknown id
    */
   devCompleteThrough(objectiveId: string): string[] | null {
-    if (!window.DEVELOPER_MODE) {
-      console.warn('[ObjectivesManager] devCompleteThrough requires DEVELOPER_MODE');
+    if (!__DEV_HOOKS__ || !window.DEVELOPER_MODE) {
+      console.warn('[ObjectivesManager] devCompleteThrough requires developer mode');
       return null;
     }
     const byId = new Map(this.objectiveStates_.map((state) => [state.objective.id, state]));
@@ -2818,6 +2847,16 @@ export class ObjectivesManager {
         });
       }
 
+      case 'hpa-control-set': {
+        const control = condition.params?.control;
+        if (control === undefined) return false;
+        return this.evaluateEquipment_(gs.rfFrontEnds, condition.params, (rfFrontEnd) => {
+          const actual = rfFrontEnd.isHpaLocal ? 'local' : 'remote';
+          this.observe_(actual);
+          return actual === control;
+        });
+      }
+
       case 'hpa-not-overdriven': {
         return this.evaluateEquipment_(gs.rfFrontEnds, condition.params, (rfFrontEnd) => {
           const hpaState = rfFrontEnd.hpaModule.state;
@@ -3483,6 +3522,20 @@ export class ObjectivesManager {
         const maxErrorKm = condition.params?.maxErrorKm ?? 25;
         const state = GeolocationConsoleCore.getInstance().state;
         return state.fix !== null && state.fixErrorKm !== null && state.fixErrorKm <= maxErrorKm;
+      }
+
+      case 'unit-read': {
+        const part = condition.params?.part;
+        const cs = objectiveState.conditionStates.find((state) => state.condition === condition);
+        if (part === undefined || !cs) return false;
+
+        const dwellSeconds = condition.params?.dwellSeconds ?? UNIT_READ_DWELL_SECONDS;
+        const seconds = cs.unitReadSeconds ?? 0;
+        // A read cannot be undone by walking away, so it also holds for a mustMaintain row
+        if (cs.unitReadSeconds !== undefined && seconds >= dwellSeconds) return true;
+
+        cs.unitReadSeconds = RoomLog.isAt(part) ? seconds + (dtSeconds ?? 0) : undefined;
+        return cs.unitReadSeconds !== undefined && cs.unitReadSeconds >= dwellSeconds;
       }
 
       case 'part-inspected':

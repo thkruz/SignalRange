@@ -596,6 +596,22 @@ and a transponder-path interference event on the target bird; TRANSEC hop-sync c
 before those latch, but a correct answer given early scores only `partialCreditUnevidenced`. The
 modal shows the checklist live. Give the sibling conditions an `id` and `requiresObservation`.
 
+**Facts are read at answer time.** `correctWhen` is graded when the player answers, not when the mission
+starts. For every rule, list what each fact reads at that moment in the intended play, including what the
+evidence steps have changed, and put that table in the validation test. In particular,
+`audit-anomaly-present` means *unacknowledged* anomalies: if the evidence steps acknowledge the entries,
+it reads false, so do not require it. `timing-drifting` and `uplink-jammed` change with the mission clock;
+when the right answer differs before and after an event, test both.
+
+### 9.13a Timed Events: Anchor Them to Objectives
+
+A scheduled event (`startTime` in seconds since load) runs whether or not the player has reached the step
+that needs it, so a slow player can miss it. When an objective waits on an event, set
+`startAfterObjectiveId` on the event (weather, interference, hardware faults, GNSS threat, telemetry
+excursions, audit entries). Interference, faults and GNSS also take `endAfterObjectiveId` with
+`endOffsetS`. Space events and command windows have no anchor, so allow for a slow player there.
+See `src/objectives/objective-anchor.ts`.
+
 ### 9.14 Spacecraft Telemetry and Ranging
 
 `settings.telemetry` starts `TelemetryManager` and the read-only **Telemetry** tab: channels grouped
@@ -645,6 +661,11 @@ band, the correct one never the most detailed. A wrong answer costs `pointPenalt
 decision open; a wrong option that carries a consequence still fires it.
 
 ---
+
+**Objective titles must be unique text.** Browser tests find a checklist row by its title, matching any
+part of the row, including the description. A title must not appear inside another objective's title or
+description ("Transient on Wheel 1", not "The Transient"). Quiz option prefixes used by tests must also be
+unique among the options on screen.
 
 ## 10. Condition Maintenance Flags
 
@@ -706,6 +727,15 @@ settings: {
 - State is achievable from objectives
 
 ---
+
+### Frequency conflicts
+
+A mission does not start when two of its signals use the same frequencies and the dishes do not keep them apart. The browser console names the signals. Move one of them, or list the overlap in `settings.spectrumNotes` (type `SpectrumNote` in `src/spectrum/spectrum-check.ts`):
+
+- `on-purpose`: the interference is what the mission teaches (NATS mission 5).
+- `coordinated`: the operators agreed on it, as with TIDEMARK-2 and TIDEMARK-3 (`TIDEMARK_2_3_COORDINATION`).
+
+`test/spectrum` checks every mission and fails on a note that no longer matches an overlap. The check reads the mission as it starts: frequency changes during the mission and `interferenceEvents` are not checked.
 
 ## 13. Anti-Patterns to Avoid
 

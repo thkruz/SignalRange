@@ -1,0 +1,169 @@
+/* Written over a close-up of a part: a card on the left, names with a line to what they name */
+.part-tour {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 3px;
+  color: #f4f6f4;
+  pointer-events: none;
+}
+
+.part-tour[hidden],
+.part-tour [hidden] {
+  display: none;
+}
+
+.part-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  animation: part-cut 0.45s ease-out;
+}
+
+@keyframes part-cut {
+  0%,
+  25% {
+    opacity: 1;
+  }
+}
+
+.part-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Without a picture there is nothing to point at */
+.cctv:not(.is-live) :is(.part-lines, .part-names) {
+  display: none;
+}
+
+.part-lines path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1.5px #000);
+}
+
+.part-lines circle {
+  fill: #ba160c;
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.part-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 9px;
+  border-radius: 2px;
+  background: #0b0d0ee0;
+  font: 600 16px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.part-card {
+  position: absolute;
+  bottom: 3%;
+  left: 2%;
+  width: 29%;
+  min-width: 300px;
+  max-height: 94%;
+  display: flex;
+  flex-direction: column;
+  border-top: 4px solid #ba160c;
+  border-radius: 3px;
+  background: #101314ed;
+  box-shadow: 0 6px 24px #0009;
+  pointer-events: auto;
+}
+
+.part-words {
+  padding: 16px 20px 6px;
+  overflow-y: auto;
+}
+
+.part-words h2 {
+  margin: 0 0 10px;
+  font: 700 24px/1.2 system-ui, sans-serif;
+  color: #fff;
+}
+
+.part-words h3 {
+  margin: 14px 0 4px;
+  font: 700 16px/1.3 system-ui, sans-serif;
+  color: #fff;
+}
+
+.part-words p {
+  margin: 0;
+  font: 400 17px/1.45 system-ui, sans-serif;
+  color: #dfe4e4;
+}
+
+.part-list {
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.part-list button {
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: 500 16px/1.35 system-ui, sans-serif;
+  text-align: left;
+  color: #e6eaea;
+  cursor: pointer;
+}
+
+.part-list button:hover {
+  background: #ffffff1c;
+}
+
+.part-list button[aria-current] {
+  background: #ba160c;
+  color: #fff;
+}
+
+.part-steps {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+
+.part-steps button {
+  min-width: 48px;
+  height: 36px;
+  border: 1px solid #0b0c0c;
+  border-radius: 3px;
+  background: linear-gradient(#54595b, #3b3f41);
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 2px 0 #0e0f10;
+  font: 700 15px/1 system-ui, sans-serif;
+  white-space: pre;
+  color: #eef1f1;
+  cursor: pointer;
+}
+
+.part-steps .part-all {
+  flex: 1;
+}
+
+.part-tour button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .part-veil {
+    animation: none;
+  }
+}

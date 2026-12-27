@@ -12,8 +12,9 @@ const q = <T extends HTMLElement>(id: string): T => {
 const key = (el: HTMLElement, k: string): void => {
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 };
+let current: HamStationTab;
 const pickOnBench = (id: string): void => {
-  q(`ham-bench-dev-${id}`).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  current.pick({ kind: 'device', id });
 };
 const ch = (name: string, colorCode: number, timeSlot: 1 | 2) => ({ name, rxMHz: 442.1, txMHz: 447.1, colorCode, timeSlot, talkgroup: 31337 });
 
@@ -33,6 +34,7 @@ function setup() {
   ];
   const h = harness(baseConfig({ devices, connections: baseConnections() }));
   const tab = new HamStationTab(h.m, 'canvas-content');
+  current = tab;
 
   return { h, tab };
 }
@@ -119,6 +121,26 @@ describe('TransceiverFront', () => {
     pickOnBench('mobile');
     q('ham-radio-mobile-operate').click();
     expect(q('ham-radio-mobile-txtone').getAttribute('aria-valuetext')).toBe('TX tone 100.5 Hz');
+    tab.dispose();
+  });
+
+  it('shows no state word while it listens to a quiet channel, and the name plate stays a labeled field', () => {
+    const { h, tab } = setup();
+    pickOnBench('mobile');
+    q('ham-radio-mobile-operate').click();
+    expect(h.m.energized('mobile')).toBe(true);
+    const status = (vfoMHz: number): string | null => {
+      h.m.act({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz } });
+      h.advance(2);
+      EventBus.getInstance().emit(Events.HAM_STATION_UPDATED, { stateVersion: 100 + h.m.nowS, nowS: h.m.nowS });
+
+      return q('ham-radio-mobile-status').textContent;
+    };
+    expect(status(146.55)).toBe('BUSY');
+    expect(status(147.9)).toBe('');
+    const plate = q<HTMLInputElement>('ham-radio-mobile-mem-name');
+    expect(plate.getAttribute('aria-label')).toBe('Memory channel name tag');
+    expect(plate.readOnly || plate.disabled).toBe(false);
     tab.dispose();
   });
 

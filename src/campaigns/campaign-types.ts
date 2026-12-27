@@ -126,10 +126,10 @@ export interface CampaignData {
    */
   prerequisiteScenarioIds?: string[];
 
-  /** Whether this campaign is coming soon (disabled) */
+  /** Listed as under construction: nobody can open it */
   isDisabled?: boolean;
 
-  /** Optional coming soon text to display on campaign card */
+  /** Optional text beside the button of a disabled campaign */
   disabledText?: string;
 }
 

@@ -68,7 +68,7 @@ test.describe('nats-eu Scenario 28 Full Completion', () => {
     await domClick(page, '#sec-mark-reviewed');
     await expect(page.locator('#sec-reviewed-badge')).toHaveText('SIGNED OFF');
     await dismissDialogIfPresent(page);
-    await waitForObjectiveComplete(missionControl, 'Read the Log Against the Baseline');
+    await quiz('The vendor session at 21:12', 'Read the Log Against the Baseline');
   });
 
   test('[call-the-session] flags the session entry, then cuts it', async () => {

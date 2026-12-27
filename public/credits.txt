@@ -1,0 +1,66 @@
+SignalRange credits and licenses
+
+This list names the items whose source the project has on record.
+
+SOFTWARE
+SignalRange source code: GNU Affero General Public License, version 3.0.
+Third-party software packages and their license texts: third-party-licenses.txt
+KeepTrack embed: GNU Affero General Public License, version 3.0 or later. Its SGP4 module has
+its own license at keeptrack/wasm/sgp4prop/LICENSE.txt.
+
+FONTS
+Roboto and Roboto Condensed. Copyright 2011 The Roboto Project Authors.
+SIL Open Font License 1.1. License texts: fonts/LICENSE-roboto.txt and
+fonts/LICENSE-roboto-condensed.txt.
+Archivo and Barlow Condensed (the receiver program). SIL Open Font License 1.1.
+License text: fonts/LICENSE-archivo-barlow-condensed.txt.
+
+MUSIC
+Menu music: generated with Stable Audio 3 Medium. Powered by Stability AI.
+
+SOUND EFFECTS
+Most equipment, weather and camp sounds: generated with Stable Audio 3. Powered by Stability AI.
+Alarms, phone, door badge, UPS, mission result tones, rotary knob and power-on: made with the
+project's own scripts.
+Back, confirm, notice and error sounds (ui-back.ogg, ui-confirm.ogg, notify.ogg, ui-error.ogg): Kenney, Interface Sounds (kenney.nl), CC0.
+
+VOICE
+Character voice lines are computer-generated speech, made with ElevenLabs.
+
+PICTURES
+Many pictures in SignalRange are computer-generated.
+Mission cards of the 9th and 22nd Electronic Warfare Squadron
+campaigns: Qwen Image 2.1. Some covers: Krea 2.
+Mission cards and cover of North Atlantic Teleport Services (Vermont and Maine):
+frames of the game's own 3D stations.
+Mission cards of NATS Europe: frames of the game's own 3D stations.
+Mission cards of Backyard Operator: frames of the game's own 3D bench and yard.
+Mission cards of Frontline Signals: frames of the game's own 3D site.
+Achievement patches: drawn for SignalRange.
+Portraits of Francis Martin: Google Gemini image models.
+Portraits of James Okafor and Marcus Chen: Z-Image-Turbo and Google Gemini image models.
+Portraits of Catherine Vega, Charlie Brooks, Dana Torres and Theodore Kruczek: Z-Image-Turbo.
+Portraits of Riley Brooks: Krea 2 and Qwen Image 2.1.
+Other portraits, logos and video clips: made for SignalRange.
+Workbench pictures: Qwen Image 2.1 and Z-Image.
+Sign-in and social network logos are trademarks of their owners.
+
+3D MODELS AND TEXTURES
+Station, bench, camp and antenna models: built for SignalRange with the project's own scripts.
+Scanned surface textures, skies and some objects: Poly Haven (polyhaven.com), CC0.
+Coastlines on the wall map: Natural Earth (naturalearthdata.com), public domain.
+
+EARTH MAPS
+Day map: NASA Earth Observatory, Blue Marble: Next Generation with Topography and Bathymetry, July, by
+Reto Stöckli (NASA/GSFC).
+Night map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data provided
+courtesy of Chris Elvidge (NOAA National Geophysical Data Center).
+Sharp map tiles: NASA Earth Observatory, Blue Marble: Next Generation (day); Black Marble 2016 by Joshua Stevens,
+using Suomi NPP VIIRS data from Miguel Román, NASA GSFC (night).
+All are resized and tone-adjusted. NASA does not endorse SignalRange.
+
+QUIZ QUESTIONS
+Amateur radio Technician questions: NCVEC question pool, 2026-2030.
+
+WORKFORCE CODES
+Task, knowledge and skill codes: NIST NICE Framework (NIST SP 800-181).

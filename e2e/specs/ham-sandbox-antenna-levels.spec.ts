@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { installAudioTap } from '../utils/audio-tap';
-import { centre, mouseDrag } from '../utils/bench-build-helpers';
+import { openProgram, openShelf, partAction } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 import { nextPaint } from '../utils/test-clock';
 
@@ -16,11 +16,14 @@ const SHOTS = process.env.SANDBOX_ANTENNA_SHOTS;
 
 test.use({ viewport: { width: 1366, height: 768 }, video: 'off', ...(SHOTS && existsSync(BRAVE) ? { launchOptions: { executablePath: BRAVE } } : {}) });
 
-/** The paper tag on the jumper opens its type and length control (keyboard: Enter on the tag). */
-const openTag = async (page: Page): Promise<void> => {
-  await page.getByTestId('ham-bench-tag-sdr-coax').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId('ham-bench-tagcard-sdr-coax')).toBeVisible();
+/** The jumper's length, typed into the "Parts and cables" list (keyboard: Enter commits it). */
+const setJumperLength = async (page: Page, meters: string): Promise<void> => {
+  await openShelf(page);
+  const length = page.getByTestId('ham-bench-tag-len-sdr-coax');
+  await length.fill(meters);
+  await length.press('Enter');
+  await expect(length).toHaveValue(meters);
+  await page.getByTestId('ham-build').locator('summary').click();
 };
 
 const openTab = async (page: Page, id: string): Promise<void> => {
@@ -66,8 +69,7 @@ test('changing the antenna feed at the bench changes the level of a station in t
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
   await waitForSimulationReady(page);
   await dismissDialogIfPresent(page);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await openProgram(page);
   await expect(page.getByTestId('ham-engine')).toHaveAttribute('data-state', 'running', { timeout: 30000 });
   // The receiver channel (and its power reading) runs once the learner starts audio
   await page.getByTestId('ham-sdr-sdr-audio-start').click();
@@ -83,14 +85,10 @@ test('changing the antenna feed at the bench changes the level of a station in t
   const base = await meter(page);
   await shot('1-default-antenna');
 
-  // At the bench: the tag on the jumper opens its length control; 60 m of RG-58 is a lot of feed line at 97 MHz
+  // At the bench: the parts list holds the jumper's length; 60 m of RG-58 is a lot of feed line at 97 MHz
   await openTab(page, 'ham-station');
   await shot('0-bench');
-  await openTag(page);
-  await page.getByTestId('ham-bench-tag-len-sdr-coax').focus();
-  await page.keyboard.press('End');
-  await expect(page.getByTestId('ham-bench-tag-len-sdr-coax')).toHaveAttribute('aria-valuetext', '60 m');
-  await page.keyboard.press('Escape');
+  await setJumperLength(page, '60');
   await openTab(page, 'sdr-console');
   const longLine = await meter(page);
   await shot('2-long-feed-line');
@@ -98,11 +96,8 @@ test('changing the antenna feed at the bench changes the level of a station in t
 
   // Pull the jumper off the adapter: nothing reaches the receiver but leakage
   await openTab(page, 'ham-station');
-  await openTag(page);
-  await page.getByTestId('ham-bench-tag-len-sdr-coax').focus();
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Escape');
-  await mouseDrag(page, await centre(page, 'ham-port-sdr-coax-a'), { x: 300, y: 600 });
+  await setJumperLength(page, '0.5');
+  await partAction(page, 'ham-bench-conn-sdr-adp-coax', 'Unplug');
   await expect(page.getByTestId('ham-bench-conn-sdr-adp-coax')).toHaveCount(0);
   await openTab(page, 'sdr-console');
   const open = await meter(page);

@@ -5,16 +5,17 @@
     margin-left: -2rem;
 
     &.locked {
-      opacity: 0.5;
+      opacity: 0.6;
 
       strong {
-        background: gray;
+        background: #444;
       }
     }
 
     &.active {
       strong {
         background: orange;
+        color: #1f1f1f;
       }
     }
 
@@ -123,6 +124,23 @@
 
   .condition-text {
     flex: 1;
+  }
+
+  /* Where the work happens, or what to do now: on a line of its own, so the row keeps its width */
+  .condition-item:has(> .condition-observe-hint, > .condition-observe-alert) {
+    flex-wrap: wrap;
+    row-gap: 0.15em;
+
+    > .condition-text {
+      flex: 1 1 60%;
+    }
+
+    > .condition-observe-hint,
+    > .condition-observe-alert {
+      order: 1;
+      flex: 1 0 100%;
+      margin-left: 0;
+    }
   }
 
   /* Which tab an observation-gated check needs open */

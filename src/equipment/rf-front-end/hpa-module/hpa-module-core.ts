@@ -1,12 +1,16 @@
 import type { RFFrontEndCore } from '@app/equipment/rf-front-end/rf-front-end-core';
 import { RFFrontEndModule } from '@app/equipment/rf-front-end/rf-front-end-module';
 import type { dBm, dBW, RfSignal } from '@app/types';
-import { type AmplifierModel, Hpa, type HpaCondition, type HpaState } from '@klgs/equipment';
+import { type AmplifierModel, Hpa, type HpaCondition, type HpaEvent, type HpaOperatingState, type HpaState } from '@klgs/equipment';
+import { formatWarmupTime, hpaEventText, RESET_BLOCKS, tripCauseText } from './hpa-texts';
 
 export type HPAState = HpaState;
 
 /** 1 W is 30 dBm */
 const DBM_PER_DBW = 30;
+
+/** Keeps a drive set exactly on the limit from raising the alarm */
+const INPUT_LIMIT_MARGIN_DB = 0.05;
 
 /** High power amplifier. The klgs Hpa does gain, compression, distortion, ALC and heating. */
 export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
@@ -35,6 +39,9 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
     return this.device_.distortion as RfSignal[];
   }
 
+  /** Switched on right after the up-converter: given to the device again when it has learned of that */
+  private isPowerOnDue_ = false;
+
   get model(): AmplifierModel {
     return this.device_.model;
   }
@@ -60,20 +67,137 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   }
 
   getAlarms(): string[] {
-    return this.device_
+    const alarms = this.device_
       .conditions()
       .map(alarmText)
       .filter((text) => text !== null);
+    const limitDbm = this.rfFrontEnd_.hpaInputLimitDbm;
+    const { trip } = this.device_;
+    if (trip) alarms.push(`HPA high power trip (${trip.levelDbm.toFixed(1)} dBm) - output latched off`);
+    if (this.isInputOverdriven) {
+      alarms.push(`HPA input overdrive (${this.state.inputPower?.toFixed(1)} dBm, limit ${limitDbm?.toFixed(1)} dBm)`);
+    }
+    if (this.isOverStationLimit) {
+      alarms.push(`HPA output over station limit (${this.state.outputPower.toFixed(1)} dBm, limit ${this.rfFrontEnd_.hpaOutputLimitDbm?.toFixed(1)} dBm)`);
+    }
+
+    return alarms;
   }
 
-  /** The HPA has no supply of its own: it stays off while the BUC is off */
+  /** More drive at the input connector than it is rated for, whether or not the output is enabled */
+  get isInputOverdriven(): boolean {
+    const limitDbm = this.rfFrontEnd_.hpaInputLimitDbm;
+    const { isPowered, inputPower } = this.state;
+
+    return isPowered && limitDbm !== null && inputPower !== undefined && inputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
+  }
+
+  /** False where the station sets neither an output limit nor a trip */
+  get isProtected(): boolean {
+    return this.rfFrontEnd_.hpaOutputLimitDbm !== null || this.rfFrontEnd_.hpaTripDbm !== null;
+  }
+
+  /** Level control holds the output at the station limit because the back-off asks for more */
+  get isLimiting(): boolean {
+    return this.device_.isLimiting;
+  }
+
+  /** The high power trip has switched the output off and waits for a reset */
+  get isTripped(): boolean {
+    return this.device_.trip !== null;
+  }
+
+  /** Why a tripped amplifier does not enable, or null */
+  get tripBlockReason(): string | null {
+    return this.isTripped ? 'high power trip is latched, reset it first' : null;
+  }
+
+  /** Output level and cause of the latched trip, or null */
+  get tripText(): string | null {
+    const { trip } = this.device_;
+
+    return trip ? `${trip.levelDbm.toFixed(1)} dBm. Cause: ${tripCauseText(trip)}` : null;
+  }
+
+  handleDeviceEvent(event: HpaEvent): void {
+    this.logOperatorAction_(hpaEventText(event));
+  }
+
+  /** Clears a latched trip. The output stays off until it is enabled again. Returns why it was refused, or null. */
+  handleTripReset(): string | null {
+    if (!this.isTripped) return null;
+
+    let reason = this.getControlBlockReason();
+    if (!reason) {
+      const action = this.device_.resetTrip();
+      if (action?.code === 'hpa.trip-reset-refused') reason = RESET_BLOCKS[action.reason];
+    }
+    this.logOperatorAction_(reason ? `HPA high power trip reset refused: ${reason}` : 'HPA high power trip reset. Output stays off until enabled');
+
+    return reason;
+  }
+
+  /** More output than the station limit: level control is off, failed or out of range. The trip acts further up. */
+  get isOverStationLimit(): boolean {
+    const limitDbm = this.rfFrontEnd_.hpaOutputLimitDbm;
+    const { isPowered, isHpaEnabled, outputPower } = this.state;
+
+    return isPowered && isHpaEnabled && limitDbm !== null && outputPower > limitDbm + INPUT_LIMIT_MARGIN_DB;
+  }
+
+  get isLocal(): boolean {
+    return this.rfFrontEnd_.isHpaLocal;
+  }
+
+  /** The Local and Remote buttons at the rack. The amplifier keeps running as it was. */
+  handleControlPlaceChange(isLocal: boolean): void {
+    if (this.isLocal === isLocal) return;
+
+    this.rfFrontEnd_.isHpaLocal = isLocal;
+    this.logOperatorAction_(`HPA control set to ${isLocal ? 'LOCAL' : 'REMOTE'} at the rack`);
+  }
+
+  /**
+   * Why a console command is refused, or null when the console has control. Real amplifiers accept remote commands
+   * that change their operating state only in REMOTE (CPI T04CO manual, section 5.1).
+   */
+  getControlBlockReason(): string | null {
+    return this.isLocal ? 'HPA is in Local at the rack' : null;
+  }
+
+  /** The device refuses this while the BUC is off */
   handlePowerToggle(isEnabled: boolean, callback: (state: HPAState) => void): void {
-    const action = this.device_.setPower(isEnabled && this.rfFrontEnd_.device.buc.state.isPowered);
-    if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
+    if (this.isLocal) {
+      callback(this.state);
+      return;
+    }
+
+    this.setPower_(isEnabled);
+    // The device goes by the up-converter of its last step, which may have been off until a moment ago
+    this.isPowerOnDue_ = isEnabled && !this.state.isPowered && this.device_.hasSupply && this.rfFrontEnd_.bucModule.state.isPowered;
     callback(this.state);
   }
 
+  private setPower_(isEnabled: boolean): void {
+    const action = this.device_.setPower(isEnabled);
+    if (action) this.logOperatorAction_(action.code === 'hpa.power-on' ? 'HPA Power ON' : 'HPA Power OFF');
+  }
+
+  /** What the power switch shows: also on while the command waits for the next step */
+  get isPowerSwitchOn(): boolean {
+    return this.state.isPowered || this.isPowerOnDue_;
+  }
+
+  override afterStep(): void {
+    super.afterStep();
+    if (!this.isPowerOnDue_) return;
+    this.isPowerOnDue_ = false;
+    if (!this.isLocal) this.setPower_(true);
+  }
+
   handleBackOffChange(backOff: number): void {
+    if (this.isLocal) return;
+
     const action = this.device_.setBackOff(backOff);
     if (action?.code === 'hpa.back-off-set') {
       this.logOperatorAction_(
@@ -83,16 +207,53 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   }
 
   handleAlcToggle(isEnabled: boolean): void {
-    this.device_.setAlcEnabled(isEnabled);
+    if (!this.isLocal) this.device_.setAlcEnabled(isEnabled);
   }
 
   /** Why the output cannot be enabled, or null when it can */
   getEnableBlockReason(): string | null {
-    return this.state.isPowered ? null : 'HPA power is off';
+    return this.getControlBlockReason() ?? this.tripBlockReason ?? (this.state.isPowered ? null : 'HPA power is off');
   }
 
+  /** While the amplifier warms up this asks for output, or takes the request back; the output itself waits. */
   handleHpaToggle(): void {
-    this.device_.toggleOutput();
+    if (!this.isLocal) this.device_.toggleOutput();
+  }
+
+  /** Warm-up left, ms. 0 when warm, off, or without a warm-up. */
+  get warmupRemainingMs(): number {
+    return this.state.isPowered ? this.device_.warmupRemainingMs : 0;
+  }
+
+  get hasWarmup(): boolean {
+    return this.rfFrontEnd_.hpaWarmupS !== null;
+  }
+
+  get isWarming(): boolean {
+    return this.warmupRemainingMs > 0;
+  }
+
+  /** Output was asked for during the warm-up and comes on at its end */
+  get isEnableRequested(): boolean {
+    return this.device_.isEnableRequested;
+  }
+
+  /** Drops a remembered enable. Anything that switches the output off for good calls this too. */
+  withdrawEnableRequest(): void {
+    this.device_.withdrawEnableRequest();
+  }
+
+  get operatingState(): HpaOperatingState {
+    return this.device_.operatingState;
+  }
+
+  /** Why the amplifier could not go on air now, or null when it is ready or already on */
+  getNotReadyReason(): string | null {
+    if (!this.state.isPowered) return 'HPA power is off';
+    if (this.tripBlockReason) return this.tripBlockReason;
+    if (this.isWarming) return `HPA is warming up, ${formatWarmupTime(this.warmupRemainingMs)} left`;
+
+    return this.state.isHpaEnabled ? null : this.getControlBlockReason();
   }
 
   /** Five-segment output meter, full scale at saturated power */
@@ -103,9 +264,11 @@ export abstract class HPAModuleCore extends RFFrontEndModule<HPAState> {
   }
 }
 
-/** Amplifying noise is reported as an event, not an alarm, so it has no text here. */
-function alarmText(condition: HpaCondition): string | null {
+/** Amplifying noise and limiting are reported as events, not alarms. The trip alarm comes after all of these. */
+export function alarmText(condition: HpaCondition): string | null {
   switch (condition.code) {
+    case 'hpa.no-supply':
+      return 'HPA has no power';
     case 'hpa.overdrive':
       return condition.imdDbc === null ? 'HPA overdrive - IMD degradation' : `HPA overdrive (IM3 ${condition.imdDbc.toFixed(1)} dBc) - IMD degradation`;
     case 'hpa.alc-at-max-gain':
@@ -117,6 +280,8 @@ function alarmText(condition: HpaCondition): string | null {
     case 'hpa.no-buc-power':
       return 'HPA enabled without BUC power';
     case 'hpa.amplifying-noise':
+    case 'hpa.output-limited':
+    case 'hpa.high-power-trip':
       return null;
   }
 }

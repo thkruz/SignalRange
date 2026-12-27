@@ -18,7 +18,7 @@ import { highDesertGroundStation } from './ground-stations';
 export const geoSurveyData: ScenarioData = {
   id: 'geo-belt-survey',
   url: 'range-watch/scenarios/geo-belt-survey',
-  imageUrl: 'range-watch/geo-belt-survey/card.png',
+  imageUrl: 'range-watch/geo-belt-survey/card.webp',
   number: 0,
   isDisabled: false,
   difficulty: 'beginner',

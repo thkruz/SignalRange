@@ -5,7 +5,6 @@
  * or suggests experiments; it only names the one whose code was typed.
  */
 
-import { experimentRegistry } from './experiment-registry';
 import type { ExperimentDefinition } from './experiment-types';
 import './experiment.css';
 
@@ -95,9 +94,20 @@ export class ExperimentCodeField {
   }
 
   /** Validate the typed code and, when it is known, ask for confirmation. Changes nothing else. */
-  check(): void {
-    const result = experimentRegistry().lookup(this.input_.value, this.opts.revision);
+  async check(): Promise<void> {
+    const code = this.input_.value;
     this.clearConfirm_();
+    let registry: typeof import('./experiment-registry');
+    try {
+      registry = await import('./experiment-registry');
+    } catch {
+      this.status_.textContent = 'Could not check the code. Check your connection and try again.';
+      this.status_.dataset.state = 'error';
+      return;
+    }
+    // The player typed on while the list of experiments was fetched
+    if (code !== this.input_.value) return;
+    const result = registry.experimentRegistry().lookup(code, this.opts.revision);
 
     if (result.status !== 'found') {
       this.status_.textContent = result.message;

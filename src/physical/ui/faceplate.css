@@ -122,6 +122,7 @@
 .pp-closeup .fp-lens-row .fp-led[data-led-state='up'] .fp-lens { box-shadow: 0 0 0 2px #232927, 0 0 0 3px #77807c, 0 0 12px 3px rgba(75, 224, 122, 0.7); }
 .pp-closeup .fp-lens-row .fp-led[data-led-state='degraded'] .fp-lens { box-shadow: 0 0 0 2px #232927, 0 0 0 3px #77807c, 0 0 12px 3px rgba(240, 180, 41, 0.7); }
 .pp-closeup .fp-lens-row .fp-led[data-led-state='down'] .fp-lens { box-shadow: 0 0 0 2px #232927, 0 0 0 3px #77807c, 0 0 12px 3px rgba(255, 81, 68, 0.7); }
+.pp-closeup .fp-lens-row[hidden] { display: none; }
 .pp-closeup .fp-lens-row .fp-legend { display: none; }
 @keyframes fp-flicker { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {

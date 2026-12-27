@@ -5,6 +5,7 @@
 
 import { EventBus } from '@app/events/event-bus';
 import { Events, QuizAnsweredData, QuizCompletedData, QuizDismissedData, QuizExtras, QuizPassedData, QuizPendingData, QuizShowData } from '@app/events/events';
+import type { QuizProgressSnapshot } from '@app/sync/manager-state-types';
 import type { Character } from './character-enum';
 import { fillDialogTokens } from './dialog-tokens';
 
@@ -33,6 +34,9 @@ export class QuizManager {
   /** Map of "objectiveId:conditionIndex" -> QuizState */
   private quizStates_: Map<string, QuizState> = new Map();
 
+  /** Progress from a save, by the same key; a live quiz takes it over */
+  private readonly restored_ = new Map<string, QuizProgressSnapshot>();
+
   /** Key of the currently pending quiz (shown but not completed) */
   private pendingQuizKey_: string | null = null;
 
@@ -58,6 +62,10 @@ export class QuizManager {
     return QuizManager.instance_;
   }
 
+  static hasInstance(): boolean {
+    return QuizManager.instance_ !== null;
+  }
+
   /**
    * Register a quiz for a specific objective condition
    */
@@ -76,6 +84,8 @@ export class QuizManager {
     const key = this.getKey_(objectiveId, conditionIndex);
 
     if (!this.quizStates_.has(key)) {
+      const restored = this.restored_.get(key);
+      this.restored_.delete(key);
       this.quizStates_.set(key, {
         objectiveId,
         conditionIndex,
@@ -87,10 +97,12 @@ export class QuizManager {
         character,
         preserveOptionOrder,
         extras,
-        attempts: 0,
-        totalPointsDeducted: 0,
-        isComplete: false,
+        attempts: restored?.attempts ?? 0,
+        totalPointsDeducted: restored?.pointsDeducted ?? 0,
+        isComplete: restored?.isComplete ?? false,
       });
+      // Answered before the save: there is nothing to ask
+      if (restored?.isComplete) return;
 
       // Track as pending and emit event so indicator shows
       this.pendingQuizKey_ = key;
@@ -130,6 +142,11 @@ export class QuizManager {
    */
   getPendingQuizKey(): string | null {
     return this.pendingQuizKey_;
+  }
+
+  /** Who asks the pending quiz; undefined when none is pending or nobody is named */
+  getPendingCharacter(): Character | undefined {
+    return this.pendingQuizKey_ === null ? undefined : this.quizStates_.get(this.pendingQuizKey_)?.character;
   }
 
   /**
@@ -176,6 +193,7 @@ export class QuizManager {
       character: state.character,
       preserveOptionOrder: state.preserveOptionOrder,
       ...state.extras,
+      ...(state.attempts > 0 && { priorAttempts: state.attempts, priorPointsDeducted: state.totalPointsDeducted }),
     };
 
     EventBus.getInstance().emit(Events.QUIZ_SHOW, showData);
@@ -185,16 +203,37 @@ export class QuizManager {
    * Get the current number of attempts for a quiz
    */
   getAttempts(objectiveId: string, conditionIndex: number): number {
-    const state = this.quizStates_.get(this.getKey_(objectiveId, conditionIndex));
-    return state?.attempts ?? 0;
+    const key = this.getKey_(objectiveId, conditionIndex);
+    return this.quizStates_.get(key)?.attempts ?? this.restored_.get(key)?.attempts ?? 0;
   }
 
   /**
    * Get total points deducted for a quiz
    */
   getPointsDeducted(objectiveId: string, conditionIndex: number): number {
-    const state = this.quizStates_.get(this.getKey_(objectiveId, conditionIndex));
-    return state?.totalPointsDeducted ?? 0;
+    const key = this.getKey_(objectiveId, conditionIndex);
+    return this.quizStates_.get(key)?.totalPointsDeducted ?? this.restored_.get(key)?.pointsDeducted ?? 0;
+  }
+
+  /** Every quiz the player has answered, right or wrong; undefined when there is none */
+  getCheckpointState(): QuizProgressSnapshot[] | undefined {
+    const live = [...this.quizStates_.values()]
+      .filter((state) => state.attempts > 0 || state.isComplete)
+      .map(({ objectiveId, conditionIndex, attempts, totalPointsDeducted, isComplete }) => ({
+        objectiveId,
+        conditionIndex,
+        attempts,
+        pointsDeducted: totalPointsDeducted,
+        isComplete,
+      }));
+    const all = [...this.restored_.values(), ...live];
+    return all.length > 0 ? all : undefined;
+  }
+
+  /** Put back the answers from a save. Called before the first tick, so the quizzes register afterwards and take them over. */
+  restoreCheckpointState(saved: QuizProgressSnapshot[]): void {
+    this.reset();
+    for (const quiz of saved) this.restored_.set(this.getKey_(quiz.objectiveId, quiz.conditionIndex), { ...quiz });
   }
 
   /**
@@ -202,6 +241,7 @@ export class QuizManager {
    */
   reset(): void {
     this.quizStates_.clear();
+    this.restored_.clear();
     this.pendingQuizKey_ = null;
   }
 

@@ -32,7 +32,7 @@ type Internals = {
   beamwidth3dB_deg_: (f: number) => number;
   patternGain_dBi_: (theta: number, f: number) => number;
   gOverTDbPerK: (f: number, el: number) => number;
-  systemNoise: (f: number, el: number) => { antennaAtLnaK: number; systemK: number };
+  systemNoise: (f: number, el: number) => { skyK: number; antennaAtLnaK: number; systemK: number };
   pathArrivals_: (sources: PathSource[]) => PathArrival[];
   receive_: (arrival: PathArrival) => RfSignal;
 };
@@ -76,6 +76,32 @@ const DISHES: Array<{ key: ANTENNA_CONFIG_KEYS; anchor: DishAnchor }> = [
   { key: ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK, anchor: CPI_9M_C_LINEAR },
   { key: ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR, anchor: PRODELIN_1244_KU },
 ];
+
+/**
+ * DEV-NOISE-08: why no setting of the 2.4 m dish can follow its datasheet. From 40 to 5 deg the sheet's temperature
+ * rises by less than the clear sky alone, seen through the largest feed loss the sheet's own 40 deg value allows.
+ */
+describe('Prodelin 1244 antenna temperature against the clear sky', () => {
+  const sheet = PRODELIN_1244_KU.antennaNoiseK;
+  const skyRiseK = (key: ANTENNA_CONFIG_KEYS, f: number) => {
+    const { internals } = dish(key);
+    return internals.systemNoise(f, 5).skyK - internals.systemNoise(f, 40).skyK;
+  };
+  // At the flange: T = g T_antenna + 290 (1 - g), so T(40) = 41 K needs g of at least this, with no ground pickup at all
+  const leastFeedGain = (skyK40: number) => (290 - sheet[40]) / (290 - skyK40);
+
+  it('rises less than the sky does at its frequency', () => {
+    const sky40 = dish(ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR).internals.systemNoise(PRODELIN_1244_KU.rxFrequencyHz, 40).skyK;
+    const least = leastFeedGain(sky40) * skyRiseK(ANTENNA_CONFIG_KEYS.KU_BAND_2M4_ANTESTAR, PRODELIN_1244_KU.rxFrequencyHz);
+    expect(sheet[5] - sheet[40]).toBe(15);
+    expect(least).toBeGreaterThan(27);
+  });
+
+  it('rises less than even the C-band sky, which has next to no water vapour in it', () => {
+    const sky40 = dish(ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK).internals.systemNoise(CPI_9M_C_LINEAR.rxFrequencyHz, 40).skyK;
+    expect(leastFeedGain(sky40) * skyRiseK(ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK, CPI_9M_C_LINEAR.rxFrequencyHz)).toBeGreaterThan(18);
+  });
+});
 
 describe('dish configs against datasheet anchors', () => {
   for (const { key, anchor } of DISHES) {

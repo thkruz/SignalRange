@@ -11,9 +11,11 @@ import { EventMap, Events } from '@app/events/events';
 import { Logger } from '@app/logging/logger';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { SimulationManager } from '@app/simulation/simulation-manager';
-import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { createSiteEnvironment, restoreFades, saveFades } from '@app/simulation/site-environment';
+import { stepFaults } from '@app/site3d/faults/fault-state';
 import { type ModulatorEvent, type ReceiveModemEvent, RfChain } from '@klgs/equipment';
-import type { GroundStationConfig, GroundStationState } from './ground-station-state';
+import type { PathEnvironment, PathFadingSaved } from '@klgs/rf-environment';
+import type { GroundStationConfig, GroundStationEquipmentState, GroundStationState } from './ground-station-state';
 
 /**
  * GroundStation - Manages a complete ground station with all equipment
@@ -36,6 +38,8 @@ export class GroundStation {
   lastStateString: string = '{}';
   /** Kept so destroy() removes the listener the constructor added */
   private readonly boundUpdate_ = this.update.bind(this);
+  /** The site's signal paths, shared by its antennas. Unset until the equipment exists. */
+  private environment_?: PathEnvironment;
   private readonly boundStep_ = this.stepEquipment_.bind(this);
 
   constructor(config: GroundStationConfig) {
@@ -111,6 +115,7 @@ export class GroundStation {
 
   /** One simulation step in signal order: antennas, each antenna's RF chain, then the analyzers that look at it */
   private stepEquipment_(dtMs?: number): void {
+    stepFaults(this);
     for (const antenna of this.antennas) antenna.update(dtMs);
     this.rfFrontEnds.forEach((frontEnd, index) => {
       this.stepChain_(frontEnd, index);
@@ -130,6 +135,8 @@ export class GroundStation {
     const receivers = this.receivers.filter(isOnChain);
     const modulators = transmitters.flatMap((tx) => tx.modulators.map((device, index) => ({ device, report: (e: ModulatorEvent) => tx.onModulatorEvent(index, e) })));
     const receiveModems = receivers.flatMap((rx) => rx.receiveModems.map((device, index) => ({ device, report: (e: ReceiveModemEvent) => rx.onReceiveModemEvent(index, e) })));
+    const modulatorConnections = transmitters.flatMap((tx) => tx.connections());
+    const receiveModemConnections = receivers.flatMap((rx) => rx.connections());
 
     // Made for each step: a sync can change the modem lists. The devices hold everything that lasts.
     const chain = new RfChain(
@@ -138,10 +145,18 @@ export class GroundStation {
       receiveModems.map((m) => m.device)
     );
     frontEnd.beforeStep();
-    const events = chain.update({ ...frontEnd.deviceInput(), hasModemSupply: plantPowers('modem') });
+    for (const tx of transmitters) tx.followSupply();
+    const events = chain.update({
+      ...frontEnd.deviceInput(),
+      hasModemSupply: plantPowers('modem'),
+      // Left out in a whole station
+      ...(modulatorConnections.some(Boolean) && { modulatorConnections }),
+      ...(receiveModemConnections.some(Boolean) && { receiveModemConnections }),
+    });
     frontEnd.afterStep();
     for (const event of events) {
-      if (event.device === 'modulator') modulators[event.index].report(event.event);
+      if (event.device === 'frontEnd') frontEnd.onDeviceEvent(event.event);
+      else if (event.device === 'modulator') modulators[event.index].report(event.event);
       else receiveModems[event.index].report(event.event);
     }
     for (const equipment of [...transmitters, ...receivers]) equipment.afterStep();
@@ -156,7 +171,7 @@ export class GroundStation {
 
     const { latitude, longitude, elevation, surfaceWaterVapourGm3 } = config.location;
     // One path environment for the site, shared by its antennas
-    const environment = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3, stationId: config.id });
+    const environment = (this.environment_ = createSiteEnvironment({ elevationM: elevation, surfaceWaterVapourGm3, stationId: config.id }));
 
     // Create antennas (headless mode for mission control)
     config.antennas.forEach((antennaConfigId, index) => {
@@ -170,6 +185,9 @@ export class GroundStation {
       // position; without it the antenna hears ground emitters never
       antenna.attachStationLocation(latitude, longitude, elevation, surfaceWaterVapourGm3, environment);
 
+      // The rooms have one control unit, for the first antenna
+      if (index === 0) antenna.roomTag = 'acu';
+
       this.antennas.push(antenna);
     });
 
@@ -177,6 +195,7 @@ export class GroundStation {
     config.rfFrontEnds.forEach((rfConfig, index) => {
       const rfFrontEnd = createRFFrontEnd(`gs-${this.uuid}-rf-front-end${index + 1}-container`, rfConfig, 'standard');
       rfFrontEnd.groundStationId = config.id;
+      rfFrontEnd.roomTag = 'AB'[index];
       this.rfFrontEnds.push(rfFrontEnd);
     });
 
@@ -196,6 +215,8 @@ export class GroundStation {
     const transmitterCount = config.transmitters?.length ?? 4;
     for (let i = 1; i <= transmitterCount; i++) {
       const tx = new Transmitter(`gs-${this.uuid}-tx${i}-container`, config.transmitters?.[i - 1], config.teamId || 1);
+      // The rooms have the four modems of the first transmitter
+      if (i === 1) tx.roomStation = config.id;
       this.transmitters.push(tx);
     }
 
@@ -240,6 +261,7 @@ export class GroundStation {
 
     // Wire receivers to RF front-ends
     this.receivers.forEach((rx, index) => {
+      rx.roomTag = 'AB'[index];
       rx.connectRfFrontEnd(this.rfFrontEnds[GroundStation.frontEndIndex_(index)]);
     });
 
@@ -251,16 +273,37 @@ export class GroundStation {
    * Aggregates equipment states and emits GROUND_STATION_STATE_CHANGED
    */
   update(): void {
-    // Aggregate equipment states
-    this.state.equipment.antennas = this.antennas.map((a) => a.state);
-    this.state.equipment.rfFrontEnds = this.rfFrontEnds.map((rf) => rf.state);
-    this.state.equipment.spectrumAnalyzers = this.spectrumAnalyzers.map((s) => s.state);
-    this.state.equipment.transmitters = this.transmitters.map((t) => t.state);
-    this.state.equipment.receivers = this.receivers.map((r) => r.state);
+    Object.assign(this.state.equipment, this.equipmentStates_());
 
     // This is a diagnostic snapshot. The event was retired because RF noise
     // changes every tick. Serializing the full station twice served no listener.
     this.lastStateString = JSON.stringify(this.state);
+  }
+
+  private equipmentStates_(): GroundStationEquipmentState {
+    return {
+      antennas: this.antennas.map((a) => a.state),
+      rfFrontEnds: this.rfFrontEnds.map((rf) => rf.state),
+      spectrumAnalyzers: this.spectrumAnalyzers.map((s) => s.state),
+      transmitters: this.transmitters.map((t) => t.state),
+      receivers: this.receivers.map((r) => r.state),
+    };
+  }
+
+  /**
+   * The state for a save. Read from the equipment now, since `state` is filled on the first tick. It has the
+   * device memory of the front ends and receivers, so a restored chain keeps its locks and timers.
+   */
+  get saveState(): GroundStationState {
+    return {
+      ...this.state,
+      equipment: { ...this.equipmentStates_(), rfFrontEnds: this.rfFrontEnds.map((rf) => rf.saveState), receivers: this.receivers.map((rx) => rx.saveState) },
+      ...(this.environment_ && { fades: saveFades(this.environment_) }),
+    };
+  }
+
+  restoreFades(saved: PathFadingSaved): void {
+    if (this.environment_) restoreFades(this.environment_, saved);
   }
 
   /**
@@ -321,7 +364,11 @@ export class GroundStation {
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdate_);
     EventBus.getInstance().off(Events.UPDATE, this.boundStep_);
 
-    // Equipment cleanup handled by their own destroy methods
+    for (const equipment of [...this.antennas, ...this.rfFrontEnds, ...this.transmitters, ...this.receivers, ...this.spectrumAnalyzers]) equipment.removeHiddenDom();
+    for (const analyzer of this.spectrumAnalyzers) {
+      analyzer.dispose();
+      analyzer.configPanel?.destroy();
+    }
     Logger.info(`GroundStation destroyed: ${this.config_.name} (${this.config_.id})`);
   }
 }

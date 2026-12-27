@@ -182,21 +182,36 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
 
   /**
    * Create gain knob component
+   * @param label What a screen reader calls it
    * @param min Minimum gain value
    * @param max Maximum gain value
    * @param step Step size for gain adjustment
    */
-  protected createGainKnob(min: number, max: number, step: number = 1): void {
+  protected createGainKnob(label: string, min: number, max: number, step: number = 1): void {
     if (this.state.gain === undefined) {
       console.warn(`${this.uniqueId}: Cannot create gain knob - state.gain is undefined`);
       return;
     }
 
-    this.gainKnob_ = RotaryKnob.create(`${this.uniqueId}-gain-knob`, this.state.gain, min, max, step, (value: number) => {
-      if (this.state.gain !== undefined) {
-        this.state.gain = value;
-      }
-    });
+    this.gainKnob_ = RotaryKnob.create(
+      `${this.uniqueId}-gain-knob`,
+      this.state.gain,
+      min,
+      max,
+      step,
+      (value: number) => {
+        if (this.state.gain !== undefined) {
+          this.state.gain = value;
+        }
+      },
+      undefined,
+      { label, unit: 'dB' }
+    );
+  }
+
+  /** Sets the power switch of the unit */
+  protected switchPower_(isPowered: boolean): void {
+    this.state.isPowered = isPowered;
   }
 
   /**
@@ -210,7 +225,7 @@ export abstract class RFFrontEndModule<TState extends RFFrontEndModuleState> {
     }
 
     this.powerSwitch_.addEventListeners((isPowered: boolean) => {
-      this.state.isPowered = isPowered;
+      this.switchPower_(isPowered);
 
       if (!isPowered && this.state.isExtRefLocked !== undefined) {
         this.state.isExtRefLocked = false;

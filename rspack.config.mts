@@ -21,9 +21,9 @@ const IS_PRIVATE = fs.existsSync(path.join(PRIVATE_APP_DIR, 'index.ts'));
 const IS_AUTHORING = IS_PRIVATE && process.env.NODE_ENV === 'development';
 
 // Get git commit SHA at build time
-const getGitCommitSha = (): string => {
+const getGitCommitSha = (format = '--short'): string => {
   try {
-    return execSync('git rev-parse --short HEAD').toString().trim();
+    return execSync(`git rev-parse ${format} HEAD`).toString().trim();
   } catch {
     return 'unknown';
   }
@@ -63,16 +63,24 @@ const config: rspack.Configuration = {
     // The rftk DSP packages are ESM TypeScript that import their own files with a .js suffix
     extensionAlias: { '.js': ['.ts', '.js'] },
     alias: {
+      // The game finds the stations of its level editor when it is built, tests and scripts read the folder
+      [path.resolve(__dirname, 'src/site3d/station-files')]: path.resolve(__dirname, 'src/site3d/station-files.bundle.ts'),
+      [path.resolve(__dirname, 'src/site3d/faults/variant-files')]: path.resolve(__dirname, 'src/site3d/faults/variant-files.bundle.ts'),
       '@app': path.resolve(__dirname, 'src'),
       // rftk DSP for real receivers: only the modules that run in a browser (no Node file access)
       '@rftk/dsp-types': path.resolve(__dirname, 'lib/rftk/packages/dsp-types/src/index.ts'),
       '@rftk/dsp-kernels': path.resolve(__dirname, 'lib/rftk/packages/dsp/src/kernels.ts'),
-      '@rftk/iq-rtlsdr': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
-      '@rftk/iq-hackrf': path.resolve(__dirname, 'lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
+      'rftk/rx-frontend': path.resolve(__dirname, 'lib/rftk/packages/rx-frontend/src/index.ts'),
+      '@klgs/equipment/receivers': path.resolve(__dirname, 'lib/klgs/packages/equipment/src/receivers'),
       rftk$: path.resolve(__dirname, 'lib/rftk/src/index.ts'),
+      '@klgs/equipment/hardware/products': path.resolve(__dirname, 'lib/klgs/packages/equipment/src/hardware/products.ts'),
+      '@klgs/equipment/db': path.resolve(__dirname, 'lib/klgs/packages/equipment/src/db.ts'),
       '@klgs/equipment': path.resolve(__dirname, 'lib/klgs/packages/equipment/src/index.ts'),
       '@klgs/rf-environment': path.resolve(__dirname, 'lib/klgs/packages/rf-environment/src/index.ts'),
+      '@klgs/space-link': path.resolve(__dirname, 'lib/klgs/packages/space-link/src/index.ts'),
+      '@klgs/spectrum-plan': path.resolve(__dirname, 'lib/klgs/packages/spectrum-plan/src/index.ts'),
+      '@klgs/station-plan': path.resolve(__dirname, 'lib/klgs/packages/station-plan/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, 'lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, 'lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, 'lib/rftk/packages/signal-synth/src/index.ts'),
@@ -151,18 +159,24 @@ const config: rspack.Configuration = {
       'process.env.PUBLIC_SUPABASE_URL': JSON.stringify(process.env.PUBLIC_SUPABASE_URL),
       'process.env.PUBLIC_SUPABASE_ANON_KEY': JSON.stringify(process.env.PUBLIC_SUPABASE_ANON_KEY),
       'process.env.PUBLIC_USER_API_URL': JSON.stringify(process.env.PUBLIC_USER_API_URL || 'https://user.keeptrack.space'),
+      // Sharp ground pictures for GeoMap (src/components/geo-map/earth-tiles.ts). Set but empty: one built-in picture
+      'process.env.PUBLIC_EARTH_TILES_URL': JSON.stringify(process.env.PUBLIC_EARTH_TILES_URL ?? 'https://tiles.keeptrack.space/v1'),
       'process.env.PUBLIC_ASSETS_BASE_URL': JSON.stringify(process.env.PUBLIC_ASSETS_BASE_URL || ''),
       'process.env.PUBLIC_DEV_USER_IDS': JSON.stringify(process.env.PUBLIC_DEV_USER_IDS || ''),
       __KT_EMBED_LICENSE__: JSON.stringify(process.env.KT_EMBED_LICENSE || ''),
       __FEEDBACK_EDGE_LIVE__: JSON.stringify(process.env.PUBLIC_FEEDBACK_EDGE_LIVE === 'true'),
+      __ERROR_REPORTS_LIVE__: JSON.stringify(process.env.PUBLIC_ERROR_REPORTS_LIVE === 'true'),
       'process.env.PUBLIC_LOG_LEVEL': JSON.stringify(process.env.PUBLIC_LOG_LEVEL || 'LOG'),
       __APP_VERSION__: JSON.stringify(pkg.version),
       __GIT_COMMIT_SHA__: JSON.stringify(getGitCommitSha()),
       __IS_PRIVATE__: JSON.stringify(IS_PRIVATE),
       __AUTHORING__: JSON.stringify(IS_AUTHORING),
+      __DEV_HOOKS__: JSON.stringify(process.env.NODE_ENV === 'development'),
     }),
     // No case-sensitive-paths equivalent in rspack; the Linux CI build is what
     // catches casing mistakes now.
+    // The private app imports its authoring tools and player replay behind a run-time check, which leaves them in the bundle
+    !IS_AUTHORING && new rspack.IgnorePlugin({ resourceRegExp: /^\.\/(?:authoring|player-replay)\/register$/u, contextRegExp: /[\\/]private[\\/]app$/u }),
     new rspack.CopyRspackPlugin({
       patterns: [
         // noErrorOnMissing on the next two patterns preserves webpack's
@@ -188,6 +202,19 @@ const config: rspack.Configuration = {
             ignore: ['**/wip/**'],
           },
         },
+        // What is deployed, for scripts/smoke-check.mjs: the whole commit, as the deploy job knows it
+        {
+          from: 'package.json',
+          to: 'version.json',
+          toType: 'file',
+          transform: () => `${JSON.stringify({ version: pkg.version, commit: getGitCommitSha('--verify') })}\n`,
+        },
+        // Credits and licenses, linked from the game menu
+        { from: 'public/credits.txt', to: 'credits.txt' },
+        { from: 'public/third-party-licenses.txt', to: 'third-party-licenses.txt' },
+        { from: 'public/browser-check.js', to: 'browser-check.js' },
+        // Response headers for the static host, with the content security policy
+        { from: 'public/_headers', to: '[name]', toType: 'template' },
         // Menu soundtrack ships with the application, independent of campaign CDN assets.
         { from: 'public/music/', to: 'music/', globOptions: { ignore: ['**/wip/**'] } },
         // UI and equipment effects use same-origin /sfx URLs in SoundManager.
@@ -202,6 +229,9 @@ const config: rspack.Configuration = {
         },
         // Phase 3 TLE sets (fetched into public/assets/tle-sets by scripts/fetch-tle-sets.mjs). Absent is fine.
         { from: 'public/assets/tle-sets/', to: 'assets/tle-sets/', noErrorOnMissing: true },
+        // Yard camera models and textures, loaded when the antenna console first shows the monitor. Not in git: without
+        // them the monitor says NO VIDEO.
+        { from: 'public/cctv/', to: 'cctv/', noErrorOnMissing: true },
         // Self-hosted web fonts. Copied verbatim (not run through the
         // asset/resource rule) so the URLs in src/fonts.css stay stable.
         {
@@ -278,6 +308,15 @@ const config: rspack.Configuration = {
     // changing the private submodule. It is unshifted so the /__author routes
     // resolve before historyApiFallback rewrites them to index.html.
     setupMiddlewares: (middlewares) => {
+      // The level editor's Save: writes a site layout, for this machine only (scripts/site3d-layout-save.mjs)
+      const { layoutSave } = require('./scripts/site3d-layout-save.mjs');
+      middlewares.unshift({ name: 'site3d-layout-save', middleware: layoutSave({ root: __dirname }) });
+      const { lightBake } = require('./scripts/site3d-bake-server.mjs');
+      middlewares.unshift({ name: 'site3d-bake', middleware: lightBake({ root: __dirname }) });
+      const { stationNew } = require('./scripts/site3d-station-new.mjs');
+      middlewares.unshift({ name: 'site3d-station-new', middleware: stationNew({ root: __dirname }) });
+      const { variantSave } = require('./scripts/site3d-variant-save.mjs');
+      middlewares.unshift({ name: 'site3d-variant-save', middleware: variantSave({ root: __dirname }) });
       const privateMiddleware = path.join(PRIVATE_APP_DIR, 'dev-middleware.cjs');
 
       if (IS_AUTHORING && fs.existsSync(privateMiddleware)) {

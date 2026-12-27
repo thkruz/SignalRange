@@ -59,7 +59,7 @@ export const signalHunterScenario4Data: ScenarioData = {
   subtitle: 'Incident EW-27-0270 - SENTRY-7 TP-1',
   duration: '35-45 min',
   missionType: 'Interference Geolocation',
-  description: `Last night's fix on the TP-1 interferer landed in eastern New Mexico, thirty-some kilometres from Cannon AFB - and Cannon has an authorised C-band terminal on the same transponder. JTF-S J6 has put it in writing: PA-22 is geolocating an allied site, and the field team is not moving until somebody proves otherwise.<br><br>So prove it. Fix the Cannon terminal first, because a correlator that puts a known emitter where it belongs is a correlator you can trust tonight. Clear the console, fix the hostile on its own, and close the ellipse until it excludes the base. Then make the call and write the report so that a team lead, a J6, and a major at 0100Z can all read where the emitter is, where it is not, and how sure you are.`,
+  description: `Last night's fix on the TP-1 interferer landed in eastern New Mexico, thirty-some kilometers from Cannon AFB - and Cannon has an authorised C-band terminal on the same transponder. JTF-S J6 has put it in writing: PA-22 is geolocating an allied site, and the field team is not moving until somebody proves otherwise.<br><br>So prove it. Fix the Cannon terminal first, because a correlator that puts a known emitter where it belongs is a correlator you can trust tonight. Clear the console, fix the hostile on its own, and close the ellipse until it excludes the base. Then make the call and write the report so that a team lead, a J6, and a major at 0100Z can all read where the emitter is, where it is not, and how sure you are.`,
   equipment: [
     '9-meter C-band Antenna (program-track on SENTRY-7)',
     'C-band RF Front End (5150 MHz LNB LO)',
@@ -299,7 +299,7 @@ export const signalHunterScenario4Data: ScenarioData = {
       nice: ['K1032', 'S0593'],
       title: 'Close the Ellipse Past Cannon',
       description:
-        'A fix is an ellipse, and the ellipse is the claim. Keep capturing through further cycles - twelve or more - and recompute until the 95% ellipse’s semi-major axis is 20 km or less. Cannon is more than fifty kilometres from where the hostile captures are solving; an ellipse that small cannot reach it.',
+        'A fix is an ellipse, and the ellipse is the claim. Keep capturing through further cycles - twelve or more - and recompute until the 95% ellipse’s semi-major axis is 20 km or less. Cannon is more than fifty kilometers from where the hostile captures are solving; an ellipse that small cannot reach it.',
       groundStation: 'PA-22',
       prerequisiteObjectiveIds: ['fix-the-hostile'],
       conditions: [
@@ -350,7 +350,7 @@ export const signalHunterScenario4Data: ScenarioData = {
             decisionOptions: [
               {
                 label:
-                  'Hostile, not Cannon. The reference fix put the Cannon terminal on Cannon, so the pair is good tonight; the hostile fix on its own captures sits over fifty kilometres east of the base with an ellipse of 20 km or less; and it is still keying on its 36/120 cycle right now. Task the team to the ellipse; the correlator stays on it while they drive',
+                  'Hostile, not Cannon. The reference fix put the Cannon terminal on Cannon, so the pair is good tonight; the hostile fix on its own captures sits over fifty kilometers east of the base with an ellipse of 20 km or less; and it is still keying on its 36/120 cycle right now. Task the team to the ellipse; the correlator stays on it while they drive',
                 correctWhen: { fact: 'transponder-interference-active', is: true },
                 consequence: { log: 'EW-27-0270: hostile fix affirmed against the Cannon calibration; field team tasked to the ellipse with the emitter still active' },
               },
@@ -363,7 +363,7 @@ export const signalHunterScenario4Data: ScenarioData = {
               {
                 label: 'Cannon’s terminal is the source - ask the J6 to have it shut down and watch the net recover',
                 feedback:
-                  'You fixed the Cannon terminal and it went to Cannon. You fixed the hostile and it went somewhere else, fifty kilometres away, on the same pair, the same night. Two carriers, two places. Shutting down an authorised terminal to test a theory the correlator has already disproved costs the customer a working link.',
+                  'You fixed the Cannon terminal and it went to Cannon. You fixed the hostile and it went somewhere else, fifty kilometers away, on the same pair, the same night. Two carriers, two places. Shutting down an authorised terminal to test a theory the correlator has already disproved costs the customer a working link.',
               },
               {
                 label: 'Inconclusive - two carriers eighteen MHz apart on one transponder need a third satellite to separate. Hold the team',
@@ -397,7 +397,7 @@ export const signalHunterScenario4Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'EW-27-0270, field 10 - BASIS FOR EXCLUDING THE ALLIED TERMINAL. What goes in the report?',
             options: [
-              'Reference fix on the Cannon terminal (6003 MHz) landed within 15 km of its surveyed position on the same pair tonight; hostile (6021 MHz) fixed on its own captures after a console clear; hostile 95% ellipse semi-major 20 km or less, centred over 50 km from Cannon',
+              'Reference fix on the Cannon terminal (6003 MHz) landed within 15 km of its surveyed position on the same pair tonight; hostile (6021 MHz) fixed on its own captures after a console clear; hostile 95% ellipse semi-major 20 km or less, centered over 50 km from Cannon',
               'The hostile is on a different frequency from the Cannon terminal, so it cannot be the same emitter',
               'The J6 was asked and confirmed the Cannon terminal was not transmitting on 6021 MHz',
               'The hostile cycles and an authorised terminal would not, so it is not Cannon',
@@ -407,7 +407,7 @@ export const signalHunterScenario4Data: ScenarioData = {
               'Logged. Frequency and cadence are suggestive; the basis that survives a challenge is the measurement chain: instrument checked, target solved alone, ellipse too small to reach the alternative.',
             pointPenalty: 5,
             documentLine:
-              'Basis: Cannon reference fix within 15 km on the same pair; hostile solved on its own captures after clear; hostile 95% ellipse <= 20 km semi-major, centred > 50 km from Cannon AFB.',
+              'Basis: Cannon reference fix within 15 km on the same pair; hostile solved on its own captures after clear; hostile 95% ellipse <= 20 km semi-major, centered > 50 km from Cannon AFB.',
             documentSection: 'Basis',
           },
           mustMaintain: false,

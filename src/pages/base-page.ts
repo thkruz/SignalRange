@@ -1,5 +1,4 @@
 import { CommandingManager } from '@app/commanding/commanding-manager';
-import { BaseElement } from '@app/components/base-element';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { ElectronicAttackManager } from '@app/electronic-attack/electronic-attack-manager';
 import { CryptoModule } from '@app/equipment/crypto/crypto-module-core';
@@ -45,25 +44,11 @@ import { ProgressSaveManager } from '@app/user-account/progress-save-manager';
 import { ScenarioProgressEntry } from '@app/user-account/types';
 import { getUserDataService } from '@app/user-account/user-data-service';
 import { WeatherManager } from '@app/weather/weather-manager';
+import { MenuPage } from './menu-page';
 
-export abstract class BasePage extends BaseElement {
-  abstract id: string;
+export abstract class BasePage extends MenuPage {
   protected progressSaveManager_: ProgressSaveManager | null = null;
   protected navigationOptions_: NavigationOptions = {};
-
-  show(): void {
-    if (!this.dom_) {
-      return;
-    }
-    this.dom_.style.display = 'flex';
-  }
-
-  hide(): void {
-    if (!this.dom_) {
-      return;
-    }
-    this.dom_.style.display = 'none';
-  }
 
   /**
    * Initialize the progress save manager and completion handler.
@@ -295,7 +280,7 @@ export abstract class BasePage extends BaseElement {
     eventBus.on(Events.DUAL_TRANSMISSION_VIOLATION, (data: DualTransmissionViolationData) => {
       ObjectiveFailedModal.getInstance().showFailure({
         title: 'Mission Failed',
-        message: `CRITICAL ERROR: Dual transmission detected! Ground stations ${data.groundStation1Id} and ${data.groundStation2Id} are both transmitting to satellite ${data.satelliteNoradId}. This causes satellite interference and mission failure.`,
+        message: `CRITICAL ERROR: Dual transmission detected! Ground stations ${data.groundStation1Id} and ${data.groundStation2Id} are both transmitting to satellite ${data.satelliteNoradId} between ${(data.overlap.lowHz / 1e6).toFixed(1)} and ${(data.overlap.highHz / 1e6).toFixed(1)} MHz on the same polarization. The two signals interfere with each other.`,
         isScenarioTimeout: false,
       });
     });

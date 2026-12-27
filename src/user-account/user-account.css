@@ -302,6 +302,13 @@
   margin-top: var(--user-account-spacing-lg);
 }
 
+.auth-legal {
+  margin: 0;
+  padding: 0 var(--user-account-spacing-lg) var(--user-account-spacing-lg);
+  text-align: center;
+  font-size: 0.875rem;
+}
+
 .auth-toggle-link {
   color: var(--color-primary);
   text-decoration: none;

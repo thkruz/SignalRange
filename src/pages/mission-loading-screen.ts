@@ -10,7 +10,7 @@ export class MissionLoadingScreen {
   private readonly status_: HTMLParagraphElement;
   private readonly previousFocus_: HTMLElement | null;
 
-  constructor(scenario: ScenarioData, onBack: () => void) {
+  constructor(scenario: Pick<ScenarioData, 'title' | 'imageUrl' | 'dialogClips'>, onBack: () => void) {
     this.previousFocus_ = document.activeElement as HTMLElement | null;
     this.element_ = document.createElement('div');
     this.element_.className = 'mission-loading-screen';

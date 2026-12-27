@@ -1,8 +1,17 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 const PRIVATE_STUB_ID = '\0private-stub';
+
+// The private app has packages of its own. Without them the tests that need them cannot load, so they are left out.
+const PRIVATE_APP = path.resolve(__dirname, 'src/private/app');
+const privateTests = fs.existsSync(path.join(PRIVATE_APP, 'test')) && !fs.existsSync(path.join(PRIVATE_APP, 'node_modules/ts-morph')) ? fs.readdirSync(path.join(PRIVATE_APP, 'test')) : [];
+const skippedPrivateTests = privateTests.filter((file) => file.endsWith('.test.ts') && fs.readFileSync(path.join(PRIVATE_APP, 'test', file), 'utf8').includes('authoring/server/scenario-source'));
+if (skippedPrivateTests.length) {
+  console.warn(`SKIPPED: ${skippedPrivateTests.length} test files of src/private/app, because its packages are not installed. Run "npm ci" in src/private/app.`);
+}
 
 export default defineConfig({
   plugins: [
@@ -23,6 +32,7 @@ export default defineConfig({
   define: {
     __IS_PRIVATE__: 'false',
     __AUTHORING__: 'false',
+    __DEV_HOOKS__: 'true',
     __FEEDBACK_EDGE_LIVE__: 'false',
     __KT_EMBED_LICENSE__: JSON.stringify(process.env.KT_EMBED_LICENSE || ''),
   },
@@ -35,13 +45,22 @@ export default defineConfig({
      * CI runners (2-4 cores) are unaffected. (keeptrack-space 0a878970)
      */
     maxWorkers: Math.min(12, Math.max(1, os.availableParallelism() - 1)),
+    /*
+     * 60 s for one test and for one hook, instead of 5 s and 10 s. Several tests compute for seconds on a quiet
+     * machine (whole-station checks, rendered radio blocks). With a browser suite or another push beside them they
+     * take several times as long, and the pre-push run failed on tests with nothing wrong (#457). The limit is there
+     * to end a test that hangs. It is no speed check: a test about speed measures and asserts it itself. A test that
+     * needs longer than this sets its own limit.
+     */
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     globals: true,
     environment: 'jsdom',
     include: ['**/test/**/*.(spec|test).ts?(x)', '**/test/**/*.(spec|test).js?(x)'],
     // External plugin tests belong to their own repos; `pnpm run plugin -- test <name>`
     // runs them through vitest.external.config.mts.
     // .claude/worktrees holds agent worktrees (full repo copies); never collect their tests.
-    exclude: ['node_modules/', 'dist/', 'src/engine/', 'lib/', 'e2e/', 'src/plugins-external/**', '**/.claude/**', 'supabase/**'],
+    exclude: ['node_modules/', 'dist/', 'src/engine/', 'lib/', 'e2e/', 'src/plugins-external/**', '**/.claude/**', 'supabase/**', ...skippedPrivateTests.map((file) => `src/private/app/test/${file}`)],
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',
@@ -99,12 +118,17 @@ export default defineConfig({
       '@app': path.resolve(__dirname, './src'),
       '@rftk/dsp-types': path.resolve(__dirname, './lib/rftk/packages/dsp-types/src/index.ts'),
       '@rftk/dsp-kernels': path.resolve(__dirname, './lib/rftk/packages/dsp/src/kernels.ts'),
-      '@rftk/iq-rtlsdr': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/rtlsdr-webusb.ts'),
-      '@rftk/iq-hackrf': path.resolve(__dirname, './lib/rftk/packages/iq-sources/src/hackrf-webusb.ts'),
       // klgs packages import rftk by its bare package name
+      'rftk/rx-frontend': path.resolve(__dirname, './lib/rftk/packages/rx-frontend/src/index.ts'),
+      '@klgs/equipment/receivers': path.resolve(__dirname, './lib/klgs/packages/equipment/src/receivers'),
       rftk: path.resolve(__dirname, './lib/rftk/src/index.ts'),
+      '@klgs/equipment/hardware/products': path.resolve(__dirname, './lib/klgs/packages/equipment/src/hardware/products.ts'),
+      '@klgs/equipment/db': path.resolve(__dirname, './lib/klgs/packages/equipment/src/db.ts'),
       '@klgs/equipment': path.resolve(__dirname, './lib/klgs/packages/equipment/src/index.ts'),
       '@klgs/rf-environment': path.resolve(__dirname, './lib/klgs/packages/rf-environment/src/index.ts'),
+      '@klgs/space-link': path.resolve(__dirname, './lib/klgs/packages/space-link/src/index.ts'),
+      '@klgs/spectrum-plan': path.resolve(__dirname, './lib/klgs/packages/spectrum-plan/src/index.ts'),
+      '@klgs/station-plan': path.resolve(__dirname, './lib/klgs/packages/station-plan/src/index.ts'),
       '@rftk/dsp-wasm': path.resolve(__dirname, './lib/rftk/packages/dsp-wasm/src/index.ts'),
       '@rftk/demod': path.resolve(__dirname, './lib/rftk/packages/demod/src/index.ts'),
       '@rftk/signal-synth': path.resolve(__dirname, './lib/rftk/packages/signal-synth/src/index.ts'),

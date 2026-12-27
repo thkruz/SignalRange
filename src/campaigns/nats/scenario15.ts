@@ -7,7 +7,7 @@ import type { dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } from '@app
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
+import { spindrift10Satellite, TIDEMARK_2_3_COORDINATION, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from './satellites';
 
 /**
  * NATS Level 15: "Frequency Coordination"
@@ -18,9 +18,13 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satell
  * New Mechanic Introduced: External-operator coordination (not present in S1-S14)
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0737: Knowledge of bandwidth management tools and techniques
- *   - T1143: Develop network backup and recovery procedures
  *   - S0648: Skill in detecting anomalies
  *
  * Supporting Codes:
@@ -63,7 +67,7 @@ export const scenario15Data: ScenarioData = {
   id: 'nats-scenario15',
   prerequisiteScenarioIds: ['nats-scenario14'],
   url: 'nats/scenarios/nats-scenario15',
-  imageUrl: 'nats/15/card.png',
+  imageUrl: 'nats/15/card.webp',
   number: 15,
   title: 'Frequency Coordination',
   subtitle: 'Inter-Operator Spectrum Etiquette',
@@ -158,7 +162,8 @@ export const scenario15Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark3Satellite, tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    spectrumNotes: [TIDEMARK_2_3_COORDINATION],
+    satellites: [tidemark3Satellite, tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-15?content-only=true&dark=true',
     isExtraSatellitesVisible: true,
     // Brief: Tuesday, 0912 Local (notice received 0908, confirm by 0920, RedSky live 0922)
@@ -372,7 +377,7 @@ export const scenario15Data: ScenarioData = {
     {
       id: 'check-tx-modem-frequency',
       nice: ['K0792', 'K0773'],
-      title: 'Verify TX Modem Configuration',
+      title: 'Read TX Modem 1 and Place the Uplink',
       description:
         "Scroll down on the TX Chain tab to the Transmitter Modems card, below the BUC and HPA panels. Read TX modem 1's frequency and bandwidth, and confirm they put the carrier on the coordinated TP-1 slot.",
       groundStation: 'VT-01',
@@ -462,14 +467,14 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Read Back-off and IM3 (2-tone) on the HPA panel. What do they say about the transmit spectrum?',
             options: [
-              'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges',
+              'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges',
               'Operating with comfortable margin - 5 dB keeps third-order IMD below the noise floor at the carrier edges',
               'Operating in the linear region - a modulated carrier at 5 dB backoff generates no third-order IMD',
               'Operating at the design point - backoff sets output power only and has no bearing on adjacent emissions',
             ],
             correctIndex: 0,
             explanation:
-              'The panel reads 5 dB back-off and an IM3 of about -33 dBc, which is 10 dB worse than the -43 dBc you get at the standard 10 dB. Five dB is marginal for a modulated carrier, because third-order IMD grows quickly as the HPA nears compression, so more energy spills past the carrier edges and adjacent-channel power rises.',
+              'The panel reads 5 dB back-off and an IM3 of about -33 dBc, which is 10 dB worse than the -43 dBc you get at the standard 10 dB. Five dB is marginal for a modulated carrier, because third-order IMD grows quickly as the HPA nears compression (P1dB), so more energy spills past the carrier edges and adjacent-channel power rises.',
             pointPenalty: 5,
             preserveOptionOrder: true,
           },
@@ -494,7 +499,7 @@ export const scenario15Data: ScenarioData = {
           description: 'IMD Mechanism',
           params: {
             character: Character.SYSTEM,
-            question: 'Why does a wideband modulated carrier driven near HPA saturation produce energy outside the nominal channel?',
+            question: 'Why does a wideband modulated carrier driven near HPA compression (P1dB) produce energy outside the nominal channel?',
             options: [
               'Amplifier nonlinearity mixes spectral components into intermodulation products just outside the carrier edges',
               'Waveguide heating under heavy drive widens the carrier, spreading modulation energy just outside the carrier edges',
@@ -503,7 +508,7 @@ export const scenario15Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Near saturation the HPA stops behaving linearly, so the spectral components of the carrier mix with each other and produce IMD. The dominant third-order products fall just outside the carrier edges and weaken as you move farther from the carrier.',
+              'Near compression (P1dB) the HPA stops behaving linearly, so the spectral components of the carrier mix with each other and produce IMD. The dominant third-order products fall just outside the carrier edges and weaken as you move farther from the carrier.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -556,7 +561,7 @@ export const scenario15Data: ScenarioData = {
     // ============================================================
     {
       id: 'increase-hpa-backoff',
-      nice: ['S0593', 'K0792'],
+      nice: ['S0593', 'K0792', 'T1567'],
       title: 'Increase HPA Backoff to 10 dB',
       description: 'Raise the HPA backoff to 10 dB to clean up the spectrum on either side of the carrier.',
       groundStation: 'VT-01',
@@ -734,7 +739,7 @@ export const scenario15Data: ScenarioData = {
     },
     {
       id: 'confirm-carrier-still-nominal',
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740'],
       title: 'Confirm Carrier Still Nominal',
       description: 'Check that the SeaLink TIDEMARK-3 downlink is still healthy after the backoff change.',
       groundStation: 'VT-01',
@@ -831,7 +836,7 @@ export const scenario15Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-coordination-event',
-      nice: ['K0645', 'T1143'],
+      nice: ['K0645'],
       title: 'Log Coordination Event',
       description: 'Choose the shift log entry that correctly records this coordination.',
       groundStation: 'VT-01',

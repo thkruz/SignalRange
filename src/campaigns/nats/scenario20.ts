@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 20: "Dual Outage"
@@ -22,15 +22,18 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  *   attack?" answered with evidence, not vibes.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T1538: Resolve customer-reported system incidents and events
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T1144: Implement network backup and recovery procedures
  *   - S0671: Skill in implementing contingency and recovery plans
  *   - S0807: Skill in solving problems
  *
  * Supporting Codes:
- *   - T1538: Resolve customer-reported system incidents
  *   - S0593: Skill in handling incidents
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *   - K0751: Knowledge of system threats
  *
  * Premise: A winter storm is icing VT-01's feed (the inherited failure: the
@@ -82,7 +85,7 @@ export const scenario20Data: ScenarioData = {
   id: 'nats-scenario20',
   prerequisiteScenarioIds: ['nats-scenario19'],
   url: 'nats/scenarios/nats-scenario20',
-  imageUrl: 'nats/20/card.png',
+  imageUrl: 'nats/20/card.webp',
   number: 20,
   title: 'Dual Outage',
   subtitle: 'Concurrent Site Loss - Prioritized Recovery',
@@ -208,7 +211,7 @@ export const scenario20Data: ScenarioData = {
     ],
     // VT-01's falling margin is the ice on the feed. The scintillation on a 9 m
     // C-band dish is under 0.1 dB and plays no part in it.
-    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-winter-storm',
@@ -291,7 +294,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'vt-read-board',
-      nice: ['T0153', 'K0741'],
+      nice: ['T0153', 'K0741', 'T0237'],
       title: 'Read the Vermont Board',
       // The weather readouts (precipitation, ice, feed heater) live on ACU
       // Control, not the Dashboard (nats-s20-F3)
@@ -386,7 +389,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-read-board',
-      nice: ['T0153', 'T0531'],
+      nice: ['T0153', 'T0237'],
       title: 'Read the Maine Board',
       description: 'On the Dashboard, confirm the HPA fault signature: the overdrive alarm and the HPA temperature.',
       groundStation: 'ME-02',
@@ -408,14 +411,14 @@ export const scenario20Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'ME-02 shows an HPA overdrive alarm, and the HPA panel reads about 62°C where it normally sits near 44°C. How are the two related?',
             options: [
-              'One fault: 1 dB back-off pushes the HPA near saturation, raising IMD (overdrive) and heat dissipation (thermal)',
+              'One fault: 1 dB back-off pushes the HPA near compression (P1dB), raising IMD (overdrive) and heat dissipation (thermal)',
               'Two faults: a drive-level fault causes IMD (overdrive) and a separate cooling fault lets the amplifier run hot (thermal)',
               'One fault: the output stage overheated first, so gain drifted up (overdrive) and stayed hot (thermal)',
-              "No fault: a failed sensor board reports both, because an HPA can't be saturated and hot at once",
+              "No fault: a failed sensor board reports both, because an HPA can't be near compression (P1dB) and hot at once",
             ],
             correctIndex: 0,
             explanation:
-              'This is the thermal-anomaly lesson again: trace the symptoms back to the single input that explains them all. Back-off is the input, and heat and IMD are the outputs. At 1 dB back-off the HPA puts out 59 dBm (794 W) instead of 50 dBm (100 W) at 10 dB, and the IM3 (2-tone) readout sits near -25 dBc instead of -43. Fix the back-off and both symptoms clear.',
+              'This is the thermal-anomaly lesson again: trace the symptoms back to the single input that explains them all. Back-off is the input, and heat and IMD are the outputs. At 1 dB back-off the HPA is near compression (P1dB, 60 dBm) and puts out 59 dBm (794 W) instead of 50 dBm (100 W) at 10 dB, and the IM3 (2-tone) readout sits near -25 dBc instead of -43. Fix the back-off and both symptoms clear.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -551,7 +554,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-reenable-hpa',
-      nice: ['S0677', 'T1567'],
+      nice: ['S0677'],
       title: 'Bring Maine Back Clean',
       description: 'Re-enable the HPA output. The BUC stayed unmuted the whole time, because the drive level was never the problem.',
       groundStation: 'ME-02',
@@ -582,7 +585,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'me-verify-quiz',
-      nice: ['T0531', 'K0740'],
+      nice: ['K0740'],
       title: 'Confirm Both Symptoms Cleared',
       description: 'Check that the single-input diagnosis held: back-off restored, overdrive alarm gone and HPA temperature falling.',
       groundStation: 'ME-02',
@@ -618,9 +621,9 @@ export const scenario20Data: ScenarioData = {
       // Rule-out evidence the brief promises: no unexplained RF (nats-s20-F8)
       id: 'me-spectrum-check',
       nice: ['K0751', 'T0153'],
-      title: 'Sweep the Maine Spectrum',
+      title: 'Bring Up the Maine Spectrum',
       description:
-        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, and look for any signal that isn't ours. This is rule-out evidence for James.",
+        "On RX Analysis, center ME-02's analyzer on the TM-2 carrier (1458 MHz IF) with a span of about 50 MHz, so the carrier and both its edges are on screen. A signal that isn't ours would show here, which makes this view your rule-out evidence for James.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['me-verify-quiz'],
       timeLimitSeconds: 3 * 60,
@@ -886,7 +889,7 @@ export const scenario20Data: ScenarioData = {
     },
     {
       id: 'log-dual-outage',
-      nice: ['K0645', 'T1144'],
+      nice: ['K0645'],
       title: 'Log the Dual Recovery',
       description: 'Write one log entry that covers both sites and the full timeline.',
       groundStation: 'VT-01',

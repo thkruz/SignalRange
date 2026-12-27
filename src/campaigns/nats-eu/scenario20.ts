@@ -16,8 +16,10 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * footprint: the GPSDO keeps LOCKED with a full satellite count, and the GNSS vs
  * REF delta-T on the GPS Timing tab starts walking at two microseconds a
  * second. Rotterdam sees it first as telemetry timestamps drifting ahead of
- * theirs. Shetland reads +0.0: same sky, no walk - the lie is local. The
- * operator calls it (a spoof, not an outage and not a fault), takes the GNSS
+ * theirs. Shetland reads +0.0: same sky, no walk - the lie is local. Then a
+ * walk to Rack 1: GPSDO A's front shows locked, no alarm and the right second,
+ * so the panel cannot warn anyone. The operator calls it (a spoof, not an
+ * outage and not a fault), takes the GNSS
  * switch down so the reference free-runs on the OCXO, flies SAR-1 on the
  * oscillator, reports it, probes the sky once after LOS (still walking - back
  * to holdover), and comes back to GNSS only when the offset stays still with
@@ -55,6 +57,16 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * no uplink this shift.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1349: Communicate cybersecurity attacks and intrusions alerts
+ *   - T1428: Notify designated managers, cyber incident responders, and cybersecurity service provider team members of suspected cybersecurity incidents
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0752: Knowledge of system vulnerabilities (GNSS as a single point of trust)
  *   - S0648: Skill in detecting anomalies
@@ -64,12 +76,9 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0926: Knowledge of signal jamming tools and techniques (spoofing)
  *   - S0593: Skill in handling incidents
  *   - K0751: Knowledge of system threats
- *   - T0431: Monitor timing reference systems
  *   - S0421: Skill in operating communications equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  *   - K0741: Knowledge of alarm states and their meaning
  */
 
@@ -102,7 +111,7 @@ galwayFalseTime.rfFrontEnds[0].buc = { ...galwayFalseTime.rfFrontEnds[0].buc, is
 export const natsEuScenario20Data: ScenarioData = {
   id: 'nats-eu-scenario20',
   url: 'nats-eu/scenarios/nats-eu-scenario20',
-  imageUrl: 'nats-eu/20/card.png',
+  imageUrl: 'nats-eu/20/card.webp',
   number: 20,
   isDisabled: false,
   difficulty: 'advanced',
@@ -241,7 +250,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the dashboard on GW-01 and confirm the active alarm state at 05:00 before you do anything else.',
       groundStation: 'GW-01',
@@ -333,7 +342,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description:
         "Retune RX modem 1 to 1414 MHz and set the analyzer to center 1414 MHz with a 60 MHz span. SAR-1's video downlink is 11686 MHz and the LNB's local oscillator is 13100 MHz, which puts the signal at 1414 MHz on the receiver.",
@@ -350,7 +359,7 @@ export const natsEuScenario20Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1414 MHz',
+          description: 'Analyzer Center 1414 MHz',
           params: { centerFrequency: 1414e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -427,7 +436,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'cross-check-sh02',
-      nice: ['S0648', 'K0740'],
+      nice: ['S0648', 'K0740', 'T0431'],
       title: 'Cross-Check Shetland',
       description: 'Select SH-02 and open its GPS Timing tab. Shetland sees the same constellation from about 900 km away. Read its GNSS vs REF delta-T.',
       groundStation: 'SH-02',
@@ -465,13 +474,54 @@ export const natsEuScenario20Data: ScenarioData = {
       points: 10,
     },
     {
+      id: 'look-at-the-unit',
+      // T0431: check system hardware availability and integrity; K0741: knowledge of alarm states and their meaning
+      nice: ['T0431', 'K0741'],
+      title: 'Look at the Unit',
+      description: "Before you call it, rule out the box. Go to Rack 1 and read the front of GW-01's GPSDO A: the lamps and the clock.",
+      groundStation: 'GW-01',
+      prerequisiteObjectiveIds: ['cross-check-sh02'],
+      timeLimitSeconds: 3 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'unit-read',
+          description: 'GPSDO A Read at Rack 1',
+          next: "Go to Rack 1 and read GW-01's GPSDO A.",
+          params: { part: 'gpsdo.A' },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Front Panel Read',
+          params: {
+            character: Character.SYSTEM,
+            question: 'The offset is still growing. What does the front of the GPSDO show?',
+            options: [
+              'Locked and stable, no alarm, and the right time to the second',
+              'The holdover lamp, because the unit no longer trusts GNSS',
+              'The alarm lamp, and a clock that is visibly ahead',
+              'No antenna lamp, because the false signal blocks the real one',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The offset is a few hundred microseconds at most and the clock shows whole seconds. The unit believes what it hears, so its front panel cannot warn you. The delta-T and the second station did.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'call-the-lie',
-      nice: ['S0648', 'K0752', 'K0751'],
+      nice: ['K0752', 'K0751', 'T1250'],
       title: 'Call the Lie',
       description:
         'Back on GW-01. Rotterdam is on the line because the timestamps on your frames are drifting. Read the offset and the constellation on the GPS Timing tab, then call what it is.',
       groundStation: 'GW-01',
-      prerequisiteObjectiveIds: ['cross-check-sh02'],
+      prerequisiteObjectiveIds: ['look-at-the-unit'],
       timeLimitSeconds: 2 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
@@ -542,7 +592,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'go-to-holdover',
-      nice: ['S0593', 'K0740'],
+      nice: ['S0593', 'T1567', 'T1260'],
       title: 'Stop Trusting GNSS',
       description:
         'On the GPS Timing tab, take the GNSS switch down. The GPSDO drops into holdover, which opens the disciplining loop and leaves the reference free-running on its oven-controlled crystal oscillator, the OCXO. Keep it there for 20 seconds.',
@@ -667,7 +717,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'report-the-attack',
-      nice: ['S0593', 'T1580'],
+      nice: ['T1241', 'T1349', 'T1428'],
       title: 'Report It',
       description:
         'On the Security Console, flag the new monitoring entry, because the timestamp skew is the first outside evidence of the attack. Then decide what goes to Priya and Rotterdam now, while the spoof is still happening.',
@@ -710,7 +760,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'probe-the-sky',
-      nice: ['S0648', 'K0926'],
+      nice: ['S0648', 'K0926', 'T1567'],
       title: 'Probe the Sky',
       description:
         'Wait for SAR-1 to drop below the 5 degree mask (LOS 05:30:18). The only way to know whether the spoofer is still up is to listen, so put the GNSS switch back up, watch the delta-T on the GPS Timing tab for a few seconds, and call what it does.',
@@ -785,7 +835,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'all-clear',
-      nice: ['S0593', 'T0431'],
+      nice: ['S0593', 'T0431', 'T1567'],
       title: 'Ride It Out, Then Come Back',
       description:
         'Stay on holdover while the offset keeps moving on each probe. When GNSS is selected and the delta-T holds still for thirty seconds with the constellation tracking, the sky is honest again, so leave GNSS selected.',
@@ -840,7 +890,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'acquire-sar2',
-      nice: ['S0421', 'K1032'],
+      nice: ['S0421', 'K1032', 'T1567'],
       title: 'Acquire MERIDIAN-SAR-2',
       description: 'SAR-2 rises at 05:44:00 from azimuth 006. Retune RX modem 1 to 1370 MHz, point program-track at SAR-2, and wait for the antenna to lock on it.',
       groundStation: 'GW-01',
@@ -913,7 +963,7 @@ export const natsEuScenario20Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'K0752'],
+      nice: ['K0645', 'K0752', 'T1241'],
       title: 'Close the Record and Debrief',
       description: "SAR-2 is decoding and the reference is back on an honest sky. Close the record by choosing the debrief line that changes tomorrow's sweep.",
       groundStation: 'GW-01',

@@ -74,8 +74,9 @@ vi.mock('../../src/campaigns/campaign-manager', () => ({
   },
 }));
 
-vi.mock('../../src/scenario-manager', () => ({
+vi.mock('../../src/campaigns/scenario-list', () => ({
   SCENARIOS: [],
+  putScenario: vi.fn(),
   isScenarioLocked: vi.fn(() => false),
   getPrerequisiteScenarioNames: vi.fn(() => []),
   getNextPrerequisiteScenario: vi.fn(() => null),
@@ -90,8 +91,9 @@ vi.mock('../../src/user-account/user-data-service', () => ({
   })),
 }));
 
-vi.mock('../../src/sync/storage', () => ({
-  clearPersistedStore: vi.fn(() => Promise.resolve()),
+vi.mock('../../src/mission-runtime', () => ({
+  loadMissionRuntime: () => Promise.resolve({ clearPersistedStore: () => Promise.resolve() }),
+  missionRuntime: () => null,
 }));
 
 vi.mock('../../src/utils/asset-url', () => ({
@@ -367,12 +369,11 @@ describe('ScenarioSelectionPage', () => {
       isDisabled: false,
     };
 
-    const renderCard = (opts: { completedAt: boolean; score: boolean; checkpoint: boolean }): HTMLElement => {
+    const renderCard = (opts: { completedAt: boolean; checkpoint: boolean }): HTMLElement => {
       const page = ScenarioSelectionPage.getInstance() as any;
       page.isProgressLoading_ = false;
       page.hasProgressLoaded_ = true;
       page.completedScenarioIds_ = opts.completedAt ? ['scenario1'] : [];
-      page.currentlyCompletedScenarioIds_ = opts.score ? ['scenario1'] : [];
       page.scenarioCheckpoints_.clear();
       if (opts.checkpoint) {
         page.scenarioCheckpoints_.set('scenario1', true);
@@ -384,17 +385,34 @@ describe('ScenarioSelectionPage', () => {
     const buttons = (el: HTMLElement): string[] => Array.from(el.querySelectorAll('.scenario-checkpoint-actions button')).map((b) => b.textContent!.trim());
 
     it('offers PLAY AGAIN only on a completed scenario, even with a checkpoint left over: no RESTART LEVEL, never CONTINUE (nats-r5-s24-F1)', () => {
-      expect(buttons(renderCard({ completedAt: true, score: false, checkpoint: true }))).toEqual(['Play Again']);
-      expect(buttons(renderCard({ completedAt: true, score: true, checkpoint: true }))).toEqual(['Play Again']);
+      expect(buttons(renderCard({ completedAt: true, checkpoint: true }))).toEqual(['Play Again']);
+    });
+
+    it.each([
+      { name: 'finished with score 0', record: { score: 0, completedAt: '2026-12-01T00:00:00Z' }, status: 'Completed', action: 'Play Again' },
+      { name: 'finished with points', record: { score: 90, completedAt: '2026-12-01T00:00:00Z' }, status: 'Completed', action: 'Play Again' },
+      { name: 'points without a finish', record: { score: 90 }, status: 'Available', action: 'Begin mission' },
+    ])('the badge and the button follow completedAt: $name (issue 118)', async ({ record, status, action }) => {
+      const page = ScenarioSelectionPage.getInstance() as any;
+      vi.spyOn(selectionProgressCache, 'getProgress').mockResolvedValue({ scenarios: [{ scenarioId: 'scenario1', ...record }] } as never);
+      vi.spyOn(selectionProgressCache, 'getCheckpoint').mockResolvedValue(false as never);
+      await page.probeProgress_(page.progressLoadToken_);
+      page.isProgressLoading_ = false;
+      page.hasProgressLoaded_ = true;
+      const card = document.createElement('div');
+      card.innerHTML = page.renderScenarioCard_(scenario);
+      expect(page.renderScenarioRow_(scenario)).toContain(status);
+      expect(buttons(card)).toEqual([action]);
+      vi.restoreAllMocks();
     });
 
     it('offers PLAY AGAIN alone on a completed scenario without a checkpoint', () => {
-      expect(buttons(renderCard({ completedAt: true, score: false, checkpoint: false }))).toEqual(['Play Again']);
+      expect(buttons(renderCard({ completedAt: true, checkpoint: false }))).toEqual(['Play Again']);
     });
 
     it('offers CONTINUE only on a checkpoint of a scenario not yet completed', () => {
-      expect(buttons(renderCard({ completedAt: false, score: false, checkpoint: true }))).toEqual(['Continue mission', 'Restart Level']);
-      expect(buttons(renderCard({ completedAt: false, score: false, checkpoint: false }))).toEqual(['Begin mission']);
+      expect(buttons(renderCard({ completedAt: false, checkpoint: true }))).toEqual(['Continue mission', 'Restart Level']);
+      expect(buttons(renderCard({ completedAt: false, checkpoint: false }))).toEqual(['Begin mission']);
     });
 
     it('shows a Campaign complete banner at 100 % only', () => {
@@ -541,13 +559,13 @@ describe('ScenarioSelectionPage', () => {
       expect(card?.classList.contains('disabled')).toBe(true);
     });
 
-    it('should show coming soon banner for disabled scenarios', () => {
+    it('should show under construction banner for disabled scenarios', () => {
       const page = ScenarioSelectionPage.getInstance();
       page.setCampaign('nats');
 
-      const banner = document.querySelector('.coming-soon-banner');
+      const banner = document.querySelector('.under-construction-banner');
       expect(banner).not.toBeNull();
-      expect(banner?.textContent).toContain('Coming soon');
+      expect(banner?.textContent).toContain('Under construction');
     });
   });
 

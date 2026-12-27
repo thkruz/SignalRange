@@ -33,8 +33,10 @@ for (const key of ['window', 'document', 'navigator', 'localStorage', 'HTMLEleme
   if (!(key in globalThis)) Object.defineProperty(globalThis, key, { value: (dom.window as unknown as Record<string, unknown>)[key], configurable: true, writable: true });
 }
 globalThis.requestAnimationFrame ??= ((cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 16) as unknown as number);
-
-const { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } = await import('@app/campaigns/nats/campaign-data');
+const { ccsCampaignData } = await import('@app/campaigns/ccs/campaign-data');
+const { geolocationCampaignData } = await import('@app/campaigns/signal-hunter/campaign-data');
+const { hamSdrCampaignData } = await import('@app/campaigns/ham-sdr/campaign-data');
+const { natsCampaignData } = await import('@app/campaigns/nats/campaign-data');
 const { natsEuCampaignData } = await import('@app/campaigns/nats-eu/campaign-data');
 const { getReleaseStage } = await import('@app/campaigns/release-stage');
 const { achievementCatalog, campaignMissions } = await import('@app/user-account/achievement-catalog');

@@ -173,7 +173,7 @@ describe('S17 Unusual Activity', () => {
       return (r.any ?? []).some(holds);
     };
     const correct = decision.params!.decisionOptions!.filter((o) => o.correctWhen && holds(o.correctWhen));
-    expect(correct.map((o) => o.label)).toEqual(['External interference - characterise it and report it']);
+    expect(correct.map((o) => o.label)).toEqual(['External interference - characterize it and report it']);
   });
 });
 

@@ -1,3 +1,4 @@
+import '../helpers/all-campaigns';
 import { describe, expect, it } from 'vitest';
 import { natsEuCampaignData } from '../../src/campaigns/nats-eu/campaign-data';
 import { SCENARIOS } from '../../src/scenario-manager';

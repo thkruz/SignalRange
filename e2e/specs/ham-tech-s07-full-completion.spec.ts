@@ -23,7 +23,7 @@ test.use({ testClock: true });
 
 /**
  * Campaign 3 Technician S7 "It Only Fails on Transmit" - full completion through the Station tab.
- * Mirrors test/campaigns/ham-tech/s07.solve.test.ts. Meter reads happen while the 3 s test
+ * Mirrors test/campaigns/ham-tech/s07.solve.test.ts. Meter reads happen while the 8 s test
  * transmission is still keyed.
  */
 test('ham-tech-s07 completes all objectives', async ({ page, missionControlPage: mc }) => {
@@ -41,10 +41,12 @@ test('ham-tech-s07 completes all objectives', async ({ page, missionControlPage:
     }
   };
   const keyAndRead = async (red: string, black: string): Promise<void> => {
-    await pttTransmit(page, 'mobile', { kind: 'test' }, 3);
+    // Probes first, then the key: the reading has to fall inside the transmission, and the 3D bench draws slowly
+    await meterReadDcv(page, red, black);
+    await pttTransmit(page, 'mobile', { kind: 'test' }, 8);
     await simAdvance(page, 500);
     await meterReadDcv(page, red, black);
-    await simAdvance(page, 4000);
+    await simAdvance(page, 9000);
   };
 
   await reviewMissionBrief(page, mc);

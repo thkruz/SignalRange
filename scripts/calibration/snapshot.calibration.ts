@@ -40,6 +40,7 @@
  * rounded to 0.01 so a model change, not float noise, is what diffs.
  */
 
+import '../../test/helpers/all-campaigns';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { vi } from 'vitest';

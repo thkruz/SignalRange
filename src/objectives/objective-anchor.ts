@@ -26,6 +26,8 @@ import { SimulationManager } from '@app/simulation/simulation-manager';
 export class ObjectiveAnchors {
   /** Anchor objectives not yet seen live */
   private readonly pending_: Set<string>;
+  /** Anchors the player was already past when they were first seen */
+  private readonly passed_ = new Set<string>();
   /** Mission-elapsed second each anchor objective was first seen live */
   private readonly liveAtS_ = new Map<string, number>();
 
@@ -59,6 +61,11 @@ export class ObjectiveAnchors {
     }
   }
 
+  /** Whether the objective after this anchor was already live when the anchor was first seen: a save from before the anchor existed */
+  wasPassed(objectiveId: string): boolean {
+    return this.passed_.has(objectiveId);
+  }
+
   /** Whether any event names an anchor (managers skip polling when not) */
   get hasAnchors(): boolean {
     return this.pending_.size > 0 || this.liveAtS_.size > 0;
@@ -74,6 +81,9 @@ export class ObjectiveAnchors {
     for (const id of this.pending_) {
       const state = objectivesManager?.getObjectiveState(id);
       if (state?.isActive || state?.isCompleted) {
+        // Test doubles may have no list of states
+        const isPast = objectivesManager?.getObjectiveStates?.().some((s) => (s.isActive || s.isCompleted) && s.objective.prerequisiteObjectiveIds?.includes(id));
+        if (isPast) this.passed_.add(id);
         this.liveAtS_.set(id, elapsedS);
         this.pending_.delete(id);
       }

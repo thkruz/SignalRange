@@ -6,6 +6,7 @@
 import { EventBus } from '@app/events/event-bus';
 import { Events, HintRequestedData, HintShownData } from '@app/events/events';
 import type { Objective } from '@app/objectives/objective-types';
+import type { HintProgressSnapshot } from '@app/sync/manager-state-types';
 
 interface HintState {
   objectiveId: string;
@@ -38,6 +39,10 @@ export class HintManager {
   static getInstance(): HintManager {
     HintManager.instance_ ??= new HintManager();
     return HintManager.instance_;
+  }
+
+  static hasInstance(): boolean {
+    return HintManager.instance_ !== null;
   }
 
   /**
@@ -173,6 +178,22 @@ export class HintManager {
    */
   hasRequestedHints(objectiveId: string): boolean {
     return this.objectivesWithHints_.has(objectiveId);
+  }
+
+  /** The hints the player took; undefined when there is none */
+  getCheckpointState(): HintProgressSnapshot[] | undefined {
+    const taken = [...this.hintStates_.values()].filter((state) => state.isRequested).map(({ objectiveId, conditionIndex }) => ({ objectiveId, conditionIndex }));
+    return taken.length > 0 ? taken : undefined;
+  }
+
+  /** Mark the hints from a save as taken, without showing them. A hint the mission no longer has is skipped. */
+  restoreCheckpointState(taken: HintProgressSnapshot[]): void {
+    for (const { objectiveId, conditionIndex } of taken) {
+      const state = this.hintStates_.get(this.getKey_(objectiveId, conditionIndex));
+      if (!state) continue;
+      state.isRequested = true;
+      this.objectivesWithHints_.add(objectiveId);
+    }
   }
 
   /**

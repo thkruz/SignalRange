@@ -46,6 +46,32 @@ describe('DraggableBox placement', () => {
     expect(el.style.top).toBe('450px');
   });
 
+  it('forgets the windows of a finished mission, which the page threw away', () => {
+    const { all_: all } = DraggableBox as unknown as { all_: Set<DraggableBox> };
+    const old = new TestBox();
+    document.body.innerHTML = '<div id="root"></div>';
+    const box = new TestBox();
+    expect([all.has(old), all.has(box)]).toEqual([false, true]);
+
+    box.destroy();
+    expect(all.has(box)).toBe(false);
+    expect(document.getElementById('test-box')).toBeNull();
+  });
+
+  it('leaves a touch on a button or on the page to the browser, and drags by the bar', () => {
+    const box = new TestBox();
+    box.open();
+    const el = document.getElementById('test-box') as HTMLElement;
+    const taken = vi.fn();
+    el.addEventListener('touchstart', taken);
+    const touch = (selector: string): void => void el.querySelector(selector)?.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    touch('.draggable-box__content');
+    touch('.draggable-box__close-btn');
+    expect(taken).not.toHaveBeenCalled();
+    touch('.draggable-box__title');
+    expect(taken).toHaveBeenCalledOnce();
+  });
+
   it('reopens where the player dragged it', () => {
     const box = new TestBox();
     box.open();

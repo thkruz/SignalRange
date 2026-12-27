@@ -3,12 +3,14 @@ import { IQSignalInfo, Receiver } from '@app/equipment/receiver/receiver';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { Rng } from '@app/simulation/rng';
-import { paintWhenReady } from '@app/testing/manual-clock';
 import { ModulationType } from '@app/types';
 import { constellationNoiseSigmaPerAxisFromDb, esN0DbFromCnDb } from '@rftk';
 
 /** Seeded draws for this module (see simulation/rng.ts). */
 const random = (): number => Rng.stream('display:iq-constellation').next();
+
+/** Asking the page costs a new layout, so not for each picture */
+const SEEN_CHECK_MS = 200;
 
 /**
  * IQConstellationAdapter - Displays I&Q constellation diagram for receiver signals
@@ -24,8 +26,12 @@ export class IQConstellationAdapter {
   private readonly receiver_: Receiver;
   private readonly canvas_: HTMLCanvasElement;
   private readonly ctx_: CanvasRenderingContext2D;
-  private updateHandler_: (() => void) | null = null;
+  private drawHandler_: (() => void) | null = null;
   private animationFrameId_: number | null = null;
+  private seenAtMs_ = Number.NEGATIVE_INFINITY;
+  private wasSeen_ = true;
+  private background_: HTMLCanvasElement | null = null;
+  private isNoPowerFontSet_ = false;
   private readonly width_ = 200;
   private readonly height_ = 200;
 
@@ -59,12 +65,11 @@ export class IQConstellationAdapter {
     // Start rendering
     this.startRendering_();
 
-    // Subscribe to updates
-    const paint = () => {
-      if (this.updateHandler_) this.render_();
+    // Once for each picture. A slow page runs many simulation steps for one picture and must not draw for each of them.
+    this.drawHandler_ = () => {
+      if (this.isSeen_()) this.render_();
     };
-    this.updateHandler_ = () => paintWhenReady(paint);
-    EventBus.getInstance().on(Events.UPDATE, this.updateHandler_);
+    EventBus.getInstance().on(Events.DRAW, this.drawHandler_);
   }
 
   private createStatusElements_(container: Element): void {
@@ -104,6 +109,16 @@ export class IQConstellationAdapter {
     this.render_();
   }
 
+  /** False on another tab, and while the player stands in the 3D room */
+  private isSeen_(): boolean {
+    const now = performance.now();
+    if (now - this.seenAtMs_ < SEEN_CHECK_MS) return this.wasSeen_;
+    this.seenAtMs_ = now;
+    this.wasSeen_ = !this.canvas_.isConnected || (this.canvas_.checkVisibility?.({ visibilityProperty: true }) ?? true);
+
+    return this.wasSeen_;
+  }
+
   private render_(): void {
     const ctx = this.ctx_;
     const w = this.width_;
@@ -112,12 +127,8 @@ export class IQConstellationAdapter {
     const centerY = h / 2;
     const scale = 0.35 * Math.min(w, h);
 
-    // Clear canvas
-    ctx.fillStyle = '#1a1a1a';
-    ctx.fillRect(0, 0, w, h);
-
-    // Draw grid
-    this.drawGrid_(ctx, centerX, centerY, scale);
+    this.background_ ??= this.drawBackground_(centerX, centerY, scale);
+    ctx.drawImage(this.background_, 0, 0);
 
     // Get current modem state
     const activeModem = this.receiver_.state.modems[this.receiver_.state.activeModem - 1];
@@ -226,6 +237,22 @@ export class IQConstellationAdapter {
     this.lockIndicator_.className = `iq-status-lock font-monospace ${lockClass}`;
   }
 
+  /**
+   * The empty plot, drawn once. Setting a font on a canvas makes the browser style the whole page first: for each
+   * picture that took more than half of the time the station page had.
+   */
+  private drawBackground_(cx: number, cy: number, scale: number): HTMLCanvasElement {
+    const canvas = document.createElement('canvas');
+    canvas.width = this.width_;
+    canvas.height = this.height_;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#1a1a1a';
+    ctx.fillRect(0, 0, this.width_, this.height_);
+    this.drawGrid_(ctx, cx, cy, scale);
+
+    return canvas;
+  }
+
   private drawGrid_(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number): void {
     ctx.strokeStyle = '#333';
     ctx.lineWidth = 1;
@@ -267,7 +294,11 @@ export class IQConstellationAdapter {
 
   private drawNoPower_(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
     ctx.fillStyle = '#444';
-    ctx.font = '12px JetBrains Mono, monospace';
+    // Nothing else sets a font on this canvas, so it stays (see drawBackground_)
+    if (!this.isNoPowerFontSet_) {
+      ctx.font = '12px JetBrains Mono, monospace';
+      this.isNoPowerFontSet_ = true;
+    }
     ctx.textAlign = 'center';
     ctx.fillText('MODEM OFF', cx, cy);
     ctx.textAlign = 'left';
@@ -544,9 +575,9 @@ export class IQConstellationAdapter {
   }
 
   public dispose(): void {
-    if (this.updateHandler_) {
-      EventBus.getInstance().off(Events.UPDATE, this.updateHandler_);
-      this.updateHandler_ = null;
+    if (this.drawHandler_) {
+      EventBus.getInstance().off(Events.DRAW, this.drawHandler_);
+      this.drawHandler_ = null;
     }
 
     if (this.animationFrameId_) {

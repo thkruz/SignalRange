@@ -141,6 +141,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
   // For "both" mode, we need separate instances
   spectralDensityBoth: SpectralDensityPlot | null = null;
   waterfallBoth: WaterfallDisplay | null = null;
+  private shownInfo_ = '';
 
   // RFFrontEndCore reference
   readonly rfFrontEnd_: RFFrontEndCore;
@@ -306,6 +307,8 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     this.updateScreenState();
   }
 
+  private shownMode_: RealTimeSpectrumAnalyzerState['screenMode'] | null = null;
+
   /**
    * Update canvas visibility based on screen mode
    */
@@ -313,6 +316,12 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
     const singleCanvas = this.domCache['canvas'] as HTMLCanvasElement;
     const spectralCanvas = this.domCache['canvasSpectral'] as HTMLCanvasElement;
     const waterfallCanvas = this.domCache['canvasWaterfall'] as HTMLCanvasElement;
+    // The state calls here with every trace: only a new mode means a canvas now shows something else
+    if (this.shownMode_ !== this.state.screenMode) {
+      this.shownMode_ = this.state.screenMode;
+      this.spectralDensity?.invalidate();
+      this.waterfall?.invalidate();
+    }
 
     if (this.state.screenMode === 'both') {
       // Hide single canvas, show both canvases
@@ -577,6 +586,7 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
 
   togglePause(): void {
     this.state.isPaused = !this.state.isPaused;
+    if (this.state.isPaused) this.dataProcessor.settle();
 
     this.emit(Events.SPEC_A_CONFIG_CHANGED, {
       uuid: this.uuid,
@@ -687,19 +697,22 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
 
     // Update info display
     if (this.domCache['info']) {
-      this.domCache['info'].innerHTML = html`
+      const info = html`
         <div>CF: ${(this.state.centerFrequency / 1e6).toFixed(3)} MHz</div>
         <div>Input: ${this.state.inputValue} ${this.state.inputUnit}</div>
         <div>RF Front End: ${this.state.rfFeUuid.split('-')[0]}</div>
       `;
+      // The state changes with every trace, these words seldom, and each write makes the browser style the page again
+      if (info !== this.shownInfo_) this.domCache['info'].innerHTML = info;
+      this.shownInfo_ = info;
       this.updateScreenVisibility();
     }
     // Update Taps buttons
     if (this.domCache['tapAButton']) {
-      this.domCache['tapAButton'].className = `spec-a-btn btn-tap-a ${this.state.isUseTapA ? 'btn-active' : ''}`;
+      this.domCache['tapAButton'].classList.toggle('btn-active', !!this.state.isUseTapA);
     }
     if (this.domCache['tapBButton']) {
-      this.domCache['tapBButton'].className = `spec-a-btn btn-tap-b ${this.state.isUseTapB ? 'btn-active' : ''}`;
+      this.domCache['tapBButton'].classList.toggle('btn-active', !!this.state.isUseTapB);
     }
 
     this.prevState = structuredClone(this.state);
@@ -709,12 +722,16 @@ export class RealTimeSpectrumAnalyzer extends BaseEquipment {
   observeCanvasResize(): void {
     this.spectralDensity?.observeResize();
     this.spectralDensityBoth?.observeResize();
+    this.waterfall?.observeResize();
+    this.waterfallBoth?.observeResize();
   }
 
   /** Stop the plots' resize observers (the page that showed the canvases is going away) */
   dispose(): void {
     this.spectralDensity?.dispose();
     this.spectralDensityBoth?.dispose();
+    this.waterfall?.dispose();
+    this.waterfallBoth?.dispose();
   }
 
   /**

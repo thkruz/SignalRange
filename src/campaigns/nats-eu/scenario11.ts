@@ -72,19 +72,22 @@ import { createMeridianSar1, createMeridianSar2, createMeridianSar3, MERIDIAN_SA
  * uplink is cold and stays cold.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T0513: Perform operational testing
+ *   - T1440: Assess the validity of source data
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1611: Record test data
+ *
  * Primary Codes:
- *   - T0513: Supervise or manage protective or corrective measures when an incident is identified
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T1138: Perform system reconfiguration
  *
  * Supporting Codes:
  *   - K0645: Knowledge of mission-relevant capabilities
  *   - S0630: Skill in performing test readiness reviews
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0740: Knowledge of system performance indicators
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T1611: Report system status
  *   - S0842: Skill in recording operational events
  */
 
@@ -126,7 +129,7 @@ galwayLeop.rfFrontEnds[0].buc = { ...galwayLeop.rfFrontEnds[0].buc, isMuted: tru
 export const natsEuScenario11Data: ScenarioData = {
   id: 'nats-eu-scenario11',
   url: 'nats-eu/scenarios/nats-eu-scenario11',
-  imageUrl: 'nats-eu/11/card.png',
+  imageUrl: 'nats-eu/11/card.webp',
   number: 11,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -233,7 +236,7 @@ export const natsEuScenario11Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the GW-01 dashboard before anything else on a new spacecraft, and confirm which alarms are active.',
       groundStation: 'GW-01',
@@ -319,7 +322,7 @@ export const natsEuScenario11Data: ScenarioData = {
     },
     {
       id: 'test-readiness',
-      nice: ['S0630', 'T0513'],
+      nice: ['S0630'],
       title: 'Test Readiness Review',
       description:
         "Set the ACU beacon frequency to SAR-3's telemetry beacon, 11785 MHz, because the station still has SAR-1's 11711 MHz. Then close the test readiness review (TRR) checklist into the log.",
@@ -373,7 +376,7 @@ export const natsEuScenario11Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1315 MHz',
+          description: 'Analyzer Center 1315 MHz',
           params: { centerFrequency: 1315e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -460,7 +463,7 @@ export const natsEuScenario11Data: ScenarioData = {
     },
     {
       id: 'load-refined-elements',
-      nice: ['T1138', 'K1032'],
+      nice: ['K1032', 'T1440', 'T1567'],
       title: 'Load the Refined Elements',
       description:
         "On the Pass Schedule tab, load Rotterdam's refined set, which replaces the injection estimate. The ephemeris panel flags SAR-3 as STALE once the new set is waiting, and the load has to be done before AOS.",
@@ -644,7 +647,7 @@ export const natsEuScenario11Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "The ACU reports beacon LOCK under program-track. What does that add to the state of health that the tone on the analyzer didn't?",
             options: [
-              "The pedestal's own receiver sees the beacon at the centre of the beam: pointing, elements and transmitter all agree at once",
+              "The pedestal's own receiver sees the beacon at the center of the beam: pointing, elements and transmitter all agree at once",
               'Nothing new: lock is a display of the same signal the analyzer shows, so pointing and elements are no better proven than before',
               'That the beacon is modulated with telemetry: the ACU tracks the subcarrier, so the transmitter is proven to be doing more than CW',
               'That the injection set was good enough after all: the pedestal found her on program-track, so the refined set was not needed',
@@ -809,7 +812,7 @@ export const natsEuScenario11Data: ScenarioData = {
     },
     {
       id: 'leop-handover',
-      nice: ['T0513', 'K0645'],
+      nice: ['K0645'],
       title: 'LEOP Handover',
       description: 'Give Anneke the handover: what you acquired, what you recorded, and why nothing went up.',
       groundStation: 'GW-01',

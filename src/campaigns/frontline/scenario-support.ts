@@ -50,6 +50,19 @@ export function forwardInventory(scenarioNumber: number): string[] {
   return scenarioNumber >= 11 ? [...SKYLINK_PARTS, ...EUROSAT_PARTS] : [...SKYLINK_PARTS];
 }
 
+/** Missions that do not start at 10:00 UTC (noon at the camp): morning, evening and night, as their pictures show */
+const START_TIMES: Record<number, string> = {
+  1: '05:30:00',
+  2: '05:30:00',
+  6: '17:00:00',
+  7: '21:30:00',
+  9: '05:30:00',
+  10: '17:00:00',
+  13: '05:30:00',
+  14: '17:00:00',
+  15: '21:30:00',
+};
+
 /** Independent mutable equipment per scenario; satellite roster follows existing campaigns. */
 export function createFrontlineSettings(scenarioNumber: number): SimulationSettings {
   if (!Number.isInteger(scenarioNumber) || scenarioNumber < 1 || scenarioNumber > 16) {
@@ -64,11 +77,14 @@ export function createFrontlineSettings(scenarioNumber: number): SimulationSetti
   const sitePlant = applySiteInventory(physicalPlant);
   return {
     isSync: true,
+    // The full-screen camp view: every mission of the campaign has it from here
+    isFieldImmersive: true,
     groundStations: [station],
     satellites: [eurosat9eSatellite],
     isExtraSatellitesVisible: false,
     scenarioStartDate: `2027-06-${String(14 + scenarioNumber).padStart(2, '0')}`,
-    scenarioStartWallTime: '10:00:00',
+    scenarioStartWallTime: START_TIMES[scenarioNumber] ?? '10:00:00',
+    docsUrl: `https://docs.signalrange.space/campaign-6/scenario-${scenarioNumber}`,
     physicalPlant: sitePlant,
     workingDocument: {
       title: `${forward ? 'Rautala' : 'Kivilahti'} Service Record — Exercise ${scenarioNumber}`,

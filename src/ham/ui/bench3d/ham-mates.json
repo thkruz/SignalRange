@@ -1,0 +1,1382 @@
+{
+ "ant-analyzer": {
+  "size": [
+   0.103,
+   0.2204,
+   0.0382
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.2204,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "battery": {
+  "size": [
+   0.151,
+   0.114,
+   0.128
+  ],
+  "mates": [
+   {
+    "label": "DC OUT",
+    "type": "powerpole-device",
+    "at": [
+     0,
+     0.1025,
+     0.079
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "cal-load": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "LOAD",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "cal-open": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "OPEN",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "cal-short": {
+  "size": [
+   0.0188,
+   0.0188,
+   0.0356
+  ],
+  "mates": [
+   {
+    "label": "SHORT",
+    "type": "uhf-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "dummy-load-100w": {
+  "size": [
+   0.059,
+   0.06,
+   0.1804
+  ],
+  "mates": [
+   {
+    "label": "RF IN",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.0225,
+     0.0969
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "duplexer": {
+  "size": [
+   0.046,
+   0.0251,
+   0.0838
+  ],
+  "mates": [
+   {
+    "label": "2M",
+    "type": "uhf-jack",
+    "at": [
+     -0.0115,
+     0.0125,
+     0.0419
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "70CM",
+    "type": "uhf-jack",
+    "at": [
+     0.0115,
+     0.0125,
+     0.0419
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "COMMON",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.0125,
+     -0.0419
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-bnc-whip": {
+  "size": [
+   0.0146,
+   0.0146,
+   0.1444
+  ],
+  "mates": [
+   {
+    "label": "BNC",
+    "type": "bnc-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-dipole-050": {
+  "size": [
+   1,
+   0.419,
+   0.1334
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.018,
+     0.0734
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-dipole-080": {
+  "size": [
+   1.6,
+   0.419,
+   0.1334
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0.018,
+     0.0734
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-mast-head": {
+  "size": [
+   0.06,
+   0.031,
+   0.106
+  ],
+  "mates": [
+   {
+    "label": "Pin",
+    "type": "mast-bracket",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-mcx-dongle": {
+  "size": [
+   0.0241,
+   0.0111,
+   0.0753
+  ],
+  "mates": [
+   {
+    "label": "RF IN",
+    "type": "mcx-jack",
+    "at": [
+     0,
+     0.0055,
+     0.0324
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "USB",
+    "type": "usb-a-plug",
+    "at": [
+     0,
+     0.0055,
+     -0.03402
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-mcx-sma": {
+  "size": [
+   0.0081,
+   0.007,
+   0.0231
+  ],
+  "mates": [
+   {
+    "label": "MCX",
+    "type": "mcx-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "SMA",
+    "type": "sma-jack",
+    "at": [
+     0,
+     0,
+     -0.01707
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-minidin-plug-end": {
+  "size": [
+   0.0132,
+   0.0132,
+   0.0508
+  ],
+  "mates": [
+   {
+    "label": "DATA",
+    "type": "minidin6-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-n-plug-end": {
+  "size": [
+   0.0208,
+   0.0208,
+   0.0577
+  ],
+  "mates": [
+   {
+    "label": "N",
+    "type": "n-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-pp-end": {
+  "size": [
+   0.0159,
+   0.0103,
+   0.059
+  ],
+  "mates": [
+   {
+    "label": "DC",
+    "type": "powerpole-cable",
+    "at": [
+     0,
+     0,
+     0.008
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-rope-end": {
+  "size": [
+   0.0248,
+   0.0099,
+   0.1806
+  ],
+  "mates": [
+   {
+    "label": "Clip",
+    "type": "rope-clip",
+    "at": [
+     0,
+     0,
+     0.009
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-side-bracket": {
+  "size": [
+   0.076,
+   0.0649,
+   0.3954
+  ],
+  "mates": [
+   {
+    "label": "Mount",
+    "type": "tripod-screw",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-sma-uhf": {
+  "size": [
+   0.0219,
+   0.019,
+   0.0319
+  ],
+  "mates": [
+   {
+    "label": "SMA",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "UHF",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0,
+     -0.0294
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-uhf-barrel": {
+  "size": [
+   0.0219,
+   0.019,
+   0.0328
+  ],
+  "mates": [
+   {
+    "label": "UHF A",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "UHF B",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0,
+     -0.0328
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-uhf-jack-end": {
+  "size": [
+   0.0219,
+   0.019,
+   0.0542
+  ],
+  "mates": [
+   {
+    "label": "UHF",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ham-usb-b-plug-end": {
+  "size": [
+   0.012,
+   0.0105,
+   0.0583
+  ],
+  "mates": [
+   {
+    "label": "USB",
+    "type": "usb-b-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "hf-radio": {
+  "size": [
+   0.2,
+   0.09,
+   0.1111
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "bnc-jack",
+    "at": [
+     0.055,
+     0.045,
+     -0.054
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "DC IN",
+    "type": "powerpole-device",
+    "at": [
+     -0.04,
+     0.045,
+     -0.051
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_tx",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
+ "ht-antenna": {
+  "size": [
+   0.012,
+   0.012,
+   0.1735
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-plug",
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "ht-dmr": {
+  "size": [
+   0.0625,
+   0.1276,
+   0.0465
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-jack",
+    "at": [
+     -0.015,
+     0.12207,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_status",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
+ "ht-fm": {
+  "size": [
+   0.0625,
+   0.1276,
+   0.0465
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "sma-jack",
+    "at": [
+     -0.015,
+     0.12207,
+     -0.002
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_status",
+    "color": "#ff2a1c"
+   }
+  ]
+ },
+ "mm-multimeter": {
+  "size": [
+   0.0858,
+   0.167,
+   0.0569
+  ],
+  "mates": [
+   {
+    "label": "A",
+    "type": "banana-jack",
+    "at": [
+     -0.021,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "COM",
+    "type": "banana-jack",
+    "at": [
+     0,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "V OHM",
+    "type": "banana-jack",
+    "at": [
+     0.021,
+     0.017,
+     0.0236
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "mob-mic": {
+  "size": [
+   0.061,
+   0.1165,
+   0.0331
+  ],
+  "mates": [],
+  "leds": []
+ },
+ "mob-radio": {
+  "size": [
+   0.14,
+   0.0466,
+   0.2541
+  ],
+  "mates": [
+   {
+    "label": "ANT",
+    "type": "uhf-jack",
+    "at": [
+     0.04,
+     0.023,
+     -0.1039
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "DATA",
+    "type": "minidin6-jack",
+    "at": [
+     -0.012,
+     0.023,
+     -0.0925
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "DC IN",
+    "type": "powerpole-device",
+    "at": [
+     0.0246,
+     0.0042,
+     -0.1525
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_tx",
+    "color": "#ff2a1c"
+   },
+   {
+    "node": "LED_busy",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "packet-interface": {
+  "size": [
+   0.082,
+   0.046,
+   0.1041
+  ],
+  "mates": [
+   {
+    "label": "USB",
+    "type": "usb-b-socket",
+    "at": [
+     0.019,
+     0.022,
+     -0.0461
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "RADIO",
+    "type": "minidin6-jack",
+    "at": [
+     -0.019,
+     0.022,
+     -0.0475
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_ptt",
+    "color": "#ff2a1c"
+   },
+   {
+    "node": "LED_pwr",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "portable-mast": {
+  "size": [
+   1.1339,
+   1.77,
+   0.99
+  ],
+  "mates": [
+   {
+    "label": "Head",
+    "type": "mast-head",
+    "at": [
+     0,
+     1.77,
+     0
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "practice-board": {
+  "size": [
+   0.16,
+   0.029,
+   0.136
+  ],
+  "mates": [
+   {
+    "label": "TP1",
+    "type": "test-point",
+    "at": [
+     -0.064,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP2",
+    "type": "test-point",
+    "at": [
+     -0.033,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP3",
+    "type": "test-point",
+    "at": [
+     -0.003,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP4",
+    "type": "test-point",
+    "at": [
+     0.027,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "TP5",
+    "type": "test-point",
+    "at": [
+     0.058,
+     0.015,
+     -0.01
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "GND",
+    "type": "test-point",
+    "at": [
+     0.058,
+     0.015,
+     0.03
+    ],
+    "out": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "label": "DC IN",
+    "type": "powerpole-device",
+    "at": [
+     -0.063,
+     0.008,
+     0.086
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_lamp",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "psu-charger": {
+  "size": [
+   0.1775,
+   0.1,
+   0.2196
+  ],
+  "mates": [
+   {
+    "label": "DC OUT",
+    "type": "powerpole-device",
+    "at": [
+     0.036,
+     0.03,
+     0.11
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "+",
+    "type": "banana-jack",
+    "at": [
+     0.066,
+     0.03,
+     0.115
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "-",
+    "type": "banana-jack",
+    "at": [
+     0.066,
+     0.052,
+     0.115
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_charge",
+    "color": "#ffc21a"
+   },
+   {
+    "node": "LED_full",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "psu-clean": {
+  "size": [
+   0.279,
+   0.137,
+   0.2986
+  ],
+  "mates": [
+   {
+    "label": "DC OUT",
+    "type": "powerpole-device",
+    "at": [
+     0.05739,
+     0.04028,
+     0.1495
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "+",
+    "type": "banana-jack",
+    "at": [
+     0.10522,
+     0.04028,
+     0.1545
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "-",
+    "type": "banana-jack",
+    "at": [
+     0.10522,
+     0.07132,
+     0.1545
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_on",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "psu-noisy": {
+  "size": [
+   0.1775,
+   0.1,
+   0.2196
+  ],
+  "mates": [
+   {
+    "label": "DC OUT",
+    "type": "powerpole-device",
+    "at": [
+     0.036,
+     0.03,
+     0.11
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "+",
+    "type": "banana-jack",
+    "at": [
+     0.066,
+     0.03,
+     0.115
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "label": "-",
+    "type": "banana-jack",
+    "at": [
+     0.066,
+     0.052,
+     0.115
+    ],
+    "out": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "leds": [
+   {
+    "node": "LED_on",
+    "color": "#2bd04a"
+   }
+  ]
+ },
+ "swr-meter": {
+  "size": [
+   0.14,
+   0.09,
+   0.1548
+  ],
+  "mates": [
+   {
+    "label": "TX",
+    "type": "uhf-jack",
+    "at": [
+     0.032,
+     0.045,
+     -0.0744
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   },
+   {
+    "label": "ANT",
+    "type": "uhf-jack",
+    "at": [
+     -0.032,
+     0.045,
+     -0.0744
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "vertical-outdoor": {
+  "size": [
+   0.5427,
+   0.8846,
+   0.5427
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.1034,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "wire-dipole": {
+  "size": [
+   5.9003,
+   0.0684,
+   0.0221
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.0284,
+     0
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   },
+   {
+    "label": "Rope left",
+    "type": "rope-end",
+    "at": [
+     -2.95,
+     0.025,
+     0
+    ],
+    "out": [
+     -1,
+     0,
+     0
+    ]
+   },
+   {
+    "label": "Rope right",
+    "type": "rope-end",
+    "at": [
+     2.95,
+     0.025,
+     0
+    ],
+    "out": [
+     1,
+     0,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "yagi-df": {
+  "size": [
+   1.033,
+   0.0424,
+   0.85
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.0254,
+     0.4
+    ],
+    "out": [
+     0,
+     -1,
+     0
+    ]
+   }
+  ],
+  "leds": []
+ },
+ "yagi-sat": {
+  "size": [
+   1.028,
+   0.353,
+   0.84
+  ],
+  "mates": [
+   {
+    "label": "FEED",
+    "type": "uhf-jack",
+    "at": [
+     0,
+     -0.02,
+     -0.0934
+    ],
+    "out": [
+     0,
+     0,
+     -1
+    ]
+   }
+  ],
+  "leds": []
+ }
+}

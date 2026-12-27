@@ -7,11 +7,13 @@
  */
 
 import type { MeterMode, MeterPlacement, RedSocket } from './dc/multimeter';
+import type { EngineReading, EngineReadingSource } from './engine-reading';
 import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from './ham-station-config';
-import type { HamContactRecord, HamLocationId, HamMeasurement, PortDef, RadioSettings, TxIntent } from './ham-types';
+import type { AntennaPlace, HamContactRecord, HamLocationId, HamMeasurement, PortDef, RadioSettings, TxIntent } from './ham-types';
 import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfig } from './ops/packet';
 import { applySetting, recallMemory, returnToVfo, selectDmrChannel, storeMemory } from './radio/radio-settings';
 import type { AntennaState } from './rf/antenna-model';
+import { PLACE_LOSS_DB } from './rf/antenna-model';
 import type { CoaxTypeId } from './rf/feedline';
 import { buildAdd, buildCable, buildRemove, buildRestore, cableAdapterLabels, cableShortfall, coaxSet, lockedIds, partsLeft, stowedIds } from './station/station-build';
 import { type ActionResult, type BuiltDevice, done, type FaultRuntime, type HamStationState, refuse, type SatelliteGeometryProvider, StationCore } from './station/station-core';
@@ -37,6 +39,7 @@ export type HamAction =
   | { type: 'power'; deviceId: string; on: boolean }
   | { type: 'board.switch'; deviceId: string; on: boolean }
   | { type: 'go'; location: HamLocationId }
+  | { type: 'antenna.place'; deviceId: string; place: AntennaPlace }
   | { type: 'radio.set'; deviceId: string; patch: Partial<RadioSettings> }
   | { type: 'radio.store'; deviceId: string; slot: number; name: string }
   | { type: 'radio.recall'; deviceId: string; slot: number }
@@ -245,6 +248,8 @@ export class HamStationManager {
         return analyzerCalibrate(c, a.referenceDeviceId, a.deviceId);
       case 'analyzer.sweep':
         return analyzerRun(c, a.start, a.stop, a.points, a.deviceId);
+      case 'antenna.place':
+        return this.placeAntenna_(a.deviceId, a.place);
       case 'antenna.adjust':
         return this.adjustAntenna_(a);
       case 'coax.dcTest':
@@ -329,6 +334,22 @@ export class HamStationManager {
     if (a.type === 'radio.store' || a.type === 'radio.recall') c.event(`radio:${a.type === 'radio.store' ? 'store' : 'recall'}:${a.deviceId}`, { slot: a.slot });
 
     return done('Radio updated.', { settings: next });
+  }
+
+  private placeAntenna_(deviceId: string, place: AntennaPlace): ActionResult {
+    const c = this.core_;
+    const away = c.reachable(deviceId);
+    if (away) return away;
+    const d = c.inService(deviceId);
+    if (!d?.antenna) return refuse(`${deviceId} is not an antenna.`, 'not-antenna');
+    if (c.state.keyed) return refuse('Never touch an antenna while a transmitter is keyed.', 'keyed');
+    if (!(place in PLACE_LOSS_DB)) return refuse('There is no such place for an antenna.', 'unknown-place');
+    d.antenna.place = place;
+    c.bump();
+    c.event(`place:${deviceId}:${place}`);
+    const where = { bench: 'on the bench', sill: 'on the window sill', mast: 'up the mast' }[place];
+
+    return done(`Put the ${d.label} ${where}.`, { place });
   }
 
   private adjustAntenna_(a: Extract<HamAction, { type: 'antenna.adjust' }>): ActionResult {
@@ -479,6 +500,16 @@ export class HamStationManager {
   }
 
   /** Latest per-tick reception results for a receiver (what it hears right now) */
+  /** Make the receive engine the SDR's receiver: SNR, squelch and overload come from its readings, and a stopped engine hears nothing */
+  setReceiveEngine(source: EngineReadingSource | null): void {
+    this.core_.receiveEngine = source;
+  }
+
+  /** What the receive engine measures on this SDR now; null when it is stopped, unplugged or not this station's receiver */
+  receiveEngineReading(deviceId: string): EngineReading | null {
+    return this.core_.energized(deviceId) ? (this.core_.receiveEngine?.(deviceId) ?? null) : null;
+  }
+
   liveReception(deviceId: string) {
     return this.core_.state.latest[deviceId] ?? [];
   }

@@ -70,15 +70,18 @@ normal `SignalRangePlugin` that uses only the public `PluginApi`. The first one 
   import: () => import('@app/plugins-builtin/phased-array/index'),
   className: 'PhasedArrayPlugin',
   defaultConfig: { enabled: true },
+  loadWith: 'mission',
   source: 'builtin',
 }
 ```
 
 `import` is a dynamic import of the plugin entry, `className` is the named export, and
 `defaultConfig.enabled` seeds `SettingsManager.isPluginEnabled` (add the id to
-`PluginConfiguration` in `plugin-configuration.ts` so it is typed). A builtin plugin
+`PluginConfiguration` in `plugin-configuration.ts` so it is typed). `loadWith: 'mission'` keeps
+a plugin that imports equipment or mission pages out of the first download; such a plugin
+cannot add routes or campaigns, and a mission waits for it. A builtin plugin
 needs no `signal-range-plugin.json` or CLI step. Because it is loadable, the router
-waits for `PluginManager` to finish `loadAll()` before it resolves routes.
+waits for `PluginManager` (`loadAll()` at start, `loadMissionPlugins()` for a mission) before it builds a mission.
 
 ## The manifest
 
@@ -133,7 +136,8 @@ export class MyDishPlugin extends SignalRangePlugin {
 }
 ```
 
-`register()` runs once at boot, after the plugin's locale bundle is merged and
+`register()` runs once, at boot (or, for a builtin plugin with `loadWith: 'mission'`, when the
+player first opens a campaign or a mission), after the plugin's locale bundle is merged and
 before the router resolves the first route, so anything registered here exists
 before any scenario builds equipment. It may be async. A plugin that throws is
 logged and skipped; boot never fails because of a plugin.

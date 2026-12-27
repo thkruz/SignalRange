@@ -9,7 +9,7 @@ import type { dB, dBm, Hertz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { ME02_TM2_TRANSMITTER, vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 14: "Rain Fade"
@@ -20,13 +20,16 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  * New UI Elements: None - reuses S3 (feed heater + AGC) and S1 (C/N margin)
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *
  * Primary Codes:
  *   - K0689: Knowledge of network infrastructure principles and practices
  *   - S0675: Skill in optimizing system performance
  *   - K0721: Knowledge of risk management principles and practices
  *
  * Supporting Codes:
- *   - T0153: Monitor network capacity and performance
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0593: Skill in handling incidents
  *
@@ -89,7 +92,7 @@ export const scenario14Data: ScenarioData = {
   id: 'nats-scenario14',
   prerequisiteScenarioIds: ['nats-scenario13'],
   url: 'nats/scenarios/nats-scenario14',
-  imageUrl: 'nats/14/card.png',
+  imageUrl: 'nats/14/card.webp',
   number: 14,
   title: 'Rain Fade',
   subtitle: 'Adapt Without Handover',
@@ -169,7 +172,7 @@ export const scenario14Data: ScenarioData = {
         receivers: [Receiver.getDefaultState()],
       },
     ],
-    satellites: [tidemark1Satellite, tidemark2Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-rain-front',
@@ -884,7 +887,7 @@ export const scenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'post-storm-baseline-quiz',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741'],
       title: 'Post-Storm Recovery',
       description: 'Confirm what you expect as the front clears.',
       groundStation: 'VT-01',
@@ -917,7 +920,7 @@ export const scenario14Data: ScenarioData = {
     },
     {
       id: 'document-handover-avoided',
-      nice: ['K0645', 'T0153', 'S0593'],
+      nice: ['K0645', 'S0593'],
       title: 'Log the Hold',
       description: 'Select the shift log entry that records the hold, the trigger thresholds you watched, and the note to SeaLink that service held.',
       groundStation: 'VT-01',

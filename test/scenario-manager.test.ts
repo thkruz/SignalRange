@@ -1,3 +1,4 @@
+import './helpers/all-campaigns';
 import { vi } from 'vitest';
 import { ScenarioData } from '../src/ScenarioData';
 import { getNextPrerequisiteScenario, getPrerequisiteScenarioNames, isScenarioLocked, SCENARIOS, ScenarioManager } from '../src/scenario-manager';

@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test-fixtures';
 import { audioTapState, installAudioTap, measureWorkletOutput } from '../utils/audio-tap';
+import { openProgram } from '../utils/bench3d-helpers';
 import { dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
 import { nextPaint } from '../utils/test-clock';
 
@@ -51,14 +52,13 @@ test('the sandbox receives from the simulated RTL-SDR Blog V3 when no radio is c
   await page.goto('/campaigns/ham-sdr/scenarios/ham-sdr-sandbox');
   await waitForSimulationReady(page);
   await dismissDialogIfPresent(page);
-  await page.getByTestId('ham-bench-dev-laptop').dispatchEvent('dblclick');
-  await page.getByTestId('ham-open-sdr').click();
+  await openProgram(page);
 
   // Started by itself, as an RTL-SDR, without opening the sound card
   const engine = page.getByTestId('ham-engine');
   await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
   await expect(engine).toHaveAttribute('data-simulated', 'true');
-  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated RTL-SDR Blog V3');
+  await expect(page.getByTestId('ham-engine-status')).toContainText('Simulated USB SDR');
   await expect(page.getByTestId('ham-engine-tuner-gain')).toBeVisible();
   expect((await audioTapState(page)).workletNodes).toBe(0);
 

@@ -3,14 +3,22 @@ import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { displayScale } from '@app/game-menu/display-viewport';
+import { arrowTurn, type KnobAccess, setAttributeIfChanged } from './knob-access';
 import './continuous-rotary-knob.css';
 
+/**
+ * A knob without end stops that reports how far it was turned. Mouse: drag or wheel. Keyboard: the arrow keys
+ * turn it one step (the same as one wheel notch), Page Up and Page Down ten steps, Shift with an arrow key a
+ * tenth of a step. It has no smallest or largest value, so its role is spinbutton and not slider.
+ */
 export class ContinuousRotaryKnob {
   protected html_: string;
   private readonly uniqueId: string;
   private dom_?: HTMLInputElement;
   private angle: number = 0; // Continuous angle, can go beyond 360°
   private isDragging: boolean = false;
+  private readonly boundDragMove_ = this.onDragMove.bind(this);
+  private readonly boundDragEnd_ = this.onDragEnd.bind(this);
   private startY: number = 0;
   private startAngle: number = 0;
   private readonly step: number;
@@ -18,7 +26,10 @@ export class ContinuousRotaryKnob {
   private totalRotations: number = 0;
   valueOverride?: string;
 
-  constructor(uniqueId: string, initialAngle: number = 0, step: number = 1, callback?: (delta: number) => void, valueOverride?: string) {
+  private readonly access_: KnobAccess;
+
+  constructor(uniqueId: string, initialAngle: number = 0, step: number = 1, callback?: (delta: number) => void, valueOverride?: string, access: KnobAccess = { label: 'Knob' }) {
+    this.access_ = access;
     this.uniqueId = uniqueId;
     this.angle = initialAngle;
     this.step = step;
@@ -26,7 +37,8 @@ export class ContinuousRotaryKnob {
     this.valueOverride = valueOverride;
 
     this.html_ = html`
-      <div class="continuous-rotary-knob" id="${uniqueId}">
+      <div class="continuous-rotary-knob" id="${uniqueId}" role="spinbutton" tabindex="0" aria-label="${access.label}"
+        aria-valuenow="${initialAngle}" aria-valuetext="${this.formatRotations()}">
         <div class="knob-body">
           <div class="knob-indicator"></div>
         </div>
@@ -46,14 +58,43 @@ export class ContinuousRotaryKnob {
     const knobBody = qs('.knob-body', this.dom);
 
     knobBody.addEventListener('mousedown', this.onDragStart.bind(this));
-    document.addEventListener('mousemove', this.onDragMove.bind(this));
-    document.addEventListener('mouseup', this.onDragEnd.bind(this));
 
     knobBody.addEventListener('wheel', this.onWheel_.bind(this), { passive: false });
+
+    this.dom.addEventListener('keydown', this.onKeyDown_);
+    // The setting that the knob changes may be another one since the last time
+    this.dom.addEventListener('focus', this.speakValue_);
+    this.speakValue_();
   }
+
+  private readonly onKeyDown_ = (e: KeyboardEvent): void => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const turn = arrowTurn(e.key);
+    if (turn) this.turnBy_(turn * (e.shiftKey ? this.step / 10 : this.step));
+    else if (e.key === 'PageUp') this.turnBy_(10 * this.step);
+    else if (e.key === 'PageDown') this.turnBy_(-10 * this.step);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  /** Turn by exactly this much; a drag or the wheel stops on whole steps only */
+  private turnBy_(delta: number): void {
+    this.sync(Number((this.angle + delta).toFixed(3)));
+    this.callback?.(delta);
+    this.speakValue_();
+  }
+
+  private readonly speakValue_ = (): void => {
+    setAttributeIfChanged(this.dom, 'aria-valuenow', String(this.angle));
+    setAttributeIfChanged(this.dom, 'aria-valuetext', this.access_.valueText?.() ?? this.formatRotations());
+  };
 
   private onDragStart(e: MouseEvent): void {
     this.isDragging = true;
+    // Only while the knob is held: a listener that stays keeps the knob and its whole page alive after the mission
+    document.addEventListener('mousemove', this.boundDragMove_);
+    document.addEventListener('mouseup', this.boundDragEnd_);
     this.startY = e.clientY;
     this.startAngle = this.angle;
     e.preventDefault();
@@ -76,6 +117,8 @@ export class ContinuousRotaryKnob {
 
   private onDragEnd(): void {
     this.isDragging = false;
+    document.removeEventListener('mousemove', this.boundDragMove_);
+    document.removeEventListener('mouseup', this.boundDragEnd_);
   }
 
   private onWheel_(e: WheelEvent): void {
@@ -99,6 +142,7 @@ export class ContinuousRotaryKnob {
     if (this.callback && delta !== 0) {
       this.callback(delta);
     }
+    this.speakValue_();
   }
 
   private formatRotations(): string {
@@ -112,7 +156,11 @@ export class ContinuousRotaryKnob {
   updateDisplay(): void {
     const displayAngle = this.angle % 360;
     qs('.knob-body', this.dom).style.transform = `rotate(${displayAngle}deg)`;
-    qs('.knob-value', this.dom).textContent = this.valueOverride ?? this.formatRotations();
+    const text = this.valueOverride ?? this.formatRotations();
+    const label = qs('.knob-value', this.dom);
+    // Called every frame: writing the same words again would still style the page
+    if (label.textContent !== text) label.textContent = text;
+    this.speakValue_();
   }
 
   getAngle(): number {
@@ -147,7 +195,7 @@ export class ContinuousRotaryKnob {
     this.updateDisplay();
   }
 
-  static create(id: string, initialAngle: number = 0, step: number = 1, callback?: (delta: number) => void, valueOverride?: string): ContinuousRotaryKnob {
-    return new ContinuousRotaryKnob(id, initialAngle, step, callback, valueOverride);
+  static create(id: string, initialAngle: number = 0, step: number = 1, callback?: (delta: number) => void, valueOverride?: string, access?: KnobAccess): ContinuousRotaryKnob {
+    return new ContinuousRotaryKnob(id, initialAngle, step, callback, valueOverride, access);
   }
 }

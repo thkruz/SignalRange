@@ -24,7 +24,7 @@ vi.mock('@app/simulation/simulation-manager', () => ({
 }));
 
 import { maineGroundStation, vermontGroundStation } from '@app/campaigns/nats/ground-stations';
-import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from '@app/campaigns/nats/satellites';
+import { aurora7Satellite, spindrift10Satellite, tidemark1Satellite, tidemark2Satellite, tidemark3Satellite } from '@app/campaigns/nats/satellites';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import { AntennaUIHeadless } from '@app/equipment/antenna/antenna-ui-headless';
 import { Satellite } from '@app/equipment/satellite/satellite';
@@ -65,7 +65,7 @@ describe('GEO polarization skew from geometry (Phase 29 D8)', () => {
   });
 
   it('pins the campaign skew table: every station sees its own site', () => {
-    const sats = { 'TM-1': tidemark1Satellite, 'TM-2': tidemark2Satellite, 'TM-3': tidemark3Satellite, 'AURORA-7': aurora7Satellite, 'SES-10': ses10Satellite };
+    const sats = { 'TM-1': tidemark1Satellite, 'TM-2': tidemark2Satellite, 'TM-3': tidemark3Satellite, 'AURORA-7': aurora7Satellite, 'SPINDRIFT-10': spindrift10Satellite };
     const sites = { 'VT-01': VT01, 'ME-02 (45.25 N 69.77 W)': ME02_CENTRAL, 'ME-02 (45.22 N 68.79 W)': ME02_BANGOR };
     const table = Object.fromEntries(
       Object.entries(sats).map(([name, sat]) => [
@@ -108,5 +108,53 @@ describe('GEO polarization skew from geometry (Phase 29 D8)', () => {
     const meSite = { latitude: me.latitude, longitude: me.longitude, elevationM: me.elevation };
     expect(build(meSite)).toBeCloseTo(skewAt(tidemark2Satellite, meSite), 6);
     EventBus.destroy();
+  });
+
+  describe('a restored game', () => {
+    const vermont = (): AntennaUIHeadless => {
+      const antenna = new AntennaUIHeadless(
+        'skew-restore',
+        ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK,
+        { ...vermontGroundStation.antennasState![0], targetSatelliteId: tidemark1Satellite.noradId },
+        1
+      );
+      antenna.attachStationLocation(VT01.latitude, VT01.longitude, VT01.elevationM);
+      return antenna;
+    };
+    /** A save written today, with the feed turned to 12 degrees by hand, loaded into a new antenna and run for 30 s */
+    const reload = (trackingMode: 'manual' | 'program-track'): number[] => {
+      simSatellites = [tidemark1Satellite];
+      const played = vermont();
+      played.update(16);
+      played.state.trackingMode = trackingMode;
+      played.state.polarization = played.state.targetPolarization = 12 as Degrees;
+      const save = JSON.parse(JSON.stringify(played.state));
+      const restored = vermont();
+      restored.sync(save);
+      restored.update(16);
+      const first = restored.state.polarization as number;
+      for (let i = 0; i < 300; i++) restored.update(100);
+      return [first, restored.state.polarization as number];
+    };
+
+    afterEach(() => EventBus.destroy());
+
+    it('keeps a feed the player set by hand', () => {
+      expect(reload('manual')).toEqual([12, 12]);
+    });
+
+    it('starts at the saved angle in program track, and the control unit then turns the feed to the satellite', () => {
+      const [first, last] = reload('program-track');
+      expect(first).toBeCloseTo(12, 0);
+      expect(last).toBeCloseTo(skewAt(tidemark1Satellite, VT01), 1);
+    });
+
+    it('still starts a new game at the skew when only other values are synced', () => {
+      simSatellites = [tidemark1Satellite];
+      const antenna = vermont();
+      antenna.sync({ isLoopback: false });
+      antenna.update(16);
+      expect(antenna.state.polarization as number).toBeCloseTo(skewAt(tidemark1Satellite, VT01), 6);
+    });
   });
 });

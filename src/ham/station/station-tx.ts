@@ -119,8 +119,9 @@ export function ptt(core: StationCore, deviceId: string, intent: TxIntent, holdS
   for (const ev of ops.events) core.event(ev.name, ev.data);
   s.air.push(...ops.emissions);
   const fold = prep.foldedBack ? ' The radio folded back its power: the antenna system is mismatched.' : '';
+  const weak = ops.events.some((e) => e.name === 'hf:weak') ? ' Your signal is too weak at the other station: use more power.' : '';
 
-  return done(`Transmitting on ${fMHz.toFixed(4)} MHz ${emission.mode} for ${holdS} s.${fold}`, {
+  return done(`Transmitting on ${fMHz.toFixed(4)} MHz ${emission.mode} for ${holdS} s.${fold}${weak}`, {
     emissionId: emission.id,
     erpDbm: emission.erpDbm,
     outputW: prep.outputW,

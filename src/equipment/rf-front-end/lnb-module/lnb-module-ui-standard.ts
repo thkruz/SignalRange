@@ -23,14 +23,23 @@ export class LNBModuleUIStandard extends LNBModuleCore {
     super(state, rfFrontEnd, unit);
 
     // Store components
-    this.loKnob_ = RotaryKnob.create(`${this.uniqueId}-lo-knob`, this.state.loFrequency, LNB_LO_MIN_MHZ, LNB_LO_MAX_MHZ, 10, (value: number) => {
-      // Direct state update - will be synced through event callback
-      this.state.loFrequency = value as IfFrequency;
-    });
+    this.loKnob_ = RotaryKnob.create(
+      `${this.uniqueId}-lo-knob`,
+      this.state.loFrequency,
+      LNB_LO_MIN_MHZ,
+      LNB_LO_MAX_MHZ,
+      10,
+      (value: number) => {
+        // Direct state update - will be synced through event callback
+        this.state.loFrequency = value as IfFrequency;
+      },
+      undefined,
+      { label: 'LNB local oscillator frequency', unit: 'MHz' }
+    );
 
     // Create common UI components using base class methods
     this.createPowerSwitch();
-    this.createGainKnob(0, 70, 1);
+    this.createGainKnob('LNB gain', 0, 70, 1);
 
     this.helpBtn_ = HelpButton.create(
       `lnb-help-${rfFrontEnd.state.uuid}`,

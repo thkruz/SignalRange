@@ -1,15 +1,37 @@
 import { type GameResolution, resolutionScale } from './display-viewport';
+import './color-safe.css';
 
 export type TextSize = 'standard' | 'large' | 'largest';
+/** How the mouse looks around in field missions: it turns the head by itself, or drags the picture */
+export type LookAround = 'free' | 'drag';
+/** How finely 3D places are drawn; `auto` follows the speed of the computer */
+export type Quality3d = 'auto' | 'high' | 'low';
+export const LOOK_SPEED = { min: 0.4, max: 2, step: 0.1 };
 export interface DisplayPrefs {
   textSize: TextSize;
   reducedMotion: boolean;
   resolution: GameResolution;
+  quality3d: Quality3d;
+  lookAround: LookAround;
+  /** 1 is the normal speed of free look */
+  lookSpeed: number;
+  invertLook: boolean;
+  /** `safe`: status colors that deuteranopes and protanopes tell apart, and a shape for each state */
+  colorVision: 'standard' | 'safe';
 }
 const KEY = '__SR_DISPLAY__';
 
 export class DisplayPreferences {
-  private prefs_: DisplayPrefs = { textSize: 'standard', reducedMotion: false, resolution: 'native' };
+  private prefs_: DisplayPrefs = {
+    textSize: 'standard',
+    reducedMotion: false,
+    resolution: 'native',
+    quality3d: 'auto',
+    lookAround: 'free',
+    lookSpeed: 1,
+    invertLook: false,
+    colorVision: 'standard',
+  };
   private initialized_ = false;
   private readonly resizeHandler_ = (): void => this.applyResolution_();
 
@@ -19,6 +41,11 @@ export class DisplayPreferences {
       this.prefs_.textSize = saved.textSize === 'large' || saved.textSize === 'largest' ? saved.textSize : 'standard';
       this.prefs_.reducedMotion = saved.reducedMotion === true;
       this.prefs_.resolution = saved.resolution === '1080p' || saved.resolution === '1440p' ? saved.resolution : 'native';
+      this.prefs_.quality3d = saved.quality3d === 'high' || saved.quality3d === 'low' ? saved.quality3d : 'auto';
+      this.prefs_.lookAround = saved.lookAround === 'drag' ? 'drag' : 'free';
+      this.prefs_.lookSpeed = typeof saved.lookSpeed === 'number' && saved.lookSpeed >= LOOK_SPEED.min && saved.lookSpeed <= LOOK_SPEED.max ? saved.lookSpeed : 1;
+      this.prefs_.invertLook = saved.invertLook === true;
+      this.prefs_.colorVision = saved.colorVision === 'safe' ? 'safe' : 'standard';
     } catch {
       /* Defaults when storage is unavailable. */
     }
@@ -46,6 +73,7 @@ export class DisplayPreferences {
     }
     document.documentElement.dataset.textSize = this.prefs_.textSize;
     document.documentElement.classList.toggle('reduce-motion', this.prefs_.reducedMotion);
+    document.documentElement.classList.toggle('color-safe', this.prefs_.colorVision === 'safe');
     this.applyResolution_();
   }
 

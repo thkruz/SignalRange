@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
@@ -128,12 +128,12 @@ const SCENARIO_15_OBJECTIVES: Scenario15Objective[] = [
     id: 'observe-current-hpa-backoff',
     title: 'Observe HPA Backoff',
     type: 'quiz',
-    correctAnswer: 'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges',
+    correctAnswer: 'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges',
     answerFromScreen: async (page) => {
       await page.locator('#hpa-imd-display').scrollIntoViewIfNeeded();
       expect(Math.abs((await readNumber(page, '#hpa-obo-display')) - 5)).toBeLessThan(0.6);
       expect(Math.abs((await readNumber(page, '#hpa-imd-display')) + 33)).toBeLessThan(1.5);
-      return 'Operating near saturation - third-order IMD will be high and spill several MHz past the carrier edges';
+      return 'Operating near compression (P1dB) - third-order IMD will be high and spill several MHz past the carrier edges';
     },
   },
   {
@@ -316,10 +316,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'click-tab':
       await missionControlPage.selectTab(objective.tabId!);
-      // Observation-gated conditions latch only after the default dwell on
-      // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
-      // reset the read and strand the objective.
-      await simAdvance(page, 3000);
+      await finishReading(page, objective.id);
       break;
 
     case 'configure-speca':

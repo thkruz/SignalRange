@@ -1,0 +1,1212 @@
+{
+ "ham-tech-s01": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.3 0.76 -0.8 90",
+    "sdr-adapter ham-sma-uhf 0.34357 0.757 -0.8 270",
+    "sdr-ant  0.62 0.76 -0.85 0"
+   ],
+   "cables": [
+    "sdr-coax 0.373 0.7665 -0.8 0.3969 0.7667 -0.7966 0.4241 0.7654 -0.7905 0.4587 0.7639 -0.7813 0.521 0.764 -0.7682 0.5447 0.7654 -0.7655 0.5721 0.7703 -0.7636 0.5873 0.7746 -0.7619 0.5945 0.7769 -0.7627 0.6011 0.7789 -0.7659 0.6064 0.7802 -0.7712 0.6141 0.7814 -0.7851 0.6179 0.7818 -0.7965 0.62 0.782 -0.8125"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-sdr-o02": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-ant  0.62 0.76 -0.85 0",
+    "sdr-dipole ham-dipole-050 0.5 0.76 -1.06 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2409 0.7675 -0.9191 0.2602 0.7668 -0.914 0.2707 0.7657 -0.9087 0.2909 0.7641 -0.896 0.3191 0.7639 -0.8812 0.374 0.7639 -0.8574 0.4592 0.7639 -0.8232 0.5206 0.7644 -0.7944 0.5498 0.7674 -0.782 0.5715 0.7717 -0.7728 0.5855 0.7754 -0.7666 0.5928 0.7774 -0.7658 0.5997 0.7792 -0.7676 0.6058 0.7806 -0.772 0.6127 0.7816 -0.7815 0.6171 0.7819 -0.7926 0.6196 0.782 -0.8079 0.62 0.782 -0.8125"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-sdr-o03": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-ant  0.62 0.76 -0.85 0",
+    "term sdr-terminator 0.42 0.76 -0.69 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2409 0.7675 -0.9191 0.2602 0.7668 -0.914 0.2707 0.7657 -0.9087 0.2909 0.7641 -0.896 0.3191 0.7639 -0.8812 0.374 0.7639 -0.8574 0.4592 0.7639 -0.8232 0.5206 0.7644 -0.7944 0.5498 0.7674 -0.782 0.5715 0.7717 -0.7728 0.5855 0.7754 -0.7666 0.5928 0.7774 -0.7658 0.5997 0.7792 -0.7676 0.6058 0.7806 -0.772 0.6127 0.7816 -0.7815 0.6171 0.7819 -0.7926 0.6196 0.782 -0.8079 0.62 0.782 -0.8125"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-sdr-o04": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-ant  0.62 0.76 -0.85 0",
+    "wide sdr-transceiver 0.52 0.76 -0.86 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2362 0.7675 -0.9166 0.2531 0.7678 -0.906 0.2725 0.7667 -0.8931 0.2912 0.7645 -0.8802 0.3236 0.7639 -0.8605 0.3678 0.7639 -0.8393 0.4189 0.7639 -0.8155 0.4725 0.7639 -0.7872 0.4945 0.7639 -0.7793 0.5213 0.7651 -0.7728 0.5487 0.7685 -0.7693 0.5796 0.7759 -0.7665 0.5867 0.7781 -0.7669 0.5932 0.7798 -0.7693 0.6019 0.7811 -0.7771 0.612 0.7817 -0.7901 0.6172 0.7819 -0.8008 0.62 0.782 -0.8125",
+    "usb 0.4 0.7695 -0.67 0.4195 0.7695 -0.6658 0.4347 0.7687 -0.662 0.4501 0.7668 -0.6614 0.4731 0.7644 -0.663 0.5116 0.7642 -0.6651 0.5262 0.7661 -0.6668 0.542 0.7693 -0.6689 0.55 0.7695 -0.67"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-sdr-o05": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-ant  0.62 0.76 -0.85 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2409 0.7675 -0.9191 0.2602 0.7668 -0.914 0.2707 0.7657 -0.9087 0.2909 0.7641 -0.896 0.3191 0.7639 -0.8812 0.374 0.7639 -0.8574 0.4592 0.7639 -0.8232 0.5206 0.7644 -0.7944 0.5498 0.7674 -0.782 0.5715 0.7717 -0.7728 0.5855 0.7754 -0.7666 0.5928 0.7774 -0.7658 0.5997 0.7792 -0.7676 0.6058 0.7806 -0.772 0.6127 0.7816 -0.7815 0.6171 0.7819 -0.7926 0.6196 0.782 -0.8079 0.62 0.782 -0.8125"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-sdr-o06": [
+  {
+   "antenna": "bench",
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-dipole ham-dipole-050 0.62 0.76 -1.06 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2609 0.7669 -0.9182 0.2962 0.7641 -0.9171 0.3512 0.7639 -0.9187 0.478 0.7639 -0.9285 0.5301 0.7645 -0.9317 0.558 0.7675 -0.935 0.5854 0.7735 -0.9377 0.5923 0.7752 -0.94 0.6011 0.7768 -0.9472 0.6111 0.7777 -0.9603 0.6165 0.7779 -0.971 0.62 0.778 -0.9866"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  },
+  {
+   "antenna": "sill",
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-dipole ham-dipole-050 0.5 1.04 -1.215 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2409 0.7674 -0.9217 0.2482 0.7673 -0.9238 0.2542 0.767 -0.9283 0.2582 0.7667 -0.9347 0.2597 0.7662 -0.9423 0.2587 0.7658 -0.9503 0.2525 0.765 -0.9695 0.2459 0.7641 -1.0091 0.2418 0.7639 -1.0569 0.2416 0.7639 -1.0967 0.2449 0.7639 -1.1325 0.2514 0.7639 -1.1637 0.2661 0.7644 -1.2092 0.2741 0.7662 -1.2273 0.2764 0.7681 -1.2387 0.2753 0.7687 -1.2542 0.2765 0.7679 -1.2618 0.2801 0.7667 -1.2684 0.2858 0.7657 -1.2734 0.293 0.7651 -1.276 0.3006 0.765 -1.2761 0.3082 0.7642 -1.2746 0.319 0.7604 -1.273 0.3348 0.7594 -1.2727 0.4474 0.7596 -1.2725 0.467 0.7637 -1.2731 0.4747 0.7649 -1.2743 0.4816 0.7681 -1.2751 0.4869 0.7735 -1.2752 0.4905 0.7803 -1.2743 0.4934 0.7914 -1.2708 0.4976 0.809 -1.2617 0.5081 0.8412 -1.239 0.514 0.8701 -1.2171 0.5165 0.9025 -1.1924 0.5153 0.9386 -1.1658 0.5095 0.9886 -1.1309 0.5034 1.0256 -1.1057 0.5021 1.0331 -1.1029 0.5011 1.0409 -1.1031 0.5004 1.0477 -1.1059 0.5 1.0531 -1.1111 0.5 1.0565 -1.1178 0.5 1.0579 -1.1295 0.5 1.058 -1.1416"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  },
+  {
+   "antenna": "mast",
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "sdr-dipole ham-dipole-050 0.62 0.76 -1.06 0"
+   ],
+   "cables": [
+    "sdr-coax 0.2209 0.7674 -0.9214 0.2609 0.7669 -0.9182 0.2962 0.7641 -0.9171 0.3512 0.7639 -0.9187 0.478 0.7639 -0.9285 0.5301 0.7645 -0.9317 0.558 0.7675 -0.935 0.5854 0.7735 -0.9377 0.5923 0.7752 -0.94 0.6011 0.7768 -0.9472 0.6111 0.7777 -0.9603 0.6165 0.7779 -0.971 0.62 0.778 -0.9866"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s05": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ham-dipole-050 ham-dipole-050 0.62 0.76 -1.06 0 0 0 ",
+    "equipment-ant-analyzer ant-analyzer 0.76 0.76 -0.72 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "sdr-adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "dipole ham-dipole-050 0.62 0.76 -1.06 0",
+    "analyzer ant-analyzer 0.76 0.76 -0.72 0"
+   ],
+   "cables": [
+    "dipole-coax 0.2209 0.7674 -0.9214 0.2364 0.7674 -0.9184 0.2545 0.7674 -0.9104 0.2716 0.7665 -0.9004 0.2985 0.7641 -0.8771 0.3938 0.7639 -0.7928 0.4738 0.7642 -0.7271 0.4984 0.7673 -0.7072 0.5207 0.7693 -0.6907 0.55 0.7695 -0.67"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s02": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-practice-board practice-board 0.48 0.76 -0.76 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "board practice-board 0.48 0.76 -0.76 0"
+   ],
+   "cables": [],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s03": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ht-fm ht-fm 0.47 0.76 -0.8 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "ht ht-fm 0.47 0.76 -0.8 0",
+    "ht-ant ht-antenna 0.455 0.88207 -0.802 0"
+   ],
+   "cables": [],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s04": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-ht-fm ht-fm 0.47 0.76 -0.8 0 0 0 ",
+    "equipment-ht-dmr ht-dmr 0.64 0.76 -0.8 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "ht ht-fm 0.47 0.76 -0.8 0",
+    "ht-ant ht-antenna 0.455 0.88207 -0.802 0",
+    "dmr-ht ht-dmr 0.64 0.76 -0.8 0",
+    "dmr-ant ht-antenna 0.625 0.88207 -0.802 0"
+   ],
+   "cables": [],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s06": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
+    "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
+    "equipment-swr-meter swr-meter 0.79 0.76 -0.8 0 0 0 ",
+    "equipment-dummy-load-100w dummy-load-100w 0.46 0.76 -0.84 0 180 0 ",
+    "equipment-ham-uhf-barrel ham-uhf-barrel 0.33 0.76 -0.66 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "mobile mob-radio 0.6 0.76 -0.83 0",
+    "psu psu-clean 0.3 0.36 -0.97 0",
+    "swr swr-meter 0.79 0.76 -0.8 0",
+    "outdoor-ant outside-lead 1.12 1.18 -1.156 0",
+    "dummy dummy-load-100w 0.46 0.76 -0.84 180",
+    "barrel ham-uhf-barrel 0.33 0.76 -0.66 0"
+   ],
+   "cables": [
+    "ref-lead 0.64 0.783 -0.9339 0.6403 0.7888 -0.969 0.6428 0.7898 -0.9794 0.6466 0.7898 -0.9851 0.6521 0.7895 -0.9892 0.6586 0.7891 -0.9914 0.6727 0.7876 -0.9917 0.6869 0.7856 -0.991 0.7227 0.7859 -0.9867 0.7471 0.7866 -0.9804 0.7674 0.7893 -0.9734 0.7829 0.7924 -0.9648 0.7968 0.7955 -0.9538 0.8069 0.7992 -0.9444 0.815 0.8031 -0.9388 0.819 0.806 -0.9339 0.8215 0.8081 -0.9277 0.8226 0.8086 -0.9172 0.822 0.805 -0.8744",
+    "long-coax 0.758 0.805 -0.8744 0.7577 0.8047 -0.9104 0.7544 0.8018 -0.9305 0.7366 0.785 -1.001 0.73 0.7766 -1.041 0.7274 0.7701 -1.0776 0.7284 0.7661 -1.1063 0.7317 0.7642 -1.1308 0.7414 0.7639 -1.1711 0.7546 0.7642 -1.2233 0.7567 0.764 -1.2397 0.7573 0.7641 -1.2563 0.7593 0.7645 -1.2639 0.7636 0.7651 -1.27 0.7697 0.7655 -1.2742 0.777 0.7653 -1.276 0.7971 0.7639 -1.275 0.8127 0.7597 -1.274 0.908 0.759 -1.2746 0.9378 0.7582 -1.2783 0.9562 0.7601 -1.2811 0.9741 0.7651 -1.2827 0.9942 0.7747 -1.2835 1.0032 0.7812 -1.2834 1.0101 0.7898 -1.2829 1.0165 0.8032 -1.2823 1.0185 0.8139 -1.282 1.0205 0.9736 -1.2825 1.0221 1.1099 -1.2833 1.0229 1.1228 -1.2851 1.0248 1.1352 -1.2889 1.0326 1.1632 -1.3011 1.0367 1.1744 -1.3036 1.0397 1.1818 -1.3028 1.0428 1.1884 -1.2995 1.047 1.1962 -1.2911 1.0555 1.2076 -1.272 1.0604 1.2143 -1.2452 1.064 1.2183 -1.2252 1.0663 1.2183 -1.2088 1.0684 1.2154 -1.1927 1.0718 1.2101 -1.1774 1.076 1.205 -1.167 1.0845 1.1978 -1.1548 1.0944 1.192 -1.1437 1.1004 1.1892 -1.1404 1.1076 1.1858 -1.14 1.1151 1.1823 -1.1427 1.1179 1.181 -1.1452 1.1194 1.1803 -1.1483 1.12 1.18 -1.156",
+    "fixed:dummy:in 0.46 0.7825 -0.9369 0.46 0.7807 -0.9656 0.46 0.776 -0.9898 0.46 0.7726 -1.0054 0.46 0.7696 -1.0422 0.46 0.7695 -1.0469",
+    "fixed:psu:dc 0.3574 0.4003 -0.8205 0.3578 0.4046 -0.8013 0.3593 0.4076 -0.7947 0.3625 0.412 -0.7897 0.367 0.4174 -0.7868 0.3723 0.4232 -0.7867 0.3776 0.4286 -0.7892 0.391 0.4434 -0.8027 0.4019 0.4578 -0.8114 0.4121 0.4735 -0.8175 0.4258 0.4964 -0.8349 0.4365 0.5089 -0.8461 0.4546 0.5278 -0.8645 0.4782 0.5576 -0.8866 0.5331 0.6314 -0.9349 0.5746 0.6914 -0.9765 0.593 0.721 -0.996 0.6045 0.7417 -1.0115 0.6085 0.7483 -1.0136 0.6128 0.7545 -1.013 0.6169 0.7598 -1.0098 0.6204 0.7635 -1.0045 0.623 0.7653 -0.9978 0.6245 0.7649 -0.987 0.6246 0.7642 -0.9825"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s07": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
+    "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
+    "equipment-dummy-load-100w dummy-load-100w 0.46 0.76 -0.84 0 180 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate laptop sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "mobile mob-radio 0.6 0.76 -0.83 0",
+    "psu psu-clean 0.3 0.36 -0.97 0",
+    "dummy dummy-load-100w 0.46 0.76 -0.84 180",
+    "outdoor-ant outside-lead 1.12 1.18 -1.156 0"
+   ],
+   "cables": [
+    "feed 0.81 0.7695 -0.895 0.8339 0.769 -0.9144 0.8586 0.767 -0.9323 0.8822 0.7652 -0.95 0.903 0.7652 -0.969 0.9212 0.7659 -0.989 0.9366 0.7664 -1.0099 0.9506 0.7667 -1.0305 0.9627 0.7663 -1.0513 0.974 0.766 -1.0714 0.9839 0.7657 -1.0915 0.9928 0.7653 -1.1113 1.0012 0.765 -1.1305 1.0083 0.7654 -1.1497 1.015 0.7658 -1.1684 1.0212 0.7663 -1.1867 1.0269 0.7671 -1.2047 1.0319 0.7687 -1.2226 1.0366 0.7706 -1.2403 1.0403 0.7738 -1.258 1.0439 0.7773 -1.2753 1.0476 0.7818 -1.2923 1.0518 0.7866 -1.3087 1.0581 0.7922 -1.3232 1.0677 0.7987 -1.3345 1.0798 0.8045 -1.3432 1.0921 0.8058 -1.3526 1.1038 0.8059 -1.3631 1.1134 0.8127 -1.3737 1.1074 0.8416 -1.3693 1.0961 0.8723 -1.3593 1.0855 0.9031 -1.3504 1.0753 0.9339 -1.3417 1.0655 0.9646 -1.3334 1.0562 0.9954 -1.3255 1.0475 1.0262 -1.3181 1.0392 1.0569 -1.3113 1.0315 1.0877 -1.3051 1.0248 1.1184 -1.2999 1.0341 1.139 -1.3073 1.0569 1.1479 -1.302 1.0678 1.1586 -1.2746 1.0706 1.1693 -1.2435 1.0719 1.1797 -1.2128 1.069 1.1906 -1.1828 1.0788 1.2002 -1.157 1.1015 1.1887 -1.1405 1.12 1.18 -1.156",
+    "fixed:dummy:in 0.46 0.7825 -0.9369 0.46 0.7823 -0.9393 0.46 0.7822 -0.9416 0.46 0.782 -0.944 0.46 0.7819 -0.9463 0.46 0.7817 -0.9487 0.46 0.7816 -0.951 0.46 0.7814 -0.9534 0.46 0.7813 -0.9558 0.46 0.7811 -0.9581 0.46 0.781 -0.9605 0.46 0.7808 -0.9628 0.46 0.7807 -0.9652 0.46 0.7803 -0.9675 0.46 0.7799 -0.9698 0.4612 0.7795 -0.9724 0.4651 0.7793 -0.9754 0.4715 0.7794 -0.9785 0.48 0.7796 -0.9816 0.4903 0.7799 -0.9844 0.5021 0.7803 -0.9869 0.5149 0.7809 -0.9887 0.5286 0.7814 -0.9899 0.5428 0.782 -0.9904 0.5572 0.7826 -0.9902 0.5714 0.7832 -0.9892 0.5851 0.7837 -0.9876 0.5979 0.7841 -0.9853 0.6097 0.7845 -0.9826 0.62 0.7848 -0.9794 0.6285 0.7851 -0.976 0.6349 0.7854 -0.9727 0.6388 0.7855 -0.9695 0.64 0.7854 -0.9669 0.64 0.7852 -0.9645 0.64 0.785 -0.9622 0.64 0.7848 -0.9598 0.64 0.7846 -0.9575 0.64 0.7844 -0.9551 0.64 0.7843 -0.9527 0.64 0.7841 -0.9504 0.64 0.7839 -0.948 0.64 0.7837 -0.9457 0.64 0.7835 -0.9433 0.64 0.7833 -0.941 0.64 0.7831 -0.9386 0.64 0.7831 -0.9363 0.64 0.783 -0.9339",
+    "fixed:psu:dc 0.3574 0.4003 -0.8205 0.3597 0.4063 -0.7827 0.3718 0.441 -0.7803 0.3845 0.4762 -0.7942 0.3955 0.505 -0.821 0.4025 0.528 -0.8544 0.4049 0.5482 -0.8892 0.4046 0.5673 -0.9231 0.404 0.5862 -0.9552 0.404 0.6047 -0.9852 0.4052 0.6232 -1.0126 0.408 0.6416 -1.0372 0.4129 0.6591 -1.0588 0.4203 0.676 -1.0771 0.4307 0.6928 -1.0915 0.4446 0.7125 -1.1004 0.4588 0.7366 -1.1034 0.469 0.7651 -1.1007 0.4873 0.7705 -1.0947 0.5098 0.7643 -1.0755 0.5277 0.7646 -1.0569 0.5406 0.765 -1.0381 0.5483 0.7655 -1.0191 0.5508 0.7659 -1 0.5479 0.7664 -0.9808 0.5397 0.7668 -0.9617 0.5264 0.7673 -0.9427 0.5078 0.7677 -0.9239 0.4843 0.7682 -0.9054 0.456 0.7687 -0.8871 0.4231 0.7692 -0.8693 0.386 0.7713 -0.8516 0.3479 0.7714 -0.8413 0.3344 0.7742 -0.8468 0.3332 0.7752 -0.8523 0.338 0.7754 -0.859 0.3477 0.7757 -0.8674 0.3616 0.776 -0.8781 0.3797 0.7764 -0.8902 0.4013 0.7767 -0.9044 0.4258 0.777 -0.9205 0.4532 0.7789 -0.9378 0.4817 0.7733 -0.9551 0.5119 0.763 -0.9719 0.5459 0.7612 -0.9896 0.5799 0.7614 -1.0088 0.6148 0.7635 -1.0184 0.6246 0.7642 -0.9825"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s08": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-psu-charger psu-charger 0.415 0.76 -1 0 0 0 ",
+    "equipment-yagi-df yagi-df -1.55 0.92 -0.1 0 -90 0 ",
+    "equipment-psu-noisy psu-noisy 0.55 0.36 -0.93 0 0 0 ",
+    "equipment-psu-noisy-2 psu-noisy 0.75 0.36 -0.93 0 0 0 ",
+    "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
+    "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "laptop-charger psu-charger 0.415 0.76 -1 0",
+    "sdr sdr-dongle 0.15047 0.7609 -0.92145 90",
+    "adapter ham-sma-uhf 0.19154 0.7579 -0.92145 270",
+    "df-yagi yagi-df -1.55 0.92 -0.1 -90",
+    "suspect-supply psu-noisy 0.55 0.36 -0.93 0",
+    "mobile mob-radio 0.6 0.76 -0.83 0",
+    "psu psu-clean 0.3 0.36 -0.97 0",
+    "outdoor-ant outside-lead 1.12 1.18 -1.156 0"
+   ],
+   "cables": [
+    "coax 0.2209 0.7674 -0.9214 0.2528 0.7703 -0.9212 0.2606 0.7708 -0.9194 0.2715 0.7709 -0.9131 0.2806 0.7704 -0.9033 0.297 0.7686 -0.8755 0.311 0.7664 -0.8465 0.3178 0.763 -0.8301 0.3235 0.7562 -0.8139 0.3323 0.7392 -0.7826 0.3397 0.7194 -0.7434 0.3452 0.7009 -0.7007 0.3487 0.6844 -0.655 0.3497 0.6659 -0.5959 0.3467 0.6328 -0.4875 0.3424 0.6174 -0.438 0.3349 0.6037 -0.3938 0.3237 0.5896 -0.3487 0.296 0.5638 -0.2648 0.2808 0.5458 -0.2025 0.274 0.5409 -0.1853 0.2658 0.5371 -0.1723 0.2549 0.5338 -0.1614 0.2419 0.531 -0.1529 0.2245 0.5285 -0.1456 0.1968 0.5256 -0.1389 0.1503 0.5213 -0.1282 0.0987 0.5154 -0.1109 0.0491 0.5101 -0.095 0.0033 0.5064 -0.084 -0.0484 0.5033 -0.0755 -0.1102 0.5011 -0.0696 -0.1978 0.4991 -0.0656 -0.309 0.4979 -0.0647 -0.4606 0.4978 -0.068 -0.6276 0.4987 -0.0749 -0.7953 0.5004 -0.0825 -0.9625 0.5022 -0.0897 -1.1289 0.5039 -0.0962 -1.2934 0.5052 -0.1014 -1.3741 0.5066 -0.1027 -1.4219 0.5102 -0.1022 -1.4571 0.5163 -0.1008 -1.4764 0.5194 -0.1002 -1.52 0.52 -0.1 -1.5246 0.52 -0.1",
+    "feed 0.64 0.783 -0.9339 0.6397 0.7825 -0.9743 0.6374 0.7792 -0.9965 0.6293 0.7695 -1.0455 0.6232 0.7651 -1.0856 0.6168 0.7639 -1.1335 0.6132 0.7639 -1.1795 0.6137 0.7639 -1.2074 0.6169 0.7639 -1.2265 0.6234 0.7639 -1.2444 0.6327 0.7639 -1.2608 0.6375 0.7641 -1.2665 0.6436 0.7646 -1.2705 0.6543 0.7654 -1.2728 0.6722 0.7644 -1.2749 0.6794 0.7639 -1.2744 0.6952 0.7597 -1.2742 0.823 0.7594 -1.2737 0.8788 0.7596 -1.2732 0.8937 0.7627 -1.2731 0.935 0.7576 -1.2728 0.9501 0.7581 -1.2727 0.9686 0.7623 -1.2725 0.9858 0.7703 -1.2724 0.9945 0.7773 -1.2723 1.0005 0.7867 -1.2722 1.0052 0.8011 -1.2721 1.0066 0.82 -1.2718 1.0064 0.9793 -1.2704 1.006 1.1029 -1.2705 1.0051 1.1138 -1.2718 1.0052 1.1282 -1.2712 1.0056 1.1383 -1.2721 1.0072 1.1443 -1.2709 1.0111 1.1529 -1.2654 1.0125 1.1611 -1.2577 1.0149 1.1652 -1.252 1.0252 1.1755 -1.2402 1.0272 1.1788 -1.2339 1.0279 1.1823 -1.2232 1.0303 1.1848 -1.2166 1.0375 1.1885 -1.209 1.0424 1.1903 -1.2036 1.0454 1.1909 -1.1969 1.046 1.1908 -1.1857 1.0446 1.1942 -1.1751 1.0456 1.1982 -1.1689 1.0488 1.2027 -1.1639 1.054 1.2069 -1.1607 1.0607 1.2099 -1.1591 1.0681 1.2107 -1.1585 1.0754 1.209 -1.1579 1.0816 1.2052 -1.1563 1.0862 1.2001 -1.1532 1.0899 1.1953 -1.1487 1.0973 1.1907 -1.1416 1.1039 1.1876 -1.1398 1.1115 1.184 -1.141 1.1151 1.1823 -1.1427 1.1179 1.181 -1.1452 1.1194 1.1803 -1.1483 1.12 1.18 -1.156",
+    "fixed:psu:dc 0.3574 0.4003 -0.8205 0.3578 0.4046 -0.8013 0.3593 0.4076 -0.7947 0.3625 0.412 -0.7897 0.367 0.4174 -0.7868 0.3723 0.4232 -0.7867 0.3776 0.4286 -0.7892 0.391 0.4434 -0.8027 0.4019 0.4578 -0.8114 0.4121 0.4735 -0.8175 0.4258 0.4964 -0.8349 0.4365 0.5089 -0.8461 0.4546 0.5278 -0.8645 0.4782 0.5576 -0.8866 0.5331 0.6314 -0.9349 0.5746 0.6914 -0.9765 0.593 0.721 -0.996 0.6045 0.7417 -1.0115 0.6085 0.7483 -1.0136 0.6128 0.7545 -1.013 0.6169 0.7598 -1.0098 0.6204 0.7635 -1.0045 0.623 0.7653 -0.9978 0.6245 0.7649 -0.987 0.6246 0.7642 -0.9825"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s09": [
+  {
+   "room": [
+    "bench shack-bench 0 0 -0.93 0 0 0 ",
+    "parts-shelf shack-shelf -1.09 1.4 -1.18 0 0 0 ",
+    "top-shelf shack-shelf -1.09 1.76 -1.18 0 0 0 ",
+    "power-shelf shack-power-shelf 0.5 0.34 -0.97 0 0 0 ",
+    "parts-tray shack-tray -1.02 1.42 -1.16 0 0 0 ",
+    "wall-plate shack-wall-plate 1.12 1.18 -1.296 0 0 0 ",
+    "laptop laptop -0.05 0.76 -0.73 0 0 0 ",
+    "sdr-dongle sdr-dongle 0.3 0.76 -0.8 0 90 0 ",
+    "sdr-transceiver sdr-transceiver 0.52 0.76 -0.86 0 0 0 ",
+    "antenna-tripod sdr-tripod 0.5 1.04 -1.215 0 0 0 ",
+    "dipole-base sdr-dipole-base 0 0.106 0 0 0 0 antenna-tripod",
+    "whip-long.L sdr-whip-long -0.0246 0.0255 0 0 0 90 dipole-base",
+    "whip-long.R sdr-whip-long 0.0246 0.0255 0 0 0 -90 dipole-base",
+    "sma-bnc sdr-sma-bnc -1.13 1.431 -1.14 0 0 0 ",
+    "attenuator sdr-attenuator -1.09 1.429 -1.14 0 0 0 ",
+    "terminator sdr-terminator -1.05 1.429 -1.145 0 0 0 ",
+    "whip-short.1 sdr-whip-short -1 1.427 -1.13 0 0 -90 ",
+    "whip-short.2 sdr-whip-short -1 1.427 -1.16 0 0 -90 ",
+    "usb-hub sdr-usb-hub -0.75 1.42 -1.16 0 0 0 ",
+    "chair office-chair -0.62 0 0.12 0 205 0 ",
+    "desk-lamp desk-lamp -0.72 0.76 -1 0 -50 0 ",
+    "clock clock 1.12 1.62 -1.27 0 0 0 ",
+    "books books -1.17 1.78 -1.18 0 0 0 ",
+    "plant plant-small -0.42 1.04 -1.2 0 30 0 ",
+    "pencil-cup pencil-cup -0.64 0.76 -1.2 0 20 0 ",
+    "binder binder -0.79 1.78 -1.17 0 8 0 ",
+    "toolbox toolbox -0.35 0 -1 0 6 0 ",
+    "box box 1.24 0 -1.02 0 -12 0 ",
+    "armchair wood-armchair -1.09 0 0.82 0 125 0 ",
+    "cable-rack cable-rack 1.596 0.49 -0.45 0 -90 0 ",
+    "barometer barometer 1.596 1.5 -1.08 0 -90 0 ",
+    "mast shack-mast 1.5 -0.15 -6.5 0 0 0 ",
+    "equipment-mob-radio mob-radio 0.6 0.76 -0.83 0 0 0 ",
+    "equipment-psu-clean psu-clean 0.3 0.36 -0.97 0 0 0 ",
+    "equipment-packet-interface packet-interface 0.25 0.76 -0.98 0 0 0 "
+   ],
+   "seen": "bench parts-shelf top-shelf power-shelf parts-tray wall-plate sdr-dongle dipole-base whip-long.L whip-long.R sma-bnc attenuator terminator whip-short.1 whip-short.2 usb-hub chair desk-lamp clock books plant pencil-cup binder toolbox box armchair cable-rack barometer",
+   "parts": [
+    "laptop laptop -0.05 0.76 -0.73 0",
+    "mobile mob-radio 0.6 0.76 -0.83 0",
+    "psu psu-clean 0.3 0.36 -0.97 0",
+    "mob-ant outside-lead 1.12 1.18 -1.156 0",
+    "iface packet-interface 0.25 0.76 -0.98 0"
+   ],
+   "cables": [
+    "mob-coax 0.64 0.783 -0.9339 0.6271 0.7817 -0.9708 0.5853 0.7788 -0.9675 0.5422 0.7775 -0.9614 0.4983 0.7772 -0.956 0.4541 0.7771 -0.9509 0.4097 0.777 -0.9477 0.3655 0.7768 -0.9477 0.322 0.7766 -0.952 0.2797 0.7763 -0.9608 0.2402 0.776 -0.9771 0.2085 0.7757 -1.0058 0.1969 0.7767 -1.0462 0.2037 0.7708 -1.0873 0.2132 0.7704 -1.1271 0.2252 0.7699 -1.1648 0.2398 0.7695 -1.2002 0.257 0.769 -1.2332 0.277 0.7686 -1.2636 0.2999 0.7682 -1.2913 0.3256 0.7677 -1.3163 0.3544 0.7673 -1.3385 0.3861 0.7668 -1.3577 0.4206 0.7664 -1.374 0.458 0.7659 -1.3875 0.4981 0.7655 -1.3982 0.5408 0.765 -1.4062 0.5862 0.7646 -1.4115 0.634 0.7641 -1.4142 0.6838 0.7627 -1.4148 0.7345 0.7593 -1.4156 0.7856 0.768 -1.4159 0.8279 0.7978 -1.4108 0.8526 0.8394 -1.3963 0.8747 0.8812 -1.3816 0.8957 0.9229 -1.3677 0.9153 0.9647 -1.3547 0.9335 1.0065 -1.3426 0.9501 1.0484 -1.3316 0.965 1.0902 -1.3216 0.9793 1.1319 -1.3148 1.0025 1.1687 -1.3227 1.0318 1.2008 -1.3098 1.0483 1.2108 -1.2656 1.0608 1.217 -1.2208 1.0702 1.2098 -1.1777 1.0926 1.193 -1.1456 1.12 1.18 -1.156",
+    "fixed:iface:radio 0.231 0.782 -1.0275 0.231 0.782 -1.0298 0.231 0.7821 -1.0322 0.231 0.7821 -1.0345 0.231 0.7822 -1.0369 0.231 0.7822 -1.0392 0.231 0.7823 -1.0415 0.231 0.7823 -1.0439 0.231 0.7823 -1.0462 0.231 0.7824 -1.0486 0.231 0.7824 -1.0509 0.231 0.7825 -1.0532 0.231 0.7825 -1.0556 0.231 0.7825 -1.0579 0.231 0.7826 -1.0603 0.2334 0.7826 -1.0622 0.2412 0.7826 -1.063 0.2539 0.7826 -1.0625 0.2707 0.7826 -1.0608 0.2911 0.7826 -1.0578 0.3144 0.7826 -1.0536 0.34 0.7825 -1.0482 0.3671 0.7825 -1.0416 0.3953 0.7825 -1.0341 0.4237 0.7824 -1.0257 0.4519 0.7824 -1.0167 0.479 0.7823 -1.0073 0.5046 0.7823 -0.9977 0.5279 0.7823 -0.9882 0.5483 0.7823 -0.9792 0.5651 0.7823 -0.971 0.5778 0.7823 -0.9639 0.5856 0.7823 -0.9586 0.588 0.7823 -0.9553 0.588 0.7824 -0.9529 0.588 0.7824 -0.9506 0.588 0.7825 -0.9482 0.588 0.7825 -0.9459 0.588 0.7826 -0.9436 0.588 0.7826 -0.9412 0.588 0.7827 -0.9389 0.588 0.7827 -0.9365 0.588 0.7828 -0.9342 0.588 0.7828 -0.9319 0.588 0.7829 -0.9295 0.588 0.7829 -0.9272 0.588 0.783 -0.9248 0.588 0.783 -0.9225",
+    "fixed:iface:usb 0.269 0.782 -1.0261 0.269 0.782 -1.0284 0.269 0.782 -1.0308 0.269 0.782 -1.0331 0.269 0.782 -1.0355 0.269 0.782 -1.0378 0.269 0.782 -1.0401 0.269 0.782 -1.0425 0.269 0.782 -1.0448 0.269 0.782 -1.0472 0.269 0.782 -1.0495 0.269 0.782 -1.0518 0.269 0.782 -1.0542 0.269 0.782 -1.0565 0.269 0.782 -1.0589 0.2685 0.7819 -1.0603 0.2666 0.7816 -1.0595 0.2634 0.7811 -1.0566 0.2591 0.7804 -1.0519 0.2536 0.7795 -1.0455 0.2471 0.7786 -1.0375 0.2396 0.7775 -1.0283 0.2314 0.7764 -1.018 0.2226 0.7753 -1.007 0.2133 0.7741 -0.9955 0.2037 0.773 -0.9837 0.194 0.7719 -0.972 0.1845 0.7708 -0.9607 0.1754 0.7699 -0.9501 0.1669 0.769 -0.9406 0.1592 0.7683 -0.9326 0.1528 0.7678 -0.9265 0.1479 0.7675 -0.9226 0.1447 0.7674 -0.9214 0.1424 0.7674 -0.9214 0.14 0.7674 -0.9214 0.1377 0.7674 -0.9214 0.1354 0.7674 -0.9214 0.133 0.7674 -0.9214 0.1307 0.7674 -0.9214 0.1283 0.7674 -0.9214 0.126 0.7674 -0.9214 0.1237 0.7674 -0.9214 0.1213 0.7674 -0.9214 0.119 0.7674 -0.9214 0.1166 0.7674 -0.9214 0.1143 0.7674 -0.9214 0.112 0.7674 -0.9214",
+    "fixed:psu:dc 0.3574 0.4003 -0.8205 0.3572 0.4018 -0.8112 0.357 0.4039 -0.802 0.3565 0.4074 -0.7933 0.3553 0.4132 -0.7861 0.3533 0.4213 -0.782 0.3508 0.4302 -0.7823 0.3497 0.4385 -0.7879 0.35 0.447 -0.7946 0.3516 0.4558 -0.802 0.3538 0.4646 -0.8094 0.3572 0.4734 -0.8179 0.3617 0.4823 -0.8272 0.3673 0.4913 -0.8372 0.374 0.5003 -0.8479 0.3814 0.5092 -0.859 0.3896 0.518 -0.8706 0.3986 0.527 -0.8823 0.4084 0.5359 -0.8941 0.4188 0.5449 -0.906 0.4298 0.5538 -0.9178 0.4412 0.5628 -0.9294 0.4531 0.5718 -0.9407 0.4654 0.5808 -0.9516 0.478 0.5899 -0.9621 0.4908 0.599 -0.9721 0.5035 0.608 -0.9816 0.5163 0.617 -0.9904 0.5289 0.6261 -0.9986 0.5413 0.6351 -1.0062 0.5534 0.6441 -1.0129 0.565 0.653 -1.0189 0.576 0.662 -1.0241 0.5864 0.6709 -1.0284 0.5959 0.6797 -1.0318 0.6044 0.6884 -1.034 0.6118 0.6969 -1.0354 0.6181 0.7055 -1.0358 0.6232 0.714 -1.0352 0.6268 0.7225 -1.0339 0.6288 0.7311 -1.0321 0.6292 0.7397 -1.0294 0.6279 0.7478 -1.0251 0.6267 0.754 -1.0183 0.6257 0.7585 -1.0101 0.6251 0.7615 -1.0012 0.6249 0.7629 -0.9918 0.6246 0.7642 -0.9825"
+   ],
+   "marks": [
+    [
+     -0.5,
+     0.76,
+     -0.97
+    ],
+    [
+     0.5,
+     1.04,
+     -1.215
+    ],
+    [
+     1.45,
+     0.95,
+     -6.25
+    ]
+   ]
+  }
+ ],
+ "ham-tech-s11": [
+  {
+   "room": [
+    "bench yard-table 0 0 -0.93 0 0 0 ",
+    "laptop laptop -0.34 0.74 -0.8 0 10 0 ",
+    "chair yard-chair -1.62 0 -0.62 0 58 0 ",
+    "toolbox toolbox -1.22 0 -1.42 0 24 0 ",
+    "picnic-table yard-picnic-table 4.9 0 -7.4 0 62 0 ",
+    "shed garden-shed -5.3 0 -8.2 0 28 0 ",
+    "bucket bucket -4.05 0 -7.75 0 40 0 ",
+    "pallet pallet -3.6 0 -8.5 0 12 0 ",
+    "wall-1 stone-wall-section -11.6 -0.45 -12.2 0 3 0 ",
+    "wall-2 stone-wall-section -9.7 -0.52 -12.3 0 182 0 ",
+    "wall-3 stone-wall-section -7.8 -0.48 -12.35 0 1 0 ",
+    "wall-4 stone-wall-section -5.9 -0.55 -12.4 0 181 0 ",
+    "wall-5 stone-wall-section -4 -0.5 -12.4 0 -1 0 ",
+    "wall-6 stone-wall-section -2.1 -0.58 -12.35 0 179 0 ",
+    "wall-7 stone-wall-section -0.2 -0.5 -12.3 0 -2 0 ",
+    "gate field-gate 3.1 0.02 -12.25 0 -2 0 ",
+    "wall-8 stone-wall-section 6.4 -0.52 -12.1 0 184 0 ",
+    "wall-9 stone-wall-section 8.3 -0.47 -11.95 0 -5 0 ",
+    "wall-10 stone-wall-section 10.2 -0.55 -11.75 0 174 0 ",
+    "wall-11 stone-wall-section 12.1 -0.5 -11.5 0 -7 0 ",
+    "equipment-ht-fm ht-fm 0.62 0.74 -0.82 0 0 0 ",
+    "equipment-sdr-dongle sdr-dongle 0.05 0.74 -0.84 0 90 0 ",
+    "equipment-duplexer duplexer 0.36 0.74 -1.06 0 0 0 ",
+    "equipment-yagi-sat yagi-sat 1.75 1.79 -3 0 165 0 ",
+    "tripod portable-mast 1.75 0 -3 0 20 0 "
+   ],
+   "seen": "bench chair toolbox picnic-table shed bucket pallet wall-1 wall-2 wall-3 wall-4 wall-5 wall-6 wall-7 gate wall-8 wall-9 wall-10 wall-11 tripod",
+   "parts": [
+    "ht ht-fm 0.62 0.74 -0.82 0",
+    "ht-adapter ham-sma-uhf 0.605 0.86207 -0.822 0",
+    "laptop laptop -0.34 0.74 -0.8 10",
+    "sdr sdr-dongle -0.175821 0.7409 -1.023353 100",
+    "sdr-adapter ham-sma-uhf -0.135374 0.7379 -1.030484 280",
+    "duplexer duplexer 0.36 0.74 -1.06 0",
+    "yagi yagi-sat 1.75 1.79 -3 165"
+   ],
+   "cables": [
+    "up-coax 0.605 0.8915 -0.822 0.603 0.9031 -0.8211 0.5984 0.9137 -0.8191 0.591 0.922 -0.8164 0.5819 0.927 -0.8143 0.5752 0.9277 -0.8136 0.5687 0.9263 -0.8133 0.5601 0.9207 -0.8137 0.5502 0.9109 -0.8163 0.5244 0.8882 -0.8255 0.5043 0.8712 -0.8363 0.4758 0.8469 -0.8569 0.4393 0.8188 -0.8838 0.408 0.7941 -0.9073 0.3953 0.7827 -0.9201 0.3862 0.7742 -0.9327 0.3803 0.7663 -0.9472 0.3754 0.7621 -0.9553 0.3722 0.7599 -0.965 0.3715 0.7533 -1.0061 0.3715 0.7525 -1.0181",
+    "dn-coax -0.1064 0.7474 -1.0356 -0.0863 0.7474 -1.0356 -0.0625 0.7464 -1.0327 -0.0239 0.744 -1.0223 0.0232 0.7439 -1.0132 0.0984 0.7439 -1.0038 0.1781 0.7439 -0.9941 0.2541 0.7439 -0.9829 0.2823 0.7454 -0.9801 0.306 0.7492 -0.9777 0.3132 0.7504 -0.9787 0.3235 0.7517 -0.9838 0.3363 0.7523 -0.9938 0.3437 0.7524 -1.0031 0.3476 0.7525 -1.0136 0.3485 0.7525 -1.0181",
+    "ant-coax 0.36 0.7525 -1.1019 0.3601 0.7531 -1.1157 0.3603 0.7548 -1.1288 0.3606 0.7573 -1.1411 0.3611 0.7605 -1.1528 0.3617 0.7641 -1.1639 0.3624 0.768 -1.1744 0.3632 0.772 -1.1844 0.3641 0.7758 -1.1939 0.3651 0.7793 -1.203 0.3662 0.7823 -1.2116 0.3675 0.7845 -1.22 0.3688 0.7858 -1.228 0.3701 0.786 -1.2358 0.3716 0.7848 -1.2434 0.3732 0.7821 -1.2509 0.3748 0.7777 -1.2582 0.3765 0.7713 -1.2655 0.3782 0.7628 -1.2727 0.38 0.752 -1.28 0.3821 0.7389 -1.2883 0.3842 0.7261 -1.2971 0.3864 0.7134 -1.3061 0.3887 0.7007 -1.3153 0.3909 0.688 -1.3243 0.393 0.6751 -1.3329 0.395 0.662 -1.341 0.3969 0.6485 -1.3484 0.3986 0.6345 -1.3548 0.4 0.62 -1.36 0.4024 0.5884 -1.3681 0.4041 0.5561 -1.3736 0.4053 0.5231 -1.3774 0.4064 0.4899 -1.3802 0.4074 0.4566 -1.3828 0.4087 0.4237 -1.386 0.4103 0.3912 -1.3905 0.4126 0.3596 -1.3971 0.4158 0.3291 -1.4067 0.42 0.3 -1.42 0.425 0.2667 -1.4393 0.4291 0.2336 -1.4607 0.4328 0.2012 -1.4841 0.4369 0.17 -1.5091 0.4418 0.1403 -1.5356 0.4482 0.1125 -1.5632 0.4566 0.0872 -1.5917 0.4676 0.0647 -1.6208 0.4819 0.0455 -1.6504 0.5 0.03 -1.68 0.5278 0.015 -1.7196 0.5575 0.012 -1.7594 0.589 0.012 -1.7992 0.6221 0.012 -1.8386 0.6567 0.012 -1.8773 0.6928 0.012 -1.915 0.7303 0.012 -1.9514 0.7691 0.012 -1.9863 0.809 0.012 -2.0192 0.85 0.012 -2.05 0.8915 0.012 -2.0762 0.9353 0.012 -2.0982 0.9809 0.012 -2.1172 1.0277 0.012 -2.1341 1.075 0.012 -2.1499 1.1224 0.012 -2.1658 1.1692 0.012 -2.1827 1.2147 0.012 -2.2017 1.2586 0.012 -2.2238 1.3 0.012 -2.25 1.3381 0.012 -2.279 1.3751 0.012 -2.3106 1.4109 0.012 -2.3443 1.4454 0.012 -2.3797 1.4785 0.012 -2.4162 1.5101 0.012 -2.4534 1.5402 0.012 -2.4909 1.5686 0.012 -2.5281 1.5952 0.012 -2.5646 1.62 0.03 -2.6 1.641 0.054 -2.633 1.658 0.0825 -2.6645 1.6716 0.115 -2.6945 1.6823 0.1507 -2.7229 1.6907 0.1892 -2.7497 1.6975 0.2297 -2.775 1.7032 0.2717 -2.7987 1.7085 0.3144 -2.8207 1.7139 0.3574 -2.8412 1.72 0.4 -2.86 1.7261 0.4424 -2.8766 1.7311 0.4857 -2.8907 1.7352 0.5299 -2.9027 1.7386 0.5748 -2.9128 1.7413 0.6202 -2.9213 1.7435 0.666 -2.9285 1.7453 0.712 -2.9347 1.7469 0.7581 -2.9402 1.7485 0.8041 -2.9452 1.75 0.85 -2.95 1.7511 0.8899 -2.954 1.7516 0.9299 -2.9575 1.7517 0.97 -2.9604 1.7514 1.0102 -2.9625 1.751 1.0504 -2.9636 1.7505 1.0906 -2.9637 1.75 1.1307 -2.9625 1.7497 1.1706 -2.9599 1.7496 1.2104 -2.9558 1.75 1.25 -2.95 1.7508 1.2764 -2.9437 1.7523 1.3019 -2.9344 1.7542 1.3268 -2.9229 1.7563 1.3512 -2.9099 1.7584 1.3753 -2.896 1.7602 1.3994 -2.8821 1.7615 1.4237 -2.8688 1.762 1.4484 -2.8568 1.7616 1.4738 -2.847 1.76 1.5 -2.84 1.7577 1.5172 -2.8373 1.754 1.5345 -2.836 1.7491 1.5516 -2.8361 1.7436 1.5687 -2.8374 1.7376 1.5857 -2.8398 1.7316 1.6026 -2.8433 1.7259 1.6193 -2.8478 1.7209 1.6359 -2.8531 1.7168 1.6523 -2.8592 1.7141 1.6684 -2.866 1.7136 1.676 -2.8702 1.7142 1.6826 -2.8757 1.7155 1.6883 -2.8822 1.7175 1.6934 -2.8894 1.72 1.698 -2.8972 1.7227 1.7023 -2.9053 1.7256 1.7065 -2.9136 1.7284 1.7107 -2.9218 1.731 1.7152 -2.9297 1.7332 1.72 -2.9372"
+   ],
+   "marks": []
+  }
+ ],
+ "ham-tech-s10": [
+  {
+   "room": [
+    "bench yard-table 0 0 -0.93 0 0 0 ",
+    "laptop laptop -0.34 0.74 -0.8 0 10 0 ",
+    "chair yard-chair -1.62 0 -0.62 0 58 0 ",
+    "toolbox toolbox -1.22 0 -1.42 0 24 0 ",
+    "picnic-table yard-picnic-table 4.9 0 -7.4 0 62 0 ",
+    "shed garden-shed -5.3 0 -8.2 0 28 0 ",
+    "bucket bucket -4.05 0 -7.75 0 40 0 ",
+    "pallet pallet -3.6 0 -8.5 0 12 0 ",
+    "wall-1 stone-wall-section -11.6 -0.45 -12.2 0 3 0 ",
+    "wall-2 stone-wall-section -9.7 -0.52 -12.3 0 182 0 ",
+    "wall-3 stone-wall-section -7.8 -0.48 -12.35 0 1 0 ",
+    "wall-4 stone-wall-section -5.9 -0.55 -12.4 0 181 0 ",
+    "wall-5 stone-wall-section -4 -0.5 -12.4 0 -1 0 ",
+    "wall-6 stone-wall-section -2.1 -0.58 -12.35 0 179 0 ",
+    "wall-7 stone-wall-section -0.2 -0.5 -12.3 0 -2 0 ",
+    "gate field-gate 3.1 0.02 -12.25 0 -2 0 ",
+    "wall-8 stone-wall-section 6.4 -0.52 -12.1 0 184 0 ",
+    "wall-9 stone-wall-section 8.3 -0.47 -11.95 0 -5 0 ",
+    "wall-10 stone-wall-section 10.2 -0.55 -11.75 0 174 0 ",
+    "wall-11 stone-wall-section 12.1 -0.5 -11.5 0 -7 0 ",
+    "equipment-hf-radio hf-radio 0.2 0.74 -0.86 0 0 0 ",
+    "hf-battery battery 0.56 0.74 -0.98 0 -90 0 ",
+    "equipment-wire-dipole wire-dipole 0.4 3.5 -5.6 0 0 0 ",
+    "wire-post-1 yard-post -3.15 0 -5.6 0 0 0 ",
+    "wire-post-2 yard-post 3.95 0 -5.6 0 0 0 "
+   ],
+   "seen": "bench laptop chair toolbox picnic-table shed bucket pallet wall-1 wall-2 wall-3 wall-4 wall-5 wall-6 wall-7 gate wall-8 wall-9 wall-10 wall-11 hf-battery wire-post-1 wire-post-2",
+   "parts": [
+    "hf hf-radio 0.2 0.74 -0.86 0",
+    "hf-dipole wire-dipole 0.4 3.5 -5.6 0"
+   ],
+   "cables": [
+    "hf-coax 0.255 0.785 -0.914 0.2555 0.7853 -0.9293 0.257 0.7863 -0.9467 0.2593 0.7876 -0.9658 0.2624 0.7892 -0.9864 0.2661 0.791 -1.0082 0.2703 0.7928 -1.0309 0.2751 0.7945 -1.0542 0.2801 0.7959 -1.0779 0.2854 0.7968 -1.1016 0.2909 0.7972 -1.1251 0.2964 0.7969 -1.1481 0.3019 0.7958 -1.1703 0.3072 0.7936 -1.1915 0.3122 0.7904 -1.2113 0.3169 0.7858 -1.2294 0.3211 0.7798 -1.2456 0.3248 0.7723 -1.2597 0.3278 0.7631 -1.2712 0.33 0.752 -1.28 0.3321 0.7389 -1.2883 0.3343 0.7261 -1.2971 0.3366 0.7134 -1.3061 0.339 0.7008 -1.3153 0.3413 0.688 -1.3243 0.3435 0.6752 -1.3329 0.3455 0.662 -1.341 0.3473 0.6485 -1.3484 0.3488 0.6345 -1.3548 0.35 0.62 -1.36 0.3518 0.5885 -1.3682 0.3532 0.5563 -1.374 0.3543 0.5236 -1.3781 0.3551 0.4907 -1.3812 0.3557 0.4577 -1.3841 0.3563 0.4249 -1.3874 0.357 0.3925 -1.392 0.3577 0.3607 -1.3985 0.3587 0.3298 -1.4076 0.36 0.3 -1.42 0.3616 0.2677 -1.4361 0.3633 0.2351 -1.4533 0.3651 0.2026 -1.4718 0.3669 0.1709 -1.4916 0.3688 0.1405 -1.513 0.3708 0.1121 -1.5362 0.3729 0.0863 -1.5613 0.3752 0.0636 -1.5885 0.3775 0.0446 -1.618 0.38 0.03 -1.65 0.3835 0.0141 -1.7023 0.3864 0.012 -1.7559 0.3888 0.012 -1.8104 0.3911 0.012 -1.8657 0.3937 0.012 -1.9215 0.3968 0.012 -1.9776 0.4006 0.012 -2.0337 0.4056 0.012 -2.0896 0.4119 0.012 -2.1452 0.42 0.012 -2.2 0.4365 0.012 -2.2907 0.4554 0.012 -2.3809 0.4762 0.012 -2.4707 0.4981 0.012 -2.5604 0.5206 0.012 -2.6499 0.5431 0.012 -2.7394 0.5649 0.012 -2.8291 0.5854 0.012 -2.919 0.604 0.012 -3.0092 0.62 0.012 -3.1 0.638 0.012 -3.2094 0.6566 0.012 -3.3189 0.675 0.012 -3.4286 0.6926 0.012 -3.5384 0.7086 0.012 -3.6484 0.7223 0.012 -3.7585 0.733 0.012 -3.8688 0.74 0.012 -3.9791 0.7426 0.012 -4.0895 0.74 0.012 -4.2 0.7318 0.012 -4.2972 0.7175 0.012 -4.3939 0.6983 0.012 -4.4902 0.6752 0.012 -4.586 0.6494 0.012 -4.6813 0.6221 0.012 -4.776 0.5944 0.012 -4.8703 0.5673 0.012 -4.9641 0.5422 0.012 -5.0573 0.52 0.02 -5.15 0.5099 0.0349 -5.1972 0.5005 0.0549 -5.2437 0.4918 0.0796 -5.2889 0.4838 0.1086 -5.3321 0.4764 0.1415 -5.3729 0.4698 0.1779 -5.4107 0.4638 0.2174 -5.4448 0.4585 0.2595 -5.4748 0.4539 0.3038 -5.5001 0.45 0.35 -5.52 0.4447 0.4308 -5.545 0.4407 0.5134 -5.5624 0.4378 0.5974 -5.5737 0.4358 0.6825 -5.5798 0.4345 0.7684 -5.5822 0.4336 0.8549 -5.582 0.4329 0.9415 -5.5805 0.4323 1.0282 -5.5788 0.4314 1.1144 -5.5782 0.43 1.2 -5.58 0.4277 1.3199 -5.5843 0.4255 1.4399 -5.5877 0.4233 1.5599 -5.5905 0.4212 1.6799 -5.5927 0.4191 1.7999 -5.5945 0.4172 1.9199 -5.5959 0.4153 2.0399 -5.597 0.4134 2.16 -5.598 0.4117 2.28 -5.599 0.41 2.4 -5.6 0.4087 2.4982 -5.6007 0.4075 2.5963 -5.6012 0.4064 2.6945 -5.6013 0.4054 2.7926 -5.6013 0.4045 2.8908 -5.6011 0.4035 2.989 -5.6009 0.4027 3.0871 -5.6006 0.4018 3.1853 -5.6003 0.4009 3.2834 -5.6001 0.4 3.3816 -5.6 0.3999 3.3906 -5.6 0.3999 3.3996 -5.6 0.3999 3.4086 -5.6 0.3999 3.4176 -5.6 0.3999 3.4266 -5.6 0.3999 3.4356 -5.6 0.3999 3.4446 -5.6 0.4 3.4536 -5.6 0.4 3.4626 -5.6 0.4 3.4716 -5.6",
+    "fixed:hf:dc 0.481 0.8425 -0.98 0.4573 0.8413 -0.982 0.4376 0.8373 -0.9844 0.3965 0.8212 -0.9902 0.3619 0.8112 -0.9923 0.3234 0.8021 -0.9913 0.2854 0.7945 -0.9869 0.2518 0.7889 -0.9802 0.2264 0.7858 -0.9719 0.2049 0.7844 -0.9635 0.1827 0.7852 -0.9566 0.1762 0.7859 -0.9534 0.1711 0.7865 -0.9487 0.1661 0.7864 -0.9383 0.161 0.7853 -0.9189 0.16 0.785 -0.911"
+   ],
+   "marks": []
+  }
+ ],
+ "ham-tech-s12": [
+  {
+   "room": [
+    "bench yard-table 0 0 -0.93 0 0 0 ",
+    "laptop laptop -0.34 0.74 -0.8 0 10 0 ",
+    "chair yard-chair -1.62 0 -0.62 0 58 0 ",
+    "toolbox toolbox -1.22 0 -1.42 0 24 0 ",
+    "picnic-table yard-picnic-table 4.9 0 -7.4 0 62 0 ",
+    "shed garden-shed -5.3 0 -8.2 0 28 0 ",
+    "bucket bucket -4.05 0 -7.75 0 40 0 ",
+    "pallet pallet -3.6 0 -8.5 0 12 0 ",
+    "wall-1 stone-wall-section -11.6 -0.45 -12.2 0 3 0 ",
+    "wall-2 stone-wall-section -9.7 -0.52 -12.3 0 182 0 ",
+    "wall-3 stone-wall-section -7.8 -0.48 -12.35 0 1 0 ",
+    "wall-4 stone-wall-section -5.9 -0.55 -12.4 0 181 0 ",
+    "wall-5 stone-wall-section -4 -0.5 -12.4 0 -1 0 ",
+    "wall-6 stone-wall-section -2.1 -0.58 -12.35 0 179 0 ",
+    "wall-7 stone-wall-section -0.2 -0.5 -12.3 0 -2 0 ",
+    "gate field-gate 3.1 0.02 -12.25 0 -2 0 ",
+    "wall-8 stone-wall-section 6.4 -0.52 -12.1 0 184 0 ",
+    "wall-9 stone-wall-section 8.3 -0.47 -11.95 0 -5 0 ",
+    "wall-10 stone-wall-section 10.2 -0.55 -11.75 0 174 0 ",
+    "wall-11 stone-wall-section 12.1 -0.5 -11.5 0 -7 0 ",
+    "equipment-mob-radio mob-radio 0.2 0.74 -0.85 0 0 0 ",
+    "equipment-battery battery 0.56 0.74 -0.98 0 -90 0 ",
+    "equipment-dummy-load-100w dummy-load-100w -0.02 0.74 -0.98 0 180 0 ",
+    "equipment-vertical-outdoor vertical-outdoor 1.9 4.97 -3.7 0 0 0 ",
+    "mast-raised portable-mast 1.9 0 -3.7 0 20 0 "
+   ],
+   "seen": "bench laptop chair toolbox picnic-table shed bucket pallet wall-1 wall-2 wall-3 wall-4 wall-5 wall-6 wall-7 gate wall-8 wall-9 wall-10 wall-11 mast-raised",
+   "parts": [
+    "mobile mob-radio 0.2 0.74 -0.85 0",
+    "batt battery 0.56 0.74 -0.98 -90",
+    "dummy dummy-load-100w -0.02 0.74 -0.98 180",
+    "mast-ant vertical-outdoor 1.9 4.97 -3.7 0"
+   ],
+   "cables": [
+    "feed 0.4 0.7495 -0.67 0.405 0.7501 -0.686 0.4076 0.7518 -0.7079 0.408 0.7545 -0.735 0.4065 0.7578 -0.7666 0.4034 0.7616 -0.802 0.3988 0.7657 -0.8404 0.3931 0.7699 -0.881 0.3866 0.774 -0.9233 0.3794 0.7777 -0.9663 0.3718 0.7809 -1.0094 0.3642 0.7834 -1.0519 0.3567 0.7849 -1.093 0.3496 0.7853 -1.1319 0.3431 0.7843 -1.168 0.3376 0.7818 -1.2005 0.3333 0.7775 -1.2287 0.3304 0.7712 -1.2518 0.3292 0.7628 -1.2692 0.33 0.752 -1.28 0.3321 0.7389 -1.2883 0.3343 0.7261 -1.2971 0.3366 0.7134 -1.3061 0.339 0.7008 -1.3153 0.3413 0.688 -1.3243 0.3435 0.6752 -1.3329 0.3455 0.662 -1.341 0.3473 0.6485 -1.3484 0.3488 0.6345 -1.3548 0.35 0.62 -1.36 0.3516 0.5885 -1.3681 0.3526 0.5561 -1.3736 0.3531 0.5232 -1.3774 0.3532 0.49 -1.3801 0.3534 0.4568 -1.3827 0.3536 0.4238 -1.3859 0.3542 0.3914 -1.3904 0.3553 0.3598 -1.3971 0.3572 0.3292 -1.4067 0.36 0.3 -1.42 0.3633 0.2666 -1.439 0.3656 0.2332 -1.46 0.3676 0.2002 -1.4828 0.3697 0.1683 -1.5072 0.3727 0.138 -1.5332 0.3771 0.1099 -1.5604 0.3834 0.0845 -1.5889 0.3923 0.0623 -1.6184 0.4043 0.044 -1.6488 0.42 0.03 -1.68 0.451 0.0136 -1.7336 0.4838 0.012 -1.7876 0.5183 0.012 -1.8415 0.5544 0.012 -1.8953 0.592 0.012 -1.9486 0.631 0.012 -2.0012 0.6714 0.012 -2.0529 0.7131 0.012 -2.1034 0.756 0.012 -2.1525 0.8 0.012 -2.2 0.8459 0.012 -2.2444 0.8948 0.012 -2.2857 0.9457 0.012 -2.3247 0.9981 0.012 -2.3622 1.0511 0.012 -2.3989 1.1041 0.012 -2.4358 1.1562 0.012 -2.4735 1.2067 0.012 -2.5129 1.2549 0.012 -2.5548 1.3 0.012 -2.6 1.3486 0.012 -2.655 1.3954 0.012 -2.7121 1.4404 0.012 -2.7709 1.4839 0.012 -2.8309 1.5259 0.012 -2.892 1.5667 0.012 -2.9537 1.6064 0.012 -3.0157 1.645 0.012 -3.0777 1.6829 0.014 -3.1392 1.72 0.03 -3.2 1.7401 0.0434 -3.2347 1.758 0.0611 -3.269 1.7739 0.0824 -3.3025 1.788 0.1072 -3.3351 1.8006 0.1347 -3.3666 1.812 0.1647 -3.3968 1.8224 0.1967 -3.4254 1.832 0.2302 -3.4523 1.8411 0.2648 -3.4772 1.85 0.3 -3.5 1.8592 0.3404 -3.5228 1.867 0.3825 -3.543 1.8737 0.4259 -3.5609 1.8793 0.4705 -3.5766 1.8841 0.5161 -3.5905 1.8882 0.5624 -3.6027 1.8916 0.6091 -3.6136 1.8946 0.6561 -3.6232 1.8974 0.7032 -3.632 1.9 0.75 -3.64 1.902 0.7945 -3.6462 1.9032 0.8391 -3.6504 1.9036 0.884 -3.6528 1.9035 0.929 -3.6538 1.9031 0.9742 -3.6537 1.9024 1.0193 -3.653 1.9016 1.0646 -3.6519 1.9008 1.1098 -3.6508 1.9002 1.1549 -3.6501 1.9 1.2 -3.65 1.9 1.32 -3.651 1.9 1.44 -3.6518 1.9 1.56 -3.6524 1.9 1.68 -3.6529 1.9 1.8 -3.6532 1.9 1.92 -3.6536 1.9 2.04 -3.6539 1.9 2.16 -3.6542 1.9 2.28 -3.6546 1.9 2.4 -3.655 1.9 2.52 -3.6555 1.9 2.64 -3.6561 1.9 2.76 -3.6566 1.9 2.88 -3.6572 1.9 3 -3.6578 1.9 3.12 -3.6583 1.9 3.24 -3.6588 1.9 3.36 -3.6593 1.9 3.48 -3.6597 1.9 3.6 -3.66 1.9 3.7 -3.6599 1.9 3.8 -3.6592 1.9 3.9 -3.6582 1.9 4.0001 -3.6571 1.9 4.1001 -3.656 1.9 4.2001 -3.6553 1.9 4.3001 -3.6551 1.9 4.4001 -3.6557 1.9 4.5 -3.6573 1.9 4.6 -3.66 1.9 4.618 -3.6614 1.9 4.6358 -3.6641 1.9 4.6535 -3.6679 1.9 4.671 -3.6724 1.9 4.6885 -3.6774 1.9 4.706 -3.6826 1.9 4.7235 -3.6878 1.9 4.7411 -3.6926 1.9 4.7588 -3.6968 1.9 4.7766 -3.7 1.9 4.7855 -3.7011 1.9 4.7945 -3.7017 1.9 4.8035 -3.702 1.9 4.8125 -3.7019 1.9 4.8215 -3.7017 1.9 4.8305 -3.7013 1.9 4.8395 -3.7008 1.9 4.8486 -3.7004 1.9 4.8576 -3.7001 1.9 4.8666 -3.7",
+    "fixed:dummy:in -0.02 0.7625 -1.0769 -0.02 0.7607 -1.1056 -0.02 0.756 -1.1298 -0.02 0.7526 -1.1454 -0.02 0.7496 -1.1822 -0.02 0.7495 -1.1869",
+    "fixed:batt:dc 0.481 0.8425 -0.98 0.4617 0.841 -0.983 0.4469 0.8379 -0.9869 0.4368 0.8335 -0.9904 0.4067 0.8133 -1.0047 0.3737 0.7964 -1.0171 0.329 0.7763 -1.0306 0.3041 0.7664 -1.0359 0.2748 0.7559 -1.0386 0.2599 0.7528 -1.0418 0.2528 0.7513 -1.0436 0.2458 0.75 -1.0432 0.2394 0.7491 -1.0405 0.2343 0.7481 -1.0356 0.2293 0.7466 -1.0253 0.2255 0.7447 -1.0103 0.2246 0.7442 -1.0025"
+   ],
+   "marks": []
+  }
+ ]
+}

@@ -7,16 +7,7 @@
  */
 import { DEFAULT_BANDWIDTH_HZ } from '@rftk/demod';
 import type { ContinuitySummary, LatencyEstimate } from './engine-math';
-import {
-  chooseCentre,
-  demodModeFor,
-  HACKRF_LOSS_OBSERVABILITY,
-  latencyFromProbe,
-  mapSpectrum,
-  RTLSDR_LOSS_OBSERVABILITY,
-  summariseContinuity,
-  TEST_SIGNAL_LOSS_OBSERVABILITY,
-} from './engine-math';
+import { chooseCentre, demodModeFor, latencyFromProbe, mapSpectrum, summariseContinuity } from './engine-math';
 import { type ReceiveGains, snapGains } from './gains';
 import {
   type AudioControl,
@@ -36,32 +27,22 @@ import {
   type IoContinuity,
   type IoEvent,
   MAX_DISCONTINUITIES_KEPT,
-  type SceneAntenna,
   type SceneSettings,
   type SourceInfo,
   SPECTRUM_FFT,
   type VfoSettings,
   ZOOM_FFT,
 } from './protocol';
-import {
-  capabilitiesFor,
-  clampSampleRate,
-  clampTuning,
-  detectRadioKind,
-  HACKRF_USB_ID,
-  type RadioKind,
-  RTLSDR_DEFAULT_TUNER_GAIN_DB,
-  radioIdentity,
-  SDR_USB_FILTERS,
-} from './radio-kinds';
+import { capabilitiesFor, clampSampleRate, clampTuning, type RadioKind, RTLSDR_DEFAULT_TUNER_GAIN_DB } from './radio-kinds';
 import type { ProgrammeTracks } from './sim/sim-programme';
+import type { SimRadioScene } from './sim/sim-scene';
 
 /** A zoom spectrum older than this is not drawn (the receiver stopped or moved). */
 const ZOOM_STALE_MS = 500;
 
-export type EngineState = 'idle' | 'starting' | 'running' | 'stopping' | 'lost' | 'error';
+export type EngineState = 'idle' | 'starting' | 'running' | 'stopping' | 'error';
 
-/** What a display needs from a source of measured spectra. The prototype receiver and the engine both provide it. */
+/** What a display needs from a source of measured spectra. The engine provides it. */
 export interface MeasuredSource {
   /** Non-null while there is something measured to draw. */
   readonly radio: unknown | null;
@@ -114,41 +95,9 @@ export interface EngineDeps {
   createSimBuilderWorker?(): WorkerLike;
   /** Folder that holds the WebAssembly DSP builds and their manifest, with a trailing slash. */
   wasmBaseUrl: string;
-  /** Asks the browser for a HackRF when none is remembered. Must be called from a user gesture. */
-  requestHackrf(): Promise<boolean>;
-  /** Asks the browser for any supported radio (HackRF or RTL-SDR) and says which one the user picked. Must be called from a user gesture. */
-  requestRadio?(): Promise<RadioPick | null>;
   /** Opens the sound card. Must be called from a user gesture. Absent where there is no audio (tests). */
   createAudio?(): Promise<EngineAudio>;
   now(): number;
-}
-
-/** The radio the user chose in the browser's chooser. */
-export interface RadioPick {
-  kind: RadioKind;
-  serialNumber?: string;
-  productName?: string;
-  /** What the UI calls it, for example "KerberosSDR tuner 2". */
-  label: string;
-}
-
-interface UsbDeviceInfo {
-  vendorId: number;
-  productId: number;
-  serialNumber?: string | null;
-  productName?: string | null;
-}
-
-interface UsbApi {
-  getDevices(): Promise<UsbDeviceInfo[]>;
-  requestDevice(o: { filters: { vendorId: number; productId: number }[] }): Promise<UsbDeviceInfo>;
-  addEventListener(type: 'connect' | 'disconnect', fn: () => void): void;
-}
-const HACKRF = HACKRF_USB_ID;
-const usbApi = (): UsbApi | null => (typeof navigator === 'undefined' ? null : ((navigator as unknown as { usb?: UsbApi }).usb ?? null));
-
-export function webUsbAvailable(): boolean {
-  return usbApi() !== null;
 }
 
 async function browserAudio(workletUrl: string): Promise<EngineAudio> {
@@ -194,52 +143,12 @@ export function browserDeps(): EngineDeps {
     createSimBuilderWorker: () => new Worker(new URL('./sim/sim-programme-builder.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike,
     // Served from the site root (public/sdr), whatever route the page is on
     wasmBaseUrl: new URL('/sdr/', window.location.origin).href,
-    requestHackrf: async () => {
-      const usb = usbApi();
-      if (!usb) {
-        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
-      }
-      // A radio allowed once is remembered by the browser: only ask when there is none
-      if ((await usb.getDevices()).some((d) => d.vendorId === HACKRF.vendorId && d.productId === HACKRF.productId)) {
-        return true;
-      }
-      try {
-        await usb.requestDevice({ filters: [HACKRF] });
-
-        return true;
-      } catch (e) {
-        if (e instanceof Error && e.name === 'NotFoundError') {
-          return false;
-        }
-        throw e;
-      }
-    },
-    requestRadio: async () => {
-      const usb = usbApi();
-      if (!usb) {
-        throw new Error('This browser cannot reach USB radios (use Chrome, Edge or Brave).');
-      }
-      try {
-        // Always ask: a KerberosSDR shows four tuners and only the user knows which antenna is on which
-        const d = await usb.requestDevice({ filters: [...SDR_USB_FILTERS] });
-        const kind = detectRadioKind(d);
-
-        return kind ? { kind, serialNumber: d.serialNumber ?? undefined, productName: d.productName ?? undefined, label: radioIdentity(d, kind) } : null;
-      } catch (e) {
-        if (e instanceof Error && e.name === 'NotFoundError') {
-          return null;
-        }
-        throw e;
-      }
-    },
     now: () => performance.now(),
   };
 }
 
 /** Do not retune the hardware more often than this, ms. */
 const RETUNE_INTERVAL_MS = 250;
-/** After the radio disappears, look for it again this often, ms. */
-const RECOVERY_INTERVAL_MS = 1500;
 
 export interface EngineDiagnostics {
   state: EngineState;
@@ -255,8 +164,6 @@ export interface EngineDiagnostics {
   /** Main-thread tasks longer than 50 ms since the engine started, and the longest, ms. */
   longTasks: number;
   longestTaskMs: number;
-  /** Times the engine came back by itself after losing the radio. */
-  recoveries: number;
   /** Where the receiver is listening, or null before the display has said. */
   vfo: VfoSettings | null;
   /** The contributors asked for; what the DSP worker is doing with them is in `dsp.scene`. */
@@ -274,7 +181,7 @@ export interface EngineDiagnostics {
   /** Fraction (0 to 1) of raw 8-bit values at full scale in the latest report, or null when unknown. */
   fullScaleFraction: number | null;
   /** Simulated radio only: I/O worker compute per block, ms (scene and front-end model), or null. */
-  simCost?: { sceneMs: number; frontendMs: number; blockMs: number } | null;
+  simCost?: { sceneMs: number; frontendMs: number; blockMs: number; recentMs?: number; slow?: boolean } | null;
 }
 
 export class SdrEngine implements MeasuredSource {
@@ -283,12 +190,11 @@ export class SdrEngine implements MeasuredSource {
   private state_: EngineState = 'idle';
   private message_ = '';
   private config_: EngineConfig = { ...DEFAULT_ENGINE_CONFIG };
-  private picked_: RadioPick | null = null;
   /** Programme audio for the simulated radio, and the I/O worker it was last sent to (sent once per worker). */
   private simProgramme_: { samples: Float32Array; audioRateHz: number } | null = null;
   private simProgrammeSentTo_: WorkerLike | null = null;
-  /** The bench's antenna model: per-station terms (simulated radio, hybrid stations) and the opt-in real-sample attenuation. */
-  private antenna_: { stationTermsDb: Record<string, number>; realSamplesDb: number | null } | null = null;
+  /** The bench's antenna model: a term for each simulated station. */
+  private antenna_: { stationTermsDb: Record<string, number> } | null = null;
   private info_: SourceInfo | null = null;
   private dspVariant_: string | null = null;
   private dspReady_: Promise<void> | null = null;
@@ -303,8 +209,6 @@ export class SdrEngine implements MeasuredSource {
   private readonly zoomScratch_ = new Float32Array(ZOOM_FFT);
   private zoom_: { dbfs: Float32Array; centreHz: number; rateHz: number; usableHalfHz: number; at: number } | null = null;
   private wantRunning_ = false;
-  private recoveries_ = 0;
-  private recoveryTimer_: ReturnType<typeof setInterval> | null = null;
   private lastRetuneAt_ = -1e9;
   private retunePending_: number | null = null;
   private readonly spectrumTimes_: number[] = [];
@@ -347,7 +251,7 @@ export class SdrEngine implements MeasuredSource {
     return this.state_;
   }
 
-  /** True while the engine is the picture source, including while it waits for a lost radio to come back. */
+  /** True while the engine is the picture source. */
   get active(): boolean {
     return this.state_ !== 'idle';
   }
@@ -372,7 +276,7 @@ export class SdrEngine implements MeasuredSource {
       frequencyHz: s.tunedHz,
       mode,
       bandwidthHz: mode !== 'wfm' && Number.isFinite(s.filterHz) && s.filterHz > 0 ? s.filterHz : null,
-      enabled: this.audioWanted_ && this.audio_ !== null,
+      ...this.channelSwitches_(),
       ...(s.squelch ? { squelch: s.squelch } : {}),
     };
     this.sendVfo_();
@@ -460,44 +364,16 @@ export class SdrEngine implements MeasuredSource {
 
   // ---- control -----------------------------------------------------------------------------------------------------
   /**
-   * Starts receiving. Call it from a user gesture: the browser needs one to ask for a HackRF the first time and to open
-   * the sound card. With `view` the hardware starts on the centre that view needs, so no retune follows the start.
+   * Starts the built-in test signal. Call it from a user gesture: the browser needs one to open the sound card. With
+   * `view` the receiver starts on the centre that view needs, so no retune follows the start.
    */
-  async start(source: EngineSourceKind, over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
-    await this.start_(source, over, view, false);
+  async start(source: 'test-signal', over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
+    await this.start_(source, over, view);
   }
 
   /**
-   * Starts receiving from whichever supported radio the user picks in the browser's chooser (HackRF or RTL-SDR; a
-   * KerberosSDR lists its four tuners). Call it from a user gesture.
-   */
-  async startRadio(over: Partial<EngineConfig> = {}, view?: { centerHz: number; spanHz: number }): Promise<void> {
-    if (this.state_ === 'starting' || this.state_ === 'stopping') {
-      return;
-    }
-    if (!this.deps_.requestRadio) {
-      await this.start_('hackrf', over, view, false);
-
-      return;
-    }
-    let pick: RadioPick | null;
-    try {
-      pick = await this.deps_.requestRadio();
-    } catch (e) {
-      this.fail_(e instanceof Error ? e.message : String(e), false);
-
-      return;
-    }
-    if (!pick) {
-      return;
-    }
-    this.picked_ = pick;
-    await this.start_(pick.kind, { ...over, ...(pick.serialNumber ? { deviceSerial: pick.serialNumber } : {}) }, view, true);
-  }
-
-  /**
-   * Starts the simulated RTL-SDR Blog V3: virtual stations at absolute frequencies through the rftk front-end model,
-   * delivered to the same DSP, display and receiver as a real RTL-SDR (cu8 blocks, tuner gain steps, overload).
+   * Starts a simulated receiver: virtual stations at absolute frequencies through the front-end model of `radio`
+   * (sample blocks in the receiver's own format, its gain steps and its overload).
    * `programme` is the decoded audio its stations play. With `openAudio` false (a start nobody asked for, without a user
    * gesture) the sound card is left closed until the user starts audio.
    */
@@ -506,7 +382,10 @@ export class SdrEngine implements MeasuredSource {
     programme: { samples: Float32Array; audioRateHz: number },
     over: Partial<EngineConfig> = {},
     view?: { centerHz: number; spanHz: number },
-    openAudio = true
+    openAudio = true,
+    scene?: SimRadioScene,
+    radio: 'rtlsdr' | 'hackrf' = 'rtlsdr',
+    ppm = 0
   ): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
@@ -515,27 +394,28 @@ export class SdrEngine implements MeasuredSource {
       this.simProgramme_ = programme;
       this.simProgrammeSentTo_ = null;
     }
-    this.picked_ = null;
-    await this.start_('rtlsdr', { ...over, simulated: { seed } }, view, true, openAudio);
+    await this.start_(radio, { ...over, simulated: { seed, ...(scene ? { scene } : {}), ...(ppm ? { ppm } : {}) } }, view, openAudio);
   }
 
-  /** True while the configured source is the simulated RTL-SDR rather than a radio on USB. */
+  /** The simulated radio's frequency correction, ppm. */
+  setSimPpm(ppm: number): void {
+    const sim = this.config_.simulated;
+    if (!sim || (sim.ppm ?? 0) === ppm) return;
+    this.config_.simulated = { ...sim, ppm };
+    this.send_({ type: 'sim-ppm', ppm });
+  }
+
+  /** True while the configured source is a simulated receiver rather than the test signal. */
   get simulated(): boolean {
     return this.config_.simulated !== undefined;
   }
 
-  /** The radio chosen by `startRadio`, or null. */
-  get pickedRadio(): RadioPick | null {
-    return this.picked_;
-  }
-
   /**
    * The bench's antenna model, from the game: `stationTermsDb` is the per-station gain table (dB by station id, added to each
-   * simulated station), sent to the simulated radio and to the DSP worker when it changes, never per sample. `realSamplesDb`
-   * is the opt-in attenuation of a real radio's own samples (null = off; anything above 0 is treated as 0).
+   * simulated station), sent to the simulated radio and to the DSP worker when it changes, never per sample.
    */
-  setAntennaLevels(levels: { stationTermsDb: Record<string, number>; realSamplesDb: number | null }): void {
-    const next = { stationTermsDb: levels.stationTermsDb, realSamplesDb: levels.realSamplesDb === null ? null : Math.min(0, levels.realSamplesDb) };
+  setAntennaLevels(levels: { stationTermsDb: Record<string, number> }): void {
+    const next = { stationTermsDb: levels.stationTermsDb };
     if (JSON.stringify(next) === JSON.stringify(this.antenna_)) {
       return;
     }
@@ -547,11 +427,11 @@ export class SdrEngine implements MeasuredSource {
   }
 
   /** What the bench's antenna model last set, or null (diagnostics and tests). */
-  get antennaLevels(): { stationTermsDb: Record<string, number>; realSamplesDb: number | null } | null {
+  get antennaLevels(): { stationTermsDb: Record<string, number> } | null {
     return this.antenna_;
   }
 
-  /** Sets the RTL-SDR tuner gain: one of the table steps in dB, or 'auto'. */
+  /** Sets the USB SDR's tuner gain: one of the table steps in dB, or 'auto'. */
   setTunerGain(tunerGainDb: number | 'auto'): void {
     this.config_.tunerGainDb = tunerGainDb;
     if (this.state_ === 'running' && this.config_.source === 'rtlsdr') {
@@ -576,39 +456,28 @@ export class SdrEngine implements MeasuredSource {
       return clampTuning(kind, want);
     }
 
-    // A HackRF takes centres from 1 MHz to 6 GHz only; asking for one outside would repeat every interval
+    // The wideband receiver takes centres from 1 MHz to 6 GHz only; asking for one outside would repeat every interval
     return this.config_.source === 'hackrf' ? clampRxCentreHz(want) : want;
   }
 
-  private async start_(
-    source: EngineSourceKind,
-    over: Partial<EngineConfig>,
-    view: { centerHz: number; spanHz: number } | undefined,
-    picked: boolean,
-    openAudio = true
-  ): Promise<void> {
+  private async start_(source: EngineSourceKind, over: Partial<EngineConfig>, view: { centerHz: number; spanHz: number } | undefined, openAudio = true): Promise<void> {
     if (this.state_ === 'starting' || this.state_ === 'stopping') {
       return;
     }
-    // The simulated radio is asked for each time; any other start opens real hardware or the test signal
+    // The simulated radio is asked for each time; any other start is the test signal
     const { simulated: _simulated, ...unsimulated } = this.config_;
     this.config_ = unsimulated;
     if (source === 'rtlsdr') {
-      // Defaults for an RTL-SDR; anything the caller passes wins
+      // Defaults for the USB SDR; anything the caller passes wins
       const caps = capabilitiesFor('rtlsdr');
       this.config_ = { ...this.config_, sampleRateHz: caps.defaultSampleRateHz, tunerGainDb: RTLSDR_DEFAULT_TUNER_GAIN_DB, transferBytes: 262_144 };
       if (over.sampleRateHz !== undefined) {
         over = { ...over, sampleRateHz: clampSampleRate('rtlsdr', over.sampleRateHz) };
       }
-    } else {
-      if (this.config_.source === 'rtlsdr') {
-        // Coming back from an RTL-SDR: its rate and serial mean nothing to the next source
-        const { deviceSerial: _serial, tunerGainDb: _gain, ppm: _ppm, ...rest } = this.config_;
-        this.config_ = { ...rest, sampleRateHz: DEFAULT_ENGINE_CONFIG.sampleRateHz };
-      }
-      if (source === 'hackrf') {
-        this.picked_ = null;
-      }
+    } else if (this.config_.source === 'rtlsdr') {
+      // Coming back from the USB SDR: its rate and gain mean nothing to the next source
+      const { tunerGainDb: _gain, ...rest } = this.config_;
+      this.config_ = { ...rest, sampleRateHz: DEFAULT_ENGINE_CONFIG.sampleRateHz };
     }
     this.config_ = { ...this.config_, ...over, source };
     // The test signal's stations are placed from the frequency asked for, wherever the hardware centre ends up
@@ -621,24 +490,12 @@ export class SdrEngine implements MeasuredSource {
     if (openAudio) {
       void this.startAudio();
     }
-    if (source === 'hackrf' && !picked) {
-      try {
-        if (!(await this.deps_.requestHackrf())) {
-          return;
-        }
-      } catch (e) {
-        this.fail_(e instanceof Error ? e.message : String(e), false);
-
-        return;
-      }
-    }
     this.wantRunning_ = true;
     this.begin_();
   }
 
   stop(): void {
     this.wantRunning_ = false;
-    this.clearRecovery_();
     if (this.state_ === 'running' || this.state_ === 'starting') {
       this.setState_('stopping');
       this.send_({ type: 'stop' });
@@ -646,6 +503,13 @@ export class SdrEngine implements MeasuredSource {
       this.spectrum_ = null;
       this.setState_('idle');
     }
+  }
+
+  /** Whether the channel runs and is heard. A mission's scene is measured with the sound off too; elsewhere the channel runs for its audio only. */
+  private channelSwitches_(): Pick<VfoSettings, 'enabled' | 'muted'> {
+    const heard = this.audioWanted_ && this.audio_ !== null;
+
+    return this.config_.simulated?.scene ? { enabled: true, muted: !heard } : { enabled: heard };
   }
 
   /** Opens the sound card (first call, from a user gesture) and lets the receiver be heard. */
@@ -670,7 +534,7 @@ export class SdrEngine implements MeasuredSource {
     }
     const ok = this.audio_ ? await this.audio_.resume().catch(() => false) : false;
     if (this.vfo_) {
-      this.vfo_ = { ...this.vfo_, enabled: this.audioWanted_ && this.audio_ !== null };
+      this.vfo_ = { ...this.vfo_, ...this.channelSwitches_() };
     }
     this.sendVfo_();
     this.changed_();
@@ -682,13 +546,13 @@ export class SdrEngine implements MeasuredSource {
   stopAudio(): void {
     this.audioWanted_ = false;
     if (this.vfo_) {
-      this.vfo_ = { ...this.vfo_, enabled: false };
+      this.vfo_ = { ...this.vfo_, ...this.channelSwitches_() };
     }
     this.sendVfo_();
     this.changed_();
   }
 
-  /** True while the receiver's squelch passes audio (also with the squelch off); same form as the prototype receiver's. */
+  /** True while the receiver's squelch passes audio (also with the squelch off). */
   get squelchOpen(): boolean {
     return this.dspStats_?.receiver.squelchOpen ?? true;
   }
@@ -700,9 +564,8 @@ export class SdrEngine implements MeasuredSource {
 
   /**
    * Sets the two receive gains. Any value is clamped and snapped to what the radio accepts (see gains.ts). While the
-   * radio runs this sends one `gain` command: the driver issues the LNA and VGA gain requests with the stream still
-   * running (no stop, no restart). Remembered for the next start. The RF amplifier and antenna port power have no
-   * setting here.
+   * radio runs this sends one `gain` command, with the stream still running (no stop, no restart). Remembered for the
+   * next start. The RF amplifier and antenna port power have no setting here.
    */
   setGains(want: { lnaDb?: unknown; vgaDb?: unknown }): ReceiveGains {
     const g = snapGains(want, this.gains);
@@ -722,7 +585,7 @@ export class SdrEngine implements MeasuredSource {
     return this.config_.source;
   }
 
-  /** The gains in force: as last sent to the radio (the driver's reply only says accepted, it does not repeat the value). */
+  /** The gains in force: as last sent to the receiver. */
   get gains(): ReceiveGains {
     return { lnaDb: this.config_.lnaGainDb, vgaDb: this.config_.vgaGainDb };
   }
@@ -730,20 +593,18 @@ export class SdrEngine implements MeasuredSource {
   diagnostics(): EngineDiagnostics {
     const now = this.deps_.now();
     const recent = (times: number[]): number => times.filter((t) => now - t <= 1000).length;
-    const observable = this.config_.source === 'hackrf' ? HACKRF_LOSS_OBSERVABILITY : this.config_.source === 'rtlsdr' ? RTLSDR_LOSS_OBSERVABILITY : TEST_SIGNAL_LOSS_OBSERVABILITY;
 
     return {
       state: this.state_,
       message: this.message_,
       info: this.info_,
       dspVariant: this.dspVariant_,
-      continuity: this.ioContinuity_ ? summariseContinuity(this.ioContinuity_, this.dspStats_, this.config_.sampleRateHz, observable) : null,
+      continuity: this.ioContinuity_ ? summariseContinuity(this.ioContinuity_, this.dspStats_, this.config_.sampleRateHz) : null,
       dsp: this.dspStats_,
       spectraPerSecond: recent(this.spectrumTimes_),
       framesPerSecond: recent(this.frameTimes_),
       longTasks: this.longTasks_,
       longestTaskMs: this.longestTaskMs_,
-      recoveries: this.recoveries_,
       vfo: this.vfo_,
       scene: this.scene_,
       audio: this.audioStats_,
@@ -759,7 +620,6 @@ export class SdrEngine implements MeasuredSource {
 
   dispose(): void {
     this.wantRunning_ = false;
-    this.clearRecovery_();
     this.longTaskObserver_?.disconnect();
     this.longTaskObserver_ = null;
     this.io_?.terminate();
@@ -812,12 +672,16 @@ export class SdrEngine implements MeasuredSource {
         }
         this.send_({ type: 'start', config: this.config_ });
       })
-      .catch((e: unknown) => this.fail_(e instanceof Error ? e.message : String(e), false));
+      .catch((e: unknown) => this.fail_(e instanceof Error ? e.message : String(e)));
   }
 
   private ensureWorkers_(): Promise<void> {
     if (this.dspReady_) {
       return this.dspReady_;
+    }
+    // Browsers keep the parts the engine needs (hashing, audio worklets) from pages opened by a plain http address
+    if (globalThis.isSecureContext === false) {
+      return Promise.reject(new Error('This browser blocks the radio on this address. Open the game by https, or by localhost on the computer that runs it.'));
     }
     const io = this.deps_.createIoWorker();
     const dsp = this.deps_.createDspWorker();
@@ -836,7 +700,7 @@ export class SdrEngine implements MeasuredSource {
       io.postMessage({ type: 'sim-builder', port: b.port2 } satisfies IoCommand, [b.port2]);
     }
     io.onmessage = (ev) => this.onIo_(ev.data as IoEvent);
-    io.onerror = (ev) => this.fail_(`The radio worker stopped: ${ev.message}`, false);
+    io.onerror = (ev) => this.fail_(`The radio worker stopped: ${ev.message}`);
     this.dspReady_ = new Promise<void>((resolve, reject) => {
       dsp.onmessage = (ev) => {
         const m = ev.data as DspEvent;
@@ -845,14 +709,14 @@ export class SdrEngine implements MeasuredSource {
           resolve();
         } else if (m.type === 'error') {
           reject(new Error(`The signal processing engine could not start: ${m.message}`));
-          this.fail_(`Signal processing failed: ${m.message}`, false);
+          this.fail_(`Signal processing failed: ${m.message}`);
         } else {
           this.onDsp_(m);
         }
       };
       dsp.onerror = (ev) => {
         reject(new Error(`The signal processing worker stopped: ${ev.message}`));
-        this.fail_(`The signal processing worker stopped: ${ev.message}`, false);
+        this.fail_(`The signal processing worker stopped: ${ev.message}`);
       };
     });
     dsp.postMessage({ type: 'init', wasmBaseUrl: this.deps_.wasmBaseUrl } satisfies DspCommand);
@@ -878,7 +742,6 @@ export class SdrEngine implements MeasuredSource {
       this.info_ = m.info;
       this.config_.centerFrequencyHz = m.info.centerFrequencyHz;
       this.spectrum_ = null;
-      this.clearRecovery_();
       this.message_ = '';
       this.setState_('running');
     } else if (m.type === 'status') {
@@ -910,7 +773,7 @@ export class SdrEngine implements MeasuredSource {
       if (m.continuity) {
         this.ioContinuity_ = m.continuity;
       }
-      this.fail_(m.message, m.deviceGone);
+      this.fail_(m.message);
     }
   }
 
@@ -1015,11 +878,8 @@ export class SdrEngine implements MeasuredSource {
       this.programmeSent_ = true;
       this.dsp_.postMessage({ type: 'scene-programme', tracks: this.programme_ } satisfies DspCommand);
     }
-    // With an RTL-SDR as the source (real or simulated) the scene carries its tuner gain; 'auto' when none was set
-    const antenna: SceneAntenna | undefined = this.antenna_
-      ? { stationTermsDb: this.antenna_.stationTermsDb, ...(this.antenna_.realSamplesDb !== null && !this.config_.simulated ? { realSamplesDb: this.antenna_.realSamplesDb } : {}) }
-      : undefined;
-    const withAntenna: SceneSettings = antenna ? { ...this.scene_, antenna } : this.scene_;
+    // With the USB SDR as the source the scene carries its tuner gain; 'auto' when none was set
+    const withAntenna: SceneSettings = this.antenna_ ? { ...this.scene_, antenna: this.antenna_ } : this.scene_;
     const scene: SceneSettings =
       this.config_.source === 'rtlsdr' ? { ...withAntenna, frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: this.config_.tunerGainDb ?? 'auto' } } : withAntenna;
     const key = JSON.stringify(scene);
@@ -1048,52 +908,12 @@ export class SdrEngine implements MeasuredSource {
     }
   }
 
-  private fail_(message: string, deviceGone: boolean): void {
+  private fail_(message: string): void {
     this.spectrum_ = null;
     this.retunePending_ = null;
     this.message_ = message;
-    if (this.wantRunning_ && this.config_.source !== 'test-signal' && !this.config_.simulated && (deviceGone || this.state_ === 'running')) {
-      // The radio went away (or the stream broke) while it was meant to be running: wait for it and start again
-      this.setState_('lost');
-      this.startRecovery_();
-
-      return;
-    }
     this.wantRunning_ = false;
     this.setState_('error');
-  }
-
-  private isOurRadio_(d: UsbDeviceInfo): boolean {
-    const want = this.config_.source === 'test-signal' ? null : this.config_.source;
-
-    return want !== null && detectRadioKind(d) === want && (!this.config_.deviceSerial || d.serialNumber === this.config_.deviceSerial);
-  }
-
-  private startRecovery_(): void {
-    if (this.recoveryTimer_ !== null) {
-      return;
-    }
-    const attempt = (): void => {
-      if (!this.wantRunning_ || this.state_ !== 'lost') {
-        return;
-      }
-      const usb = usbApi();
-      void (usb ? usb.getDevices() : Promise.resolve([])).then((devices) => {
-        if (this.wantRunning_ && this.state_ === 'lost' && devices.some((d) => this.isOurRadio_(d))) {
-          this.recoveries_++;
-          this.begin_();
-        }
-      });
-    };
-    this.recoveryTimer_ = setInterval(attempt, RECOVERY_INTERVAL_MS);
-    usbApi()?.addEventListener('connect', attempt);
-  }
-
-  private clearRecovery_(): void {
-    if (this.recoveryTimer_ !== null) {
-      clearInterval(this.recoveryTimer_);
-    }
-    this.recoveryTimer_ = null;
   }
 
   private watchLongTasks_(): void {

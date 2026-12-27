@@ -24,7 +24,7 @@ function loudClip(): { samples: Float32Array; audioRateHz: number } {
 let tracks: ProgrammeTracks;
 beforeAll(() => {
   tracks = buildProgrammeTracks(loudClip(), BULLETIN_PERIOD_S);
-}, 30_000);
+});
 
 const tx = (id: string): VirtualTransmitter => SANDBOX_SCENE.find((t) => t.id === id) as VirtualTransmitter;
 const indexOf = (id: string): number => SANDBOX_SCENE.findIndex((t) => t.id === id);

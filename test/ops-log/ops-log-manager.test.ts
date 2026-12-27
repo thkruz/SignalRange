@@ -353,6 +353,13 @@ describe('OpsLogManager', () => {
       expect(manager.getEntries()[0].message).toBe('New entry');
     });
 
+    it.each([Date.UTC(2026, 0, 1, 12, 5, 0), Date.UTC(2026, 11, 1)])('begins the clock again for a save made when the mission had another date', (currentTimestampMs) => {
+      OpsLogManager.initialize('10:22:00', '2026-03-02');
+      const manager = OpsLogManager.getInstance();
+      manager.restoreState({ entries: [], currentTimestampMs });
+      expect(manager.getCurrentTimestampMs()).toBe(Date.UTC(2026, 2, 2, 10, 22, 0));
+    });
+
     it('should reset pause state to false after restore', () => {
       OpsLogManager.initialize();
       const manager = OpsLogManager.getInstance();
@@ -377,12 +384,12 @@ describe('OpsLogManager', () => {
 
       manager.restoreState({
         entries: [],
-        currentTimestampMs: Date.UTC(2026, 5, 15, 18, 45, 30),
+        currentTimestampMs: Date.UTC(2026, 0, 1, 18, 45, 30),
       });
 
       expect(callback).toHaveBeenCalledTimes(1);
       expect(callback).toHaveBeenCalledWith({
-        timeFormatted: '15 JUN 2026 18:45:30',
+        timeFormatted: '01 JAN 2026 18:45:30',
         timestampMs: expect.any(Number),
       });
     });

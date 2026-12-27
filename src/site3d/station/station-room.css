@@ -1,0 +1,783 @@
+/* Over the computer, under dialogs, quizzes and the draggable windows of the mission (10000 and up) */
+.station-room {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  overflow: hidden;
+  background: #0b0c0d;
+  outline: none;
+  user-select: none;
+}
+
+/* Parts of the sidebar are stacked higher than the room */
+.is-under-room {
+  visibility: hidden !important;
+}
+
+.station-room[data-seat='seated'],
+.station-room[data-seat='opening'] {
+  visibility: hidden;
+}
+
+.station-room.is-fading {
+  opacity: 0;
+  transition: opacity 0.25s ease-in;
+}
+
+.station-room > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: calc(100% - var(--dock));
+  cursor: grab;
+  touch-action: none;
+}
+
+.station-room > canvas:active {
+  cursor: grabbing;
+}
+
+.station-room .mc-hud {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.station-room-tags {
+  position: absolute;
+  inset: 0 0 var(--dock);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.station-room-tag {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Embossed label tape, as stuck on the equipment itself */
+.station-room-tag span,
+.station-room-spot {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(#25282a, #16181a);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 2px 6px #000000a0;
+  color: #f4f6f4;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.station-room-tag.is-thing {
+  transform: none;
+  border-radius: 4px;
+}
+
+.station-room-tag.is-thing span {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.station-room-tag.is-thing:hover {
+  box-shadow: 0 0 0 2px #f4f6f4c0;
+}
+
+.station-room-tag.is-pointed {
+  box-shadow: 0 0 0 2px #f4f6f4c0;
+}
+
+/* A finger needs 44 px, whatever the size of the thing */
+.station-room-tag::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+/* The two buttons of a unit that are close together share the space evenly */
+.station-room.is-close .station-room-tag::after {
+  width: 100%;
+}
+
+.station-room-tag:hover span,
+.station-room-spot:hover {
+  background: linear-gradient(#3b4043, #282c2f);
+}
+
+.station-room-tag.is-quiet:not(:hover, .is-pointed) span {
+  display: none;
+}
+
+/* The buttons and the papers have a strip of their own under the picture, so they cover nothing in it */
+.station-room {
+  --dock: 124px;
+  --line: 28px;
+}
+
+.station-room-dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--dock);
+  padding: 0 12px var(--line);
+}
+
+.station-room-rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.station-room-bar,
+.station-room-acts,
+.station-room-spots,
+.station-room-close,
+.station-room-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.station-room-bar,
+.station-room-acts {
+  justify-content: safe center;
+  min-height: 44px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.station-room-bar > *,
+.station-room-acts > *,
+.station-room-spot {
+  flex: none;
+}
+
+/* On a low window a question lies over the buttons until it is folded */
+.station-room.is-under :is(.station-room-rows, .station-room-papers) {
+  visibility: hidden;
+}
+
+/* What was said, and what the buttons do: under everything, so it covers nothing */
+.station-room-line {
+  position: absolute;
+  inset: auto 12px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: calc(var(--line) - 2px);
+  overflow: hidden;
+  color: #f4f6f4;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  white-space: nowrap;
+}
+
+.station-room-line p {
+  margin: 0;
+}
+
+.station-room-hints {
+  display: flex;
+  gap: 16px;
+  margin-left: auto !important;
+  color: #c9cdca;
+}
+
+.station-room-hints kbd {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: #e9ebe7;
+  color: #16181a;
+  font: inherit;
+}
+
+.station-room-spots[hidden],
+.station-room-close[hidden],
+.station-room-spot[hidden] {
+  display: none;
+}
+
+.station-room-clock {
+  margin: 0 4px 0 0;
+  color: #f4f6f4;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The full list, over the picture until a place is picked */
+.station-room.is-listing .station-room-spots {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 96%;
+  padding: 10px;
+  border-radius: 3px;
+  background: #0b0c0df2;
+  transform: translateX(-50%);
+}
+
+.station-room-controls [aria-pressed='true'] {
+  background: #e9ebe7;
+  color: #16181a;
+}
+
+.station-room.is-flat .station-room-readout {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 2px;
+  background: #16181af0;
+  color: #f4f6f4;
+  font: 600 18px / 1.4 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  white-space: pre-line;
+  transform: translate(-50%, -50%);
+}
+
+/* Beside a picture the words are for screen readers only */
+.station-room:not(.is-flat) .station-room-readout {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.station-room-spot {
+  min-height: 44px;
+  font-size: 18px;
+  pointer-events: auto;
+}
+
+.station-room-back[hidden] {
+  display: none;
+}
+
+/* The arrow key that goes there from where the player looks */
+.station-room-spot[data-way]::before {
+  content: attr(data-way) / "";
+  margin-right: 6px;
+}
+
+/* Brand red marks where the player stands */
+.station-room-spot[aria-current] {
+  background: #ba160c;
+  color: #fff;
+}
+
+.station-room-papers {
+  display: flex;
+  gap: 6px;
+}
+
+.station-room-paper {
+  width: 88px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f4f6f4;
+  font: 600 17px / 1.2 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  white-space: nowrap;
+}
+
+.station-room-paper img {
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 2px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+/* Nothing else in the mission opens before it is read */
+.station-room-paper.is-needed img {
+  box-shadow:
+    0 0 0 3px #f4f6f4,
+    0 0 22px 4px #ffe9b8;
+}
+
+.station-room-paper:hover img {
+  filter: brightness(1.15);
+}
+
+.station-room button:focus-visible,
+.stand-up-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Inside the edge: the rows of buttons cut off what goes past it */
+.station-room-dock :is(button, select):focus-visible,
+html[data-input='pad'] .station-room-dock :is(button, select):focus {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #ba160c;
+}
+
+/* The mouse looks around, so this frame would only be left over */
+.station-room.is-looking .station-room-dock .station-room-paper:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* On the red of the place where the player is, the second ring is dark */
+.station-room-dock [aria-current]:focus-visible,
+html[data-input='pad'] .station-room-dock [aria-current]:focus {
+  box-shadow: inset 0 0 0 5px #16181a;
+}
+
+/* The gamepad is going through the list */
+html[data-input='pad'] .station-room-cables select:focus {
+  background: #ba160c;
+}
+
+/* The view itself has the keyboard */
+html:is([data-input='pad'], [data-input='keys']) .station-room:not(.is-looking):focus::after {
+  position: absolute;
+  inset: 0 0 var(--dock);
+  z-index: 1;
+  border: 2px solid #ffffffa0;
+  content: '';
+  pointer-events: none;
+}
+
+.station-room-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.stand-up-button {
+  align-self: center;
+  min-height: 32px;
+  margin-left: 10px;
+  padding: 4px 14px;
+  border: 1px solid #5b6165;
+  border-radius: 3px;
+  background: linear-gradient(#34393c, #23272a);
+  color: #f4f6f4;
+  font: 600 14px / 1.3 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.stand-up-button:hover:not(:disabled) {
+  background: linear-gradient(#454b4f, #30363a);
+}
+
+.stand-up-button:disabled {
+  opacity: 0.6;
+}
+
+.station-room-cable {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  max-width: 420px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 2px;
+  background: linear-gradient(#25282a, #16181a);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 2px 6px #000000a0;
+  color: #f4f6f4;
+  font: 500 17px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  transform: translate(18px, -50%);
+}
+
+.station-room-cable.is-left {
+  transform: translate(calc(-100% - 18px), -50%);
+}
+
+.station-room-cable[hidden] {
+  display: none;
+}
+
+/* Cables for the keyboard and the screen reader */
+.station-room-cables {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f4f6f4;
+  font: 600 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  white-space: nowrap;
+}
+
+.station-room-cables[hidden],
+.station-room.is-close .station-room-cables {
+  display: none;
+}
+
+.station-room-cables select {
+  width: 130px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid #5b6165;
+  border-radius: 2px;
+  background: #16181a;
+  color: #f4f6f4;
+  font: inherit;
+}
+
+/* From the list, in the line under the buttons: one end at the left, and it covers nothing of the picture */
+.station-room-cable.is-listed {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 14px;
+  max-width: none;
+  min-height: var(--line);
+  padding: 2px 12px;
+  transform: none;
+}
+
+.station-room-cable.is-listed[hidden] {
+  display: none;
+}
+
+/* Why there is no room, printed and laid over whatever the player has in front of them */
+.station-room-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 6rem;
+  z-index: 950;
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.5rem;
+  transform: translateX(-50%);
+  border-top: 6px solid #ba160c;
+  background: #f1efe8;
+  color: #1b1c1d;
+  font-size: 1.125rem;
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 60%);
+}
+
+.station-room-notice h2 {
+  margin: 0 0 0.5rem;
+  color: inherit;
+  font-size: 1.375rem;
+}
+
+.station-room-notice p {
+  margin: 0 0 0.75rem;
+}
+
+.station-room-notice .station-room-reason {
+  color: #55575a;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.station-room-notice button {
+  padding: 0.4rem 1.75rem;
+  border: 0;
+  border-radius: 3px;
+  background: #1b1c1d;
+  color: #fff;
+  font-size: 1.125rem;
+}
+
+.station-room-notice button:focus-visible {
+  outline: 3px solid #ba160c;
+  outline-offset: 2px;
+}
+
+.station-room-notice button,
+.station-room .mc-hud-plate-ack,
+.station-room .mc-watch-pusher,
+html[data-input='touch'] .stand-up-button {
+  min-height: 44px;
+}
+
+.station-room > .station-room-notice {
+  bottom: calc(var(--dock) + 12px);
+}
+
+/* An alarm beside the watch: a plain plate as dark as the buttons, clear of the units and the papers. The color of its
+   edge and lamp says how bad it is, and only the lamp of a critical one keeps blinking. */
+.station-room .mc-hud-notice {
+  top: 12px;
+  right: 130px;
+  left: auto;
+  max-width: min(480px, 48%);
+  transform: none;
+}
+
+.station-room .mc-hud-plate {
+  --plate-stripe: #f0c33c;
+  --plate-ink: #fff;
+  gap: 10px;
+  padding: 4px 4px 4px 10px;
+  border: 0;
+  border-left: 4px solid var(--plate-stripe);
+  background: #101316f2;
+  box-shadow: 0 2px 8px #0009;
+}
+
+.station-room .mc-hud-notice[data-severity='error'] .mc-hud-plate {
+  --plate-stripe: #ff5a48;
+  background: #4a0f0bf7;
+}
+
+.station-room .mc-hud-plate-lamp {
+  width: 12px;
+  height: 12px;
+  background: var(--plate-stripe);
+  animation-iteration-count: 6;
+}
+
+.station-room .mc-hud-notice[data-severity='error'] .mc-hud-plate-lamp {
+  animation-iteration-count: infinite;
+}
+
+.station-room .mc-hud-plate-kicker {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.station-room .mc-hud-plate-body {
+  gap: 0;
+}
+
+.station-room .mc-hud-plate-text {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.station-room .mc-hud-plate-ack {
+  padding: 0 12px;
+  border: 0;
+  background: #ffffff24;
+  box-shadow: none;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.station-room .mc-hud-plate-ack:hover {
+  background: #ffffff3d;
+}
+
+/* Two short lines leave the places more of the bar */
+.station-room-clock time {
+  display: block;
+}
+
+/* A small window, or a large zoom of the browser */
+@media (width <= 1100px) {
+  .station-room-clock {
+    display: none;
+  }
+
+  .station-room-paper {
+    width: 76px;
+    font-size: 15px;
+  }
+
+  .station-room-spot {
+    padding: 6px 9px;
+  }
+
+  .station-room-hints {
+    gap: 10px;
+  }
+
+  /* What does not fit scrolls, and says so */
+  .station-room {
+    --dock: 134px;
+  }
+
+  .station-room-bar,
+  .station-room-acts {
+    scrollbar-width: thin;
+    scrollbar-color: #c9cdca #0000;
+  }
+}
+
+@media (width <= 900px) {
+  .station-room-spot {
+    padding: 6px;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  .station-room-bar {
+    gap: 4px;
+  }
+
+  .station-room-spots {
+    gap: 4px;
+  }
+
+  .station-room-dock {
+    gap: 8px;
+    padding-inline: 6px;
+  }
+
+  .station-room-paper {
+    width: 60px;
+    font-size: 13px;
+  }
+
+  .station-room-line,
+  .station-room-hints {
+    gap: 6px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .station-room.is-fading {
+    transition: none;
+  }
+}
+
+/* The dot in the middle of the view and the light on what it points at */
+.station-room-aim {
+  position: absolute;
+  inset: 0 0 var(--dock);
+  z-index: 1;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.station-room.is-looking .station-room-aim {
+  visibility: visible;
+}
+
+/* The lamps of the unit whose button has the focus of the keyboard or the gamepad: under the unit, not over it */
+.station-room-aim.is-told .station-room-aim-name {
+  top: auto;
+  bottom: 16px;
+  visibility: visible;
+}
+
+/* The hidden cursor is still somewhere */
+.station-room.is-looking .station-room-tag {
+  pointer-events: none;
+}
+
+.station-room-aim svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.station-room-aim polygon {
+  fill: none;
+  stroke: #fff4dc99;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.station-room-aim polygon.is-main {
+  fill: #fff4dc0f;
+  stroke: #fff4dc;
+  stroke-width: 2;
+}
+
+.station-room-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #0000008c;
+  opacity: 0.85;
+}
+
+.station-room-aim.is-on .station-room-dot {
+  opacity: 1;
+  transform: scale(1.5);
+}
+
+.station-room-aim-name,
+.station-room-ask {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 2px;
+  background: #16181ae6;
+  color: #f4f6f4;
+  font: 500 18px / 1.3 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.station-room-aim-name {
+  top: calc(50% + 18px);
+  width: max-content;
+  max-width: 90%;
+  white-space: normal;
+}
+
+.station-room-aim-name:empty {
+  display: none;
+}
+
+.station-room-ask {
+  top: 60%;
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Not in the moment between a click and the browser giving the mouse */
+.station-room.is-asking:not(.is-looking) .station-room-ask {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.25s ease-out 0.4s;
+}
+
+.station-room-tag.is-quiet.is-lit span {
+  display: block;
+}
+
+.station-room-tag.is-lit span {
+  background: linear-gradient(#3b4043, #282c2f);
+  color: #fff4dc;
+}
+
+/* The name of a cable that is read is beside the dot already */
+.station-room:has(> .station-room-cable:not([hidden])) .station-room-aim-name {
+  display: none;
+}

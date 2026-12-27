@@ -8,6 +8,7 @@
  * checkpoint state unchanged. Older checkpoints simply lack the field.
  */
 
+import type { SatelliteRunState } from '@app/equipment/satellite/satellite';
 import type { AggregatedAlarm } from '@app/events/events';
 import type { HamStationState } from '@app/ham/station/station-core';
 import type { EvidenceLogState } from '@app/physical/evidence-log';
@@ -16,6 +17,8 @@ import type { PlantEnvironment, PlantState } from '@app/physical/physical-plant-
 import type { PlantEventState } from '@app/physical/plant-event-controller';
 import type { ServiceModelState } from '@app/physical/service-types';
 import type { WorkloadRunnerState } from '@app/physical/workload-types';
+import type { RngStreamState } from '@app/simulation/rng';
+import type { SitePowerSnapshot } from '@app/site3d/faults/power';
 
 export type SpaceEventsSnapshot = { phases: Array<[string, string]> };
 
@@ -85,6 +88,8 @@ export type TelemetrySnapshot = {
   elapsedS: number;
   frameAccumulatorS: number;
   frameCount: number;
+  /** Part of a lost frame not counted yet (absent in older saves) */
+  lostFrames?: number;
   lastFrameElapsedS: number | null;
   values: Array<[string, number]>;
   anchors: AnchorsSnapshot;
@@ -114,11 +119,24 @@ export type DecisionRecordSnapshot = {
   resolution: { optionIndex: number; label: string; correct: boolean; evidenced: boolean; missingEvidence: string[] };
 };
 
-export type DecisionsSnapshot = { records: DecisionRecordSnapshot[] };
+export type DecisionsSnapshot = {
+  records: DecisionRecordSnapshot[];
+  /** Decisions answered wrong and not settled yet (absent in older saves) */
+  open?: Array<{ objectiveId: string; conditionIndex: number; attempts: number; pointsDeducted: number }>;
+};
+
+export type QuizProgressSnapshot = { objectiveId: string; conditionIndex: number; attempts: number; pointsDeducted: number; isComplete: boolean };
+
+/** The hints the player took; the penalty follows from them */
+export type HintProgressSnapshot = { objectiveId: string; conditionIndex: number };
 
 /** Operator-facing manager state that a checkpoint must carry (v1). */
 export interface ManagerStates {
   v: 1;
+  /** Place of each random stream (src/simulation/rng.ts) */
+  random?: Record<string, RngStreamState>;
+  /** By NORAD id */
+  satellites?: Record<string, SatelliteRunState>;
   spaceEvents?: SpaceEventsSnapshot;
   commanding?: CommandingSnapshot;
   /** CryptoState, raw (keyLoadedAt is scenario-elapsed mission time) */
@@ -143,6 +161,8 @@ export interface ManagerStates {
     records?: FieldRecordsState;
     terminalApps?: Record<string, unknown>;
   };
+  /** Batteries and transfer switches of a station with a power fault */
+  sitePower?: SitePowerSnapshot;
   weather?: WeatherSnapshot;
   telemetry?: TelemetrySnapshot;
   alarms?: Array<AggregatedAlarm & { detail?: string }>;
@@ -150,6 +170,10 @@ export interface ManagerStates {
   linkBudget?: LinkBudgetSnapshot;
   faultInjector?: FaultInjectorSnapshot;
   decisions?: DecisionsSnapshot;
+  /** Quizzes with at least one answer (absent in older saves) */
+  quizzes?: QuizProgressSnapshot[];
+  /** Absent in older saves */
+  hints?: HintProgressSnapshot[];
 }
 
 let collector_: (() => ManagerStates | undefined) | null = null;

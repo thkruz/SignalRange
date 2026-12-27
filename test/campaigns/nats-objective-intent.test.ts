@@ -29,6 +29,7 @@
  * the content pass clears the list, then flip it to `it`.
  */
 
+import '../helpers/all-campaigns';
 import { vi } from 'vitest';
 
 const sim = vi.hoisted(() => ({ groundStations: [] as unknown[], satellites: [] as Array<{ noradId: number }> }));
@@ -226,7 +227,8 @@ const KNOWN_REQUIRES_CHANGE_ROWS: readonly string[] = [
   'nats-scenario2 power-up-lnb[3] lnb-gain-set "LNB Gain Set to 60 dB"',
   'nats-scenario2 start-modem-transmitting[1] tx-modem-transmitting "Modem Transmitting"',
   'nats-scenario2 power-on-buc[1] equipment-powered "BUC Powered On"',
-  'nats-scenario2 power-on-hpa[1] equipment-powered "HPA Powered On"',
+  'nats-scenario2 power-on-hpa[0] hpa-control-set "HPA Back in Remote"',
+  'nats-scenario2 power-on-hpa[2] equipment-powered "HPA Powered On"',
   'nats-scenario2 enable-hpa-output[1] hpa-enabled "HPA Output Enabled"',
   'nats-scenario7 enable-loopback[1] buc-loopback-enabled "BUC Loopback Enabled"',
   'nats-scenario7 enable-loopback[2] buc-unmuted "BUC Unmuted"',

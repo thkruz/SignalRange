@@ -16,6 +16,8 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * what about a shift is sensitive outside the fence (12.5).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *
  * Primary Codes:
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0721: Knowledge of threats to information systems
@@ -31,7 +33,7 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
 export const natsEuScenario25Data: ScenarioData = {
   id: 'nats-eu-scenario25',
   url: 'nats-eu/scenarios/nats-eu-scenario25',
-  imageUrl: 'nats-eu/25/card.png',
+  imageUrl: 'nats-eu/25/card.webp',
   number: 25,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -287,7 +289,8 @@ export const natsEuScenario25Data: ScenarioData = {
     },
     {
       id: 'the-m-and-c-path',
-      nice: ['K0915', 'K0689'],
+      // T0274: the signed-off log review is auditable evidence of a security measure
+      nice: ['K0915', 'K0689', 'T0274'],
       title: 'Stop 7 - The Monitor-and-Control Path',
       description:
         'Open the Security console, sign off the log as reviewed, and follow the path from the workstation you’re sitting at to the dish. Everything the fortnight did to the station went along it.',

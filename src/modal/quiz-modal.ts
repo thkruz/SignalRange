@@ -1,5 +1,4 @@
 import { displayScale, displayViewport } from '@app/game-menu/display-viewport';
-import { Rng } from '@app/simulation/rng';
 /**
  * @file Quiz Modal - Interactive quiz for status-check objective conditions
  * @description Non-modal draggable box that presents multiple choice questions to verify player understanding
@@ -9,13 +8,15 @@ import { DraggableBox } from '@app/engine/ui/draggable-box';
 import { html } from '@app/engine/utils/development/formatter';
 import { getEl, showEl } from '@app/engine/utils/get-el';
 import { EventBus } from '@app/events/event-bus';
-import { Events, QuizAnsweredData, QuizCompletedData, QuizDismissedData, QuizPassedData, QuizShowData } from '@app/events/events';
+import { Events, QuizShowData } from '@app/events/events';
+import { holdTab, releaseTab } from '@app/presentation/tab-guard';
 import { Character, CharacterAvatars, CharacterNames, Emotion } from './character-enum';
 import { renderCharacterPortrait, setPortraitEmotion } from './character-portrait';
+import { isFieldTalk } from './field-talk';
+import { leaveQuestion } from './focus-next-step';
+import { optionOrder, QuizAttempt } from './quiz-attempt';
 import './quiz-modal.css';
-
-/** Seeded draws for this module (see simulation/rng.ts). */
-const random = (): number => Rng.stream('ui:quiz').next();
+import { RadioCall } from './radio-call';
 
 /**
  * Letter label for an option at a display position: A..Z, then AA, AB, ...
@@ -41,8 +42,7 @@ export class QuizModal extends DraggableBox {
 
   private currentQuiz_: QuizShowData | null = null;
   private currentCharacter_: Character = Character.CHARLIE_BROOKS;
-  private attempts_: number = 0;
-  private totalPointsDeducted_: number = 0;
+  private attempt_: QuizAttempt | null = null;
   private isShowingFeedback_: boolean = false;
   private domCreated_: boolean = false;
   private shuffledIndices_: number[] = [];
@@ -59,12 +59,14 @@ export class QuizModal extends DraggableBox {
 
   static getInstance(): QuizModal {
     QuizModal.instance_ ??= new QuizModal();
+    // The other way to ask the same questions; it stays silent unless the mission is a field view
+    RadioCall.getInstance();
     return QuizModal.instance_;
   }
 
   /** True while a quiz (question or its feedback) is on screen */
   static isShowingQuiz(): boolean {
-    return QuizModal.instance_ !== null && QuizModal.instance_.currentQuiz_ !== null;
+    return (QuizModal.instance_ !== null && QuizModal.instance_.currentQuiz_ !== null) || RadioCall.isTalking();
   }
 
   protected getBoxContentHtml(): string {
@@ -120,10 +122,11 @@ export class QuizModal extends DraggableBox {
   }
 
   private handleShowQuiz_(data: QuizShowData): void {
+    // The field view asks the question over the radio (RadioCall)
+    if (isFieldTalk()) return;
     this.currentQuiz_ = data;
     this.currentCharacter_ = data.character ?? Character.CHARLIE_BROOKS;
-    this.attempts_ = 0;
-    this.totalPointsDeducted_ = 0;
+    this.attempt_ = new QuizAttempt(data);
     this.isShowingFeedback_ = false;
 
     // Create DOM lazily on first show
@@ -216,7 +219,7 @@ export class QuizModal extends DraggableBox {
     penaltyEl.innerHTML = '';
 
     // Create option buttons with randomized order
-    this.shuffledIndices_ = this.shuffleIndices_();
+    this.shuffledIndices_ = optionOrder(this.currentQuiz_);
 
     const quiz = this.currentQuiz_;
     const isSingleOption = quiz.options.length === 1;
@@ -304,38 +307,11 @@ export class QuizModal extends DraggableBox {
   private handleOptionClick_(index: number): void {
     if (!this.currentQuiz_ || this.isShowingFeedback_) return;
 
-    this.attempts_++;
-
-    const isCorrect = index === this.currentQuiz_.correctIndex;
-
-    // Update button states
+    // Correct: the timers stop now, and the objective goes on when Continue is pressed
+    const isCorrect = this.attempt_?.answer(index) === true;
     this.updateButtonStates_(index, isCorrect);
-
-    if (isCorrect) {
-      // Emit QUIZ_PASSED immediately to pause timers and show "PASS"
-      // QUIZ_COMPLETED will be emitted when Continue is pressed
-      const passedData: QuizPassedData = {
-        objectiveId: this.currentQuiz_.objectiveId,
-        conditionIndex: this.currentQuiz_.conditionIndex,
-        attempts: this.attempts_,
-        pointsDeducted: this.totalPointsDeducted_,
-      };
-      EventBus.getInstance().emit(Events.QUIZ_PASSED, passedData);
-      this.showCorrectFeedback_();
-    } else {
-      this.showIncorrectFeedback_(index);
-
-      // Emit for incorrect answers (for point tracking)
-      const answeredData: QuizAnsweredData = {
-        objectiveId: this.currentQuiz_.objectiveId,
-        conditionIndex: this.currentQuiz_.conditionIndex,
-        isCorrect: false,
-        selectedIndex: index,
-        attempts: this.attempts_,
-        pointsDeducted: this.totalPointsDeducted_,
-      };
-      EventBus.getInstance().emit(Events.QUIZ_ANSWERED, answeredData);
-    }
+    if (isCorrect) this.showCorrectFeedback_();
+    else this.showIncorrectFeedback_(index);
   }
 
   private updateButtonStates_(selectedIndex: number, isCorrect: boolean): void {
@@ -398,6 +374,7 @@ export class QuizModal extends DraggableBox {
     }
 
     this.disableOptions_();
+    if (this.boxEl) holdTab(this.boxEl, null);
   }
 
   private correctFeedbackHtml_(): string {
@@ -442,6 +419,7 @@ export class QuizModal extends DraggableBox {
       this.overlayEl_.remove();
       this.overlayEl_ = null;
     }
+    if (this.boxEl) releaseTab(this.boxEl);
   }
 
   /**
@@ -474,25 +452,17 @@ export class QuizModal extends DraggableBox {
       return;
     }
 
-    // Emit QUIZ_COMPLETED to mark the quiz as complete and resume scenario timer
-    const completedData: QuizCompletedData = {
-      objectiveId: this.currentQuiz_.objectiveId,
-      conditionIndex: this.currentQuiz_.conditionIndex,
-      totalAttempts: this.attempts_,
-      totalPointsDeducted: this.totalPointsDeducted_,
-    };
-    EventBus.getInstance().emit(Events.QUIZ_COMPLETED, completedData);
+    // The quiz is complete: the objective and the scenario timer go on
+    this.attempt_?.complete();
 
     // Hide overlay and close modal
     this.hideOverlay_();
     this.close();
+    leaveQuestion(this.boxEl);
   }
 
   private showIncorrectFeedback_(selectedIndex: number): void {
     if (!this.currentQuiz_) return;
-
-    // Apply point penalty
-    this.totalPointsDeducted_ += this.currentQuiz_.pointPenalty;
 
     const feedbackEl = getEl('quiz-feedback');
     const penaltyEl = getEl('quiz-penalty-notice');
@@ -527,7 +497,7 @@ export class QuizModal extends DraggableBox {
     if (penaltyEl) {
       penaltyEl.innerHTML = html`
         <span class="penalty-text">-${this.currentQuiz_.pointPenalty} points</span>
-        <span class="penalty-total">(Total: -${this.totalPointsDeducted_} points)</span>
+        <span class="penalty-total">(Total: -${this.attempt_?.points ?? 0} points)</span>
       `;
       penaltyEl.style.display = 'block';
       penaltyEl.style.visibility = 'visible';
@@ -569,11 +539,7 @@ export class QuizModal extends DraggableBox {
   override close(cb?: () => void): void {
     // If closing without completing (not showing success feedback), emit QUIZ_DISMISSED
     if (this.currentQuiz_ && !this.isShowingFeedback_) {
-      const dismissedData: QuizDismissedData = {
-        objectiveId: this.currentQuiz_.objectiveId,
-        conditionIndex: this.currentQuiz_.conditionIndex,
-      };
-      EventBus.getInstance().emit(Events.QUIZ_DISMISSED, dismissedData);
+      this.attempt_?.dismiss();
     }
 
     // Clean up overlay if still present
@@ -593,25 +559,6 @@ export class QuizModal extends DraggableBox {
   }
 
   /**
-   * Fisher-Yates shuffle to randomize answer order
-   * For single-option quizzes or when preserveOptionOrder is true, no shuffle is performed
-   */
-  private shuffleIndices_(): number[] {
-    if (!this.currentQuiz_) return [];
-    const count = this.currentQuiz_.options.length;
-    const indices = Array.from({ length: count }, (_, i) => i);
-
-    // Don't shuffle single-option quizzes or when order must be preserved (e.g., "All of the above")
-    if (count === 1 || this.currentQuiz_.preserveOptionOrder) return indices;
-
-    for (let i = indices.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [indices[i], indices[j]] = [indices[j], indices[i]];
-    }
-    return indices;
-  }
-
-  /**
    * Clean up event listeners
    */
   dispose(): void {
@@ -623,6 +570,7 @@ export class QuizModal extends DraggableBox {
    * Should be called when page is destroyed to ensure fresh listener on new EventBus
    */
   static destroy(): void {
+    RadioCall.destroy();
     if (QuizModal.instance_) {
       QuizModal.instance_.dispose();
       QuizModal.instance_.close();

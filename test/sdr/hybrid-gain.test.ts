@@ -9,8 +9,9 @@ import { BULLETIN_PERIOD_S } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import type { VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_AUTO_GAIN_DB } from '@app/sdr/engine/sim/simulated-rtlsdr';
+import { RTLSDR_BLOG_V3 } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { gainStepIndex, RTLSDR_BLOG_V3, stepGainDb } from '@rftk/rx-frontend';
+import { gainStepIndex, stepGainDb } from '@rftk/rx-frontend';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 const FS = 2_000_000;
@@ -277,17 +278,11 @@ describe('hybrid gain tracking', () => {
       expect(Math.abs(d - 9)).toBeLessThan(0.5);
     });
 
-    it('(g) attenuates the real samples only when asked, never amplifies, and says so in the diagnostics', () => {
+    it('(g) leaves the received samples alone', () => {
       const at = (antenna?: SceneSettings['antenna']): Run =>
         run({ hardwareEnabled: true, transmitters: [], frontEnd: { radio: 'rtlsdr-v3', tunerGainDb: 19.7 }, ...(antenna ? { antenna } : {}) }, 19.7);
       const off = toneDb(at().spectrum, REAL_BIN);
       expect(Math.abs(toneDb(at({ stationTermsDb: {} }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
-      const down = at({ stationTermsDb: {}, realSamplesDb: -6 });
-      expect(Math.abs(off - toneDb(down.spectrum, REAL_BIN) - 6)).toBeLessThan(0.7);
-      expect(down.status.antennaNote).toContain('attenuated');
-      expect(at().status.antennaNote).toBeUndefined();
-      // A gain asked for is not applied
-      expect(Math.abs(toneDb(at({ stationTermsDb: {}, realSamplesDb: 6 }).spectrum, REAL_BIN) - off)).toBeLessThan(0.05);
     });
   });
 });

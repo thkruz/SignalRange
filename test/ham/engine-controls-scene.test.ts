@@ -98,7 +98,6 @@ class FakeEngine {
       framesPerSecond: 30,
       longTasks: 0,
       longestTaskMs: 0,
-      recoveries: 0,
       audio: null,
       audioOn: false,
       latency: null,
@@ -113,7 +112,12 @@ const TUNED_HZ = 98_300_000;
 
 function setup(): { engine: FakeEngine; controls: ReturnType<typeof buildEngineControls>; q: (id: string) => HTMLElement } {
   const engine = new FakeEngine();
-  const controls = buildEngineControls(engine as unknown as SdrEngine, { tunedHz: () => TUNED_HZ, view: () => ({ centerHz: TUNED_HZ, spanHz: 2e6 }), say: vi.fn() });
+  const controls = buildEngineControls(engine as unknown as SdrEngine, {
+    tunedHz: () => TUNED_HZ,
+    view: () => ({ centerHz: TUNED_HZ, spanHz: 2e6 }),
+    simulated: () => {},
+    say: vi.fn(),
+  });
   document.body.append(controls.el);
   const q = (id: string): HTMLElement => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 

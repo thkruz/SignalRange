@@ -159,6 +159,7 @@ const { hears: _hears, playerCallsign: _playerCallsign, clubOperator: _clubOpera
 
 export const s12Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'yard',
   pauseOnQuiz: true,
   seed: 112,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
@@ -204,7 +205,7 @@ export const s12Station: HamStationConfig = {
       label: 'Club check source W0CHK',
       freqMHz: S12_CHECK_MHZ,
       mode: 'FM',
-      erpDbm: -13,
+      erpDbm: 6.8, // 5 mW, over 8 km of real ground
       position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
       payload: { kind: 'voice', text: 'This is W0CHK, the club check source. Radio check, one two three.', callsign: 'W0CHK' },

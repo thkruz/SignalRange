@@ -8,9 +8,6 @@
   background: var(--mc-text-muted, #6b6b6b);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
 }
-.pp-pip-ok { background: var(--mc-status-normal, #22c55e); }
-.pp-pip-warn { background: var(--mc-status-caution, #eab308); }
-.pp-pip-bad { background: var(--mc-danger, #ba160c); }
 
 .pp-badge {
   display: inline-flex;
@@ -39,10 +36,8 @@
 /* The panels below the scene sit under the docked boxes too: keep their selects and buttons clear of them (c6-s15 docked-box note) */
 .site-tab .site-tab-col > [id^="site-"][id$="-panel"] { padding-right: var(--site-dock-gutter, 0px); }
 .site-tab .site-stage-box { position: relative; overflow: hidden; }
-.site-tab .site-stage-box > .site-backdrop { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(26px) brightness(0.45) saturate(0.9); pointer-events: none; }
 .site-tab .site-stage-box > .pp-stage { position: relative; z-index: 1; }
 .site-tab .site-stage-box > .pp-stage { width: min(100cqw, calc(100cqh * var(--pp-ar, 1.5))); aspect-ratio: var(--pp-ar, 1.5); flex: none; }
-.site-tab .site-stage-box > .pp-stage > img { height: 100%; }
 .site-tab .site-strip {
   display: flex;
   flex-wrap: wrap;
@@ -68,8 +63,24 @@
   background: #000;
   line-height: 0;
 }
-.pp-stage > img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .pp-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ---- 3D site (site3d) ---- */
+.site3d-host { position: absolute; inset: 0; }
+.site3d-canvas { display: block; width: 100%; height: 100%; }
+.site-tab .site-stage-box.is-3d > .pp-stage { width: 100%; height: 100%; aspect-ratio: auto; }
+.site-tab .site-stage-box.is-3d > .pp-stage, .pp-closeup.is-3d .pp-stage { cursor: grab; touch-action: none; user-select: none; }
+.pp-stage.is-dragging, .pp-stage.is-dragging .pp-hotspot, .pp-stage.is-dragging .pp-point { cursor: grabbing !important; }
+.pp-stage > svg.site-overlay, .pp-closeup.is-3d .pp-overlay, .pp-closeup.is-3d .pp-evidence, .pp-closeup.is-3d .pp-lenses { transition: opacity 0.2s; }
+.pp-stage > svg.site-overlay.is-walking, .pp-closeup.is-walking .pp-overlay, .pp-closeup.is-walking .pp-evidence, .pp-closeup.is-walking .pp-lenses { opacity: 0; }
+/* Nothing can be picked by pointer while the camera walks: the markers are hidden and overlap */
+.site-overlay.is-walking *, .pp-closeup.is-walking .pp-overlay *, .pp-closeup.is-walking .pp-lenses * { pointer-events: none !important; }
+/* While the 3D site loads its painting stands in, out of focus */
+
+.site3d-status { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; font: 700 1.25rem 'Roboto Condensed', 'Arial Narrow', sans-serif; letter-spacing: 0.08em; color: #ebe3cb; background: #14140f; }
+.site3d-status p { margin: 0; }
+.pp-closeup:not(.is-3d) #pcu-lenses { display: none; }
+.pp-closeup .pp-stage { position: relative; }
 
 .pp-hotspot { cursor: pointer; }
 /* Hit shapes are invisible click/hover areas; the glow (mask image, or blurred shape copy) fades in on hover and keyboard focus */
@@ -118,7 +129,6 @@
 /* The image pane: exactly the fitted painting; the overlay shares the drawn image's box */
 .pp-closeup .pp-stage-box { position: relative; width: var(--pcu-img-w); height: var(--pcu-img-h); flex: none; }
 .pp-closeup .pp-stage-box > .pp-stage { width: 100%; height: 100%; border: 0; }
-.pp-closeup .pp-stage > img { height: 100%; object-fit: fill; }
 .pp-closeup .pp-overlay { position: absolute; inset: 0; }
 .pp-closeup .pp-overlay > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The plate is the column: it scrolls as one piece if a short screen cannot hold it, never inside itself */
@@ -132,7 +142,7 @@
 .pp-closeup .pp-tags { min-height: 1.3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; }
 .pp-closeup .pp-hint { color: var(--mc-text-muted); font-size: 0.78rem; }
 .pp-closeup .pp-tag { display: inline-block; padding: 0.02rem 0.35rem; border-radius: 2px; font: 700 0.68rem/1.4 'JetBrains Mono', monospace; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(160, 230, 150, 0.1); color: #a9e69b; border: 1px solid rgba(160, 230, 150, 0.35); }
-.pp-closeup .pp-tag-warn, .pp-closeup .pp-tag-bad { background: rgba(240, 180, 41, 0.14); color: #f0b429; border-color: rgba(240, 180, 41, 0.5); }
+.pp-closeup .pp-tag-warn { background: rgba(240, 180, 41, 0.14); color: #f0b429; border-color: rgba(240, 180, 41, 0.5); }
 .pp-closeup .fp-gauge { display: inline-flex; align-items: center; gap: 0.4rem; font: 0.7rem/1.4 'JetBrains Mono', monospace; color: #a9e69b; }
 .pp-closeup .fp-gauge-legend { font-weight: 700; letter-spacing: 0.08em; }
 .pp-closeup .fp-gauge-bar { position: relative; width: 5.5rem; height: 0.7rem; border: 1px solid rgba(160, 230, 150, 0.5); background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(160, 230, 150, 0.35) calc(25% - 1px) 25%); }
@@ -174,6 +184,10 @@
 .pp-point .pp-ring { fill: transparent; stroke: transparent; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: all; }
 .pp-point .pp-cable-line { fill: none; stroke: transparent; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
 .pp-point:hover .pp-region-box, .pp-point:focus-visible .pp-region-box, .pp-show-points .pp-region-box { fill: rgba(255, 220, 120, 0.1); stroke: rgba(255, 216, 102, 0.9); }
+/* On the 3D site the thing itself lights up: a line around the shape would also show the jumps between its pieces */
+.pp-closeup.is-3d .pp-point .pp-region-box { stroke: none; stroke-width: 0; fill: transparent; }
+#part-closeup-modal .is-3d .pp-point:focus-visible, #part-closeup-modal.is-3d .pp-point:focus-visible { outline: none; }
+.pp-closeup.is-3d .pp-show-points .pp-point .pp-region-box { fill: rgba(255, 220, 120, 0.12); }
 /* A selected part is marked by its lit marker and a soft glow around it, never by a box that spreads past the device */
 .pp-point.pp-selected .pp-region-box { fill: transparent; stroke: transparent; }
 .pp-point.pp-selected .pp-marker { stroke-width: 3; filter: drop-shadow(0 0 5px rgba(255, 216, 102, 0.95)); }
@@ -182,17 +196,11 @@
 .pp-point.pp-selected .pp-marker, .pp-point:hover .pp-marker, .pp-point:focus .pp-marker { stroke: #ffd866; }
 .pp-closeup .pp-callout { position: absolute; z-index: 3; max-width: 70%; padding: 0.25rem 0.5rem; border-radius: 0.25rem; background: #1b1b1b; color: #fff; border: 1px solid #6a6a6a; font-size: 0.8rem; line-height: 1.2; pointer-events: none; white-space: nowrap; }
 .pp-closeup .pp-callout[hidden] { display: none; }
-.pp-svg-text { font-size: 18px; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.85); stroke-width: 3px; pointer-events: none; }
-.pp-damage { fill: rgba(239, 59, 45, 0.9); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
-.pp-water-drop { fill: rgba(120, 190, 255, 0.85); }
 
 /* ---- floating boxes (SkyLink app, trainer) ---- */
 .pp-box { padding: 0.6rem; font-size: 0.8rem; color: var(--mc-text-secondary); overflow-y: auto; max-height: calc(var(--mc-viewport-height, 100vh) * 0.7); }
-.pp-box .pp-row { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
-.pp-box .pp-row b { color: var(--mc-text-primary); font-family: 'JetBrains Mono', monospace; }
 .pp-box h4 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--mc-text-muted); margin: 0.7rem 0 0.3rem; }
 .pp-box h4:first-child { margin-top: 0; }
-.pp-box .pp-event-log { max-height: 9rem; overflow-y: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; border: 1px solid var(--mc-border); padding: 0.3rem; background: var(--mc-surface-1); }
 .pp-box .pp-fault-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.15rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; }
 
 .pp-trainer { min-width: 380px; }
@@ -201,7 +209,6 @@
 
 /* WP14: painted fault layers and revealed-evidence callouts */
 .pp-closeup .pp-layers { position: absolute; inset: 0; pointer-events: none; }
-.pp-closeup .pp-layers > .pp-layer { position: absolute; display: block; user-select: none; }
 .pp-closeup .pp-evidence { position: absolute; inset: 0; pointer-events: none; }
 .pp-closeup .pp-evidence-item { position: absolute; width: 0; height: 0; }
 .pp-closeup .pp-evidence-ring {

@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test-fixtures';
-import { openOpenBench, receiverSnr } from '../utils/bench-build-helpers';
+import { openStoppedSandboxSdr } from '../utils/bench-build-helpers';
 
 /**
  * The wideband receiver engine (Phase 51 stages 1 and 2), exercised with its built-in test signal in place of a radio (a USB
@@ -46,10 +46,7 @@ function toneWav(hz: number, seconds: number, rate: number): Buffer {
 }
 
 test('the wideband engine draws its test signal and reports continuity', async ({ page }) => {
-  await openOpenBench(page);
-  await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
-  await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SignalBench' }).click();
+  await openStoppedSandboxSdr(page);
   const engine = page.getByTestId('ham-engine');
   const status = page.getByTestId('ham-engine-status');
   const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
@@ -83,8 +80,7 @@ test('the wideband engine draws its test signal and reports continuity', async (
   await expect(engine).toHaveAttribute('data-verdict', 'no-loss-detected');
   await expect(page.getByTestId('ham-engine-verdict')).toContainText('no device counters');
   const detail = page.getByTestId('ham-engine-detail');
-  await expect(detail).toContainText('Radio overruns');
-  await expect(detail).toContainText('cannot be read');
+  await expect(detail).toContainText('Samples received');
   await expect(detail).toContainText('cannot be observed');
   await expect(detail).toContainText('0 blocks (0 samples)');
   await page.waitForTimeout(5000);
@@ -240,14 +236,11 @@ test('the wideband engine draws its test signal and reports continuity', async (
 
 // ---- Bench SDR app controls on the test signal (written, not yet run) ----
 // The test signal counts as a real source for the app (sdrEngine().active), so the tuning step, Snap, peak hold and squelch
-// all apply. Gains, the overload row and the locked amplifier/antenna-power lines belong to a real HackRF only.
+// all apply. Gains, the overload row and the locked amplifier line belong to the wideband receiver only.
 
 /** Open the bench SDR app, tune 146.00 and start the test signal; returns the handles the steps below use. */
 async function startTestSignal(page: import('@playwright/test').Page) {
-  await openOpenBench(page);
-  await expect.poll(() => receiverSnr(page), { timeout: 15000 }).not.toBeNull();
-  await page.getByTestId('ham-bench-dev-laptop').dblclick();
-  await page.getByRole('button', { name: 'Open SignalBench' }).click();
+  await openStoppedSandboxSdr(page);
   const engine = page.getByTestId('ham-engine');
   const canvas = page.getByTestId('ham-spectrum-sdr-canvas');
   const tuneTo = async (text: string) => {
@@ -269,15 +262,13 @@ test('idle status gives the sample rate and usable bandwidth, and the gain contr
   await tuneTo('146.00');
   await page.getByTestId('ham-engine-test').click();
   await expect(engine).toHaveAttribute('data-state', 'running', { timeout: 30000 });
-  // Gains, the amplifier and antenna-power lines are shown only while a real HackRF runs (realRunning = running and source 'hackrf')
+  // Gains, the amplifier line are shown only while a real HackRF runs (realRunning = running and source 'hackrf')
   await expect(page.getByTestId('ham-engine-gains')).toBeHidden();
   await expect(page.getByTestId('ham-engine-gain-lna')).toBeHidden();
   await expect(page.getByTestId('ham-engine-gain-vga')).toBeHidden();
   await expect(page.getByTestId('ham-engine-amp-locked')).toBeHidden();
-  await expect(page.getByTestId('ham-engine-antpower-locked')).toBeHidden();
   // The text exists in the DOM inside the hidden group, with the wording the source gives it
   await expect(page.getByTestId('ham-engine-amp-locked')).toHaveText('RF amplifier: off (locked)');
-  await expect(page.getByTestId('ham-engine-antpower-locked')).toHaveText('Antenna power: off (locked)');
   // No overload figure for the test signal: the flag is false and the detail has no Overload row
   await expect(engine).toHaveAttribute('data-overload', 'false');
   await expect(detail).not.toContainText('Overload');

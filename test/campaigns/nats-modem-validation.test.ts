@@ -130,7 +130,7 @@ function chain(scenario: ScenarioData, stationId: string, sat: Satellite) {
 }
 
 // Each case runs minutes of scenario time at the 60 Hz step, about 4 s apiece: past vitest's default under load.
-describe('C1 modem lessons (phase 19.5)', { timeout: 30_000 }, () => {
+describe('C1 modem lessons (phase 19.5)', () => {
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
   });

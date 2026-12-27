@@ -1,6 +1,8 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
 import { CampaignData } from '@app/campaigns/campaign-types';
+import { UNDER_CONSTRUCTION } from '@app/campaigns/release-scope';
 import { getReleaseStage, renderReleaseBadge, renderReleaseCardNotice } from '@app/campaigns/release-stage';
+import { devFlag, isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { findContinueMission } from '@app/game-menu/continue-mission';
@@ -8,7 +10,7 @@ import { Logger } from '@app/logging/logger';
 import { Router } from '@app/router';
 import { selectionProgressCache } from '@app/user-account/selection-progress-cache';
 import { getAssetUrl } from '@app/utils/asset-url';
-import { BasePage } from './base-page';
+import { MenuPage } from './menu-page';
 import { selectionArtworkPosition } from './selection-artwork';
 import { animateSelection, selectionKeyboard, selectionText, updateSelectionDetail, updateSelectionList } from './selection-browser';
 import { SelectionLoadingScreen } from './selection-loading-screen';
@@ -16,7 +18,7 @@ import { selectionStatusIcon } from './selection-status-icon';
 import './selection-browser.css';
 import './campaign-selection.css';
 
-export class CampaignSelectionPage extends BasePage {
+export class CampaignSelectionPage extends MenuPage {
   id = 'campaign-selection-page';
   private static instance_: CampaignSelectionPage;
   private completedScenarioIds_: string[] = [];
@@ -63,7 +65,7 @@ export class CampaignSelectionPage extends BasePage {
               .filter((campaign) => !this.isLocked_(campaign)),
             (id) => selectionProgressCache.getCheckpoint(id),
             (id) => selectionProgressCache.getSavedCheckpoint(id),
-            Boolean(window.UNLOCK_ALL_SCENARIOS || window.DEVELOPER_MODE)
+            devFlag('UNLOCK_ALL_SCENARIOS') || isDeveloperMode()
           )
         : null;
       if (token !== this.progressLoadToken_) return;
@@ -96,7 +98,7 @@ export class CampaignSelectionPage extends BasePage {
     const manager = CampaignManager.getInstance();
     return (
       !!campaign.isLocked ||
-      (!window.UNLOCK_ALL_SCENARIOS && manager.isCampaignLocked(campaign, manager.getCompletedCampaigns(this.completedScenarioIds_), this.completedScenarioIds_))
+      (!devFlag('UNLOCK_ALL_SCENARIOS') && manager.isCampaignLocked(campaign, manager.getCompletedCampaigns(this.completedScenarioIds_), this.completedScenarioIds_))
     );
   }
 
@@ -112,14 +114,14 @@ export class CampaignSelectionPage extends BasePage {
     const progress = CampaignManager.getInstance().getCampaignProgress(campaign.id, this.completedScenarioIds_);
     const locked = this.isLocked_(campaign);
     const state = campaign.isDisabled
-      ? 'Coming Soon'
+      ? UNDER_CONSTRUCTION
       : locked
         ? 'Locked'
         : progress.isCompleted
           ? 'Campaign completed'
           : `${progress.completedScenarios.length} / ${progress.totalScenarios} complete`;
     const icon = !campaign.isDisabled && (locked || progress.isCompleted) ? selectionStatusIcon(locked ? 'locked' : 'completed', state) : '';
-    const statusClass = campaign.isDisabled ? 'coming-soon-banner' : 'progress-banner';
+    const statusClass = campaign.isDisabled ? 'under-construction-banner' : 'progress-banner';
     return html`<button type="button" class="selection-item campaign-card ${campaign.isDisabled ? 'disabled' : ''} ${locked ? 'locked' : ''}"
       data-campaign-id="${campaign.id}" data-selection-id="${campaign.id}" aria-pressed="${String(this.selectedCampaignId_ === campaign.id)}" aria-controls="campaign-detail">
       <span class="selection-item-number">${String(index + 1).padStart(2, '0')}</span>
@@ -147,7 +149,7 @@ export class CampaignSelectionPage extends BasePage {
     const locked = this.isLocked_(campaign);
     const prerequisite = locked ? manager.getNextPrerequisiteScenarioForCampaign(campaign, this.completedScenarioIds_) : null;
     const status = campaign.isDisabled
-      ? campaign.disabledText || 'Coming soon'
+      ? campaign.disabledText || UNDER_CONSTRUCTION
       : locked
         ? prerequisite
           ? `Complete ${prerequisite.title} to unlock.`
@@ -157,12 +159,13 @@ export class CampaignSelectionPage extends BasePage {
           : progress.isCompleted
             ? 'Campaign complete. Revisit any mission.'
             : `${progress.completedScenarios.length} of ${progress.totalScenarios} missions completed`;
-    const stage = getReleaseStage(campaign);
+    // The alpha and beta notices are for a campaign that can be played
+    const stage = campaign.isDisabled ? 'stable' : getReleaseStage(campaign);
     return html`<article aria-labelledby="campaign-detail-title">
-      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" onerror="this.onerror=null; this.src='/images/placeholder.png'" />
+      <div class="selection-art campaign-image"><img style="object-position: ${selectionArtworkPosition(campaign.imageUrl)}" src="${getAssetUrl('/assets/campaigns/' + campaign.imageUrl)}" alt="${selectionText(campaign.title)}" data-fallback-src="/images/placeholder.png" />
         <span class="selection-art-caption">${selectionText(campaign.campaignType)}</span>
       </div>
-      <div class="selection-briefing">
+      <div class="selection-briefing" tabindex="0" role="region" aria-label="Campaign details">
         <div class="selection-detail-label">Campaign overview</div>
         <h2 class="campaign-title" id="campaign-detail-title">${selectionText(campaign.title)}</h2>
         <div class="campaign-subtitle">${selectionText(campaign.subtitle)}</div>
@@ -175,7 +178,7 @@ export class CampaignSelectionPage extends BasePage {
       </div>
       <div class="selection-actions">
         <span class="selection-action-status" role="status">${selectionText(status)}</span>
-        <button type="button" class="selection-primary" ${campaign.isDisabled || locked ? 'disabled' : ''}>${campaign.isDisabled ? 'Coming soon' : locked ? 'Campaign locked' : 'Enter campaign'} <span aria-hidden="true">→</span></button>
+        <button type="button" class="selection-primary" ${campaign.isDisabled || locked ? 'disabled' : ''}>${campaign.isDisabled ? UNDER_CONSTRUCTION : locked ? 'Campaign locked' : 'Enter campaign'} <span aria-hidden="true">→</span></button>
       </div>
     </article>`;
   }

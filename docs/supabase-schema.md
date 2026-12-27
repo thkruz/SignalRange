@@ -71,7 +71,7 @@ Stores full AppState blobs for scenario resume functionality.
 | app_id | text | **FK → apps.id**, NOT NULL | App reference |
 | scenario_id | text | NOT NULL | Scenario identifier |
 | version | text | NOT NULL | App version when saved |
-| state | jsonb | NOT NULL | Full AppState snapshot |
+| state | jsonb | NOT NULL | Full AppState snapshot. `state.schemaVersion` is the save format (`src/sync/save-schema.ts`); saves without it are version 0 |
 | saved_at | timestamptz | DEFAULT now() | Save timestamp |
 | created_at | timestamptz | DEFAULT now() | Creation time |
 | updated_at | timestamptz | DEFAULT now() | Last update |
@@ -168,6 +168,47 @@ Junction table for user-achievement relationships.
 | unlocked_at | timestamptz | DEFAULT now() | When earned |
 
 **Unique Constraint:** `(user_id, achievement_id)`
+
+---
+
+## Feedback Tables (closed schema)
+
+The schema `signalrange_private` is not open to the browser. See `supabase/migrations/` for the columns.
+
+### `signalrange_private.qa_feedback`
+
+Feedback a player sent, with a game snapshot and the path of its screenshot.
+
+### `signalrange_private.feedback_developers`
+
+Accounts with developer access to the feedback form.
+
+### `signalrange_private.feedback_rate`
+
+One row per accepted report, for the rate limit. Cleared after about two days.
+
+### `signalrange_private.client_errors`
+
+Crash reports of the game: error name, cleaned message, stack frames, version, commit, campaign and mission. No player id.
+Deleted after 90 days. Not applied yet: `supabase/pending/signalrange_client_errors.sql`.
+
+### `signalrange_private.client_error_rate`
+
+One row per crash report with the random id of the visit, for the rate limit. Cleared after two days.
+
+---
+
+## Player Data: Download and Delete
+
+The profile window has "Download my data" and "Delete my SignalRange data" (`src/user-account/account-data.ts`).
+
+- `ACCOUNT_TABLES` in that file drives both. **A new table in this document must be added there** or, with a reason, to
+  `OTHER_TABLES`. `test/user-account/account-data.test.ts` fails until it is.
+- Only rows with `app_id = 'signalrange'` are read or deleted. `users` is shared with KeepTrack and is never touched.
+- `feedback_developers` and `feedback_rate` are in the download, but the delete keeps them.
+- The deprecated tables below are in neither: their rows do not say which app they belong to.
+- Achievements and feedback need `supabase/pending/signalrange_account_data.sql`, which is not applied yet.
+- Deletion of the whole shared account is an open decision for the owner.
 
 ---
 

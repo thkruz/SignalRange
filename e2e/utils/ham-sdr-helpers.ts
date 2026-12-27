@@ -92,6 +92,7 @@ export async function waitForObjectiveComplete(missionControl: MissionControlPag
     await advanceUntil(page, () => row.evaluateAll((els) => els.some((el) => el.classList.contains('completed'))), {
       maxMs: timeout,
       message: `'${title}' completed`,
+      realMs: 15000,
     });
     await expect(objectiveItem(missionControl, title)).toHaveClass(/completed/, { timeout });
   } catch (error) {

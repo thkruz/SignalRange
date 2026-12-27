@@ -1,5 +1,6 @@
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { holdTab } from '@app/presentation/tab-guard';
 import './modal-manager.css';
 
 export class ModalManager {
@@ -48,7 +49,7 @@ export class ModalManager {
           <h1>${title}</h1>
         </div>
         <div class="hm-modal-body">
-          ${isUrl ? `<iframe src="${htmlContent}" style="width:100%;height:600px;border:none;"></iframe>` : htmlContent}
+          ${isUrl ? `<iframe src="${htmlContent}" title="${title}" style="width:100%;height:600px;border:none;"></iframe>` : htmlContent}
         </div>
         <div class="hm-modal-footer">
           <button type="button" class="hm-modal-close">
@@ -73,7 +74,7 @@ export class ModalManager {
     this.activeTitle = title;
 
     // focus for accessibility
-    overlay.focus();
+    holdTab(overlay as unknown as HTMLElement);
   }
 
   updateContent(htmlContent: string): void {
@@ -87,7 +88,7 @@ export class ModalManager {
     }
 
     const isUrl = /^https?:\/\//.test(htmlContent);
-    body.innerHTML = isUrl ? `<iframe src="${htmlContent}" style="width:100%;height:600px;border:none;"></iframe>` : htmlContent;
+    body.innerHTML = isUrl ? `<iframe src="${htmlContent}" title="Document" style="width:100%;height:600px;border:none;"></iframe>` : htmlContent;
   }
 
   hide(): void {

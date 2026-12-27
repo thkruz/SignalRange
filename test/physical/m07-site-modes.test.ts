@@ -1,6 +1,6 @@
 import { frontlinePlantConfig } from '@app/campaigns/frontline/plant-config';
 import { createFrontlineSettings, forwardInventory } from '@app/campaigns/frontline/scenario-support';
-import { closeupFor, FORWARD_ROUTER_EUROSAT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_HOTSPOTS, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
+import { closeupFor, FORWARD_ROUTER_EUROSAT, SITE_HOTSPOTS, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
 import { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import type { PlantConfig } from '@app/physical/physical-plant-types';
 import { applySiteInventory } from '@app/physical/site-inventory';
@@ -108,20 +108,16 @@ describe('M07 site modes and inventory', () => {
 
     const s11 = make(createFrontlineSettings(11).physicalPlant!);
     const labels11 = visibleHotspots('forward', (id) => s11.getTargetTraits(id) !== null).map((h) => h.id);
-    // S11 brings the EuroSat dish, LNB and IFL hotspots, the two scene layers and the modem router close-up
+    // S11 brings the EuroSat dish, LNB and IFL hotspots, the modem router close-up
     expect(labels11).toEqual(expect.arrayContaining(['site-fwd-vsat-dish', 'site-fwd-vsat-lnb', 'site-fwd-vsat-ifl']));
     const has11 = (id: string): boolean => s11.getTargetTraits(id) !== null;
-    expect(forwardSceneLayers(has11).map((l) => l.id)).toEqual(['eurosat', 'eurosat-modem']);
-    expect(forwardSceneLayers(has9)).toEqual([]);
     expect(closeupFor('router', 'forward', has11)).toBe(FORWARD_ROUTER_EUROSAT);
-    expect(closeupFor('router', 'forward', has9).image).toContain('cu-fwd-router.webp');
+    expect(closeupFor('router', 'forward', has9).image).not.toBe(FORWARD_ROUTER_EUROSAT);
   });
 
-  it('camp views keep every hotspot with a full plant, and the forward scene has its own painting', () => {
+  it('camp views keep every hotspot with a full plant, and the forward scene has its own hotspots', () => {
     const camp = make(frontlinePlantConfig);
     const has = (id: string): boolean => camp.getTargetTraits(id) !== null;
     expect(visibleHotspots('inside', has).length + visibleHotspots('outside', has).length).toBe(SITE_HOTSPOTS.length);
-    expect(FORWARD_SITE_IMAGE).not.toBe(SITE_IMAGES.outside);
-    expect(FORWARD_SITE_IMAGE).toContain('site-forward.webp');
   });
 });

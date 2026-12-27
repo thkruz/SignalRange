@@ -42,7 +42,7 @@ const FIFTY_W = (w: number): boolean => w >= 50;
 export const hamTechS12Data: ScenarioData = {
   id: 'ham-tech-s12',
   url: 'ham-sdr/scenarios/ham-tech-s12',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s12.webp',
   number: 12,
   title: 'Your Station, Your Call',
   subtitle: 'Plan, set up, repair and operate a portable station for a club net, then pack down and report',
@@ -58,7 +58,7 @@ export const hamTechS12Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'plan-portable-station',
-        nice: ['K0645'],
+        nice: ['K0645', 'K0773'],
         title: 'Plan the Portable Station',
         description:
           'Choose a safe site, cable route, public clearance and weather plan. Then work out the energy plan from the kit: average power, energy used, energy left and whether the reserve holds.',
@@ -67,7 +67,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'assemble-and-test',
-        nice: ['K0645'],
+        nice: ['T1566', 'T1092'],
         title: 'Assemble and Test the Equipment',
         description:
           'Inspect the mast feed line, test the radio into the dummy load at low power, then connect the mast and listen for the club check source on 146.580 MHz to confirm the receiver is healthy.',
@@ -80,7 +80,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'check-into-net',
-        nice: ['K0645'],
+        nice: ['K0645', 'K0925'],
         title: 'Check into the Club Net',
         description: 'Set the radio for the club repeater from the net card, wait for net control to call for check-ins, and check in with your call sign.',
         points: 10,
@@ -88,7 +88,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'diagnose-fault',
-        nice: ['K0645'],
+        nice: ['T0237', 'T1588', 'S0672'],
         title: 'Diagnose the Station Fault',
         description:
           'Net control asks for full power. Set 50 W and key briefly: the radio resets and the log records both voltages. A meter on DC volts with its probes on the radio terminals holds the lowest voltage at the reset. Then key a short test at 5 W and read the battery terminals and the radio terminals while it transmits, and compare them.',
@@ -107,7 +107,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'replace-lead',
-        nice: ['K0645'],
+        nice: ['T1589', 'S0594'],
         title: 'Replace the Lead',
         description: 'Inspect the lead, switch the battery off, replace the lead and keep the fuse. Then switch the battery and the radio back on.',
         points: 15,
@@ -122,7 +122,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'verify-repair',
-        nice: ['K0645'],
+        nice: ['T1092', 'T0513'],
         title: 'Verify the Repair Under Load',
         description:
           'Repeat what exposed the fault: transmit at 50 W through the repeater and read the radio terminals while you transmit. The repeater must answer and the radio must not reset.',
@@ -147,7 +147,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'move-to-fallback',
-        nice: ['K0645'],
+        nice: ['T1567', 'K0645'],
         title: 'Move to the Fallback Channel',
         description:
           'When net control announces the planned repeater outage and the repeater goes off the air, move to the 147.525 MHz simplex channel and confirm that the station at the club tent can be reached.',
@@ -160,7 +160,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'relay-exact-message',
-        nice: ['K0645'],
+        nice: ['S0610', 'K0645'],
         title: 'Relay the Exact Message',
         description:
           'Send the assigned message to N0RCV on the fallback channel exactly as written. Use phonetics for the unusual words, one word is lost in the first delivery, so ask for a fill with a reply, and listen to the readback.',
@@ -185,7 +185,7 @@ export const hamTechS12Data: ScenarioData = {
       },
       {
         id: 'pack-down',
-        nice: ['K0645'],
+        nice: ['T0431', 'K0645'],
         title: 'Power Down and Pack',
         description: `Power the radio down, then read the battery gauge to record the reserve. It must be at least ${S12_RESERVE_WH} Wh. Then write the close-out report for the old lead.`,
         points: 15,

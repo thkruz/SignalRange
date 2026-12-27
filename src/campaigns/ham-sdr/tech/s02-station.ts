@@ -101,6 +101,7 @@ const familiesSheet: Worksheet = {
 
 export const s02Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 102,
   operator: { license: 'none', callsign: 'KF0SRT', name: 'You' },
@@ -131,7 +132,7 @@ export const s02Station: HamStationConfig = {
   worksheets: [symbolsSheet, selectSheet, predictSheet, familiesSheet],
   hints: {
     'match-circuit-symbols': [
-      'Open Notebook for the symbols worksheet, then look at the board diagram in the mission brief. Each drawing has a part with the same label on the board.',
+      'Open the symbols worksheet in the Logbook, then look at the board diagram in the mission brief. Each drawing has a part with the same label on the board.',
       'Click the practice board and use Look closely to see the part labels. Match by the label (R1, C1, L1, D1), not by where the part sits.',
     ],
     'select-meter-function': [
@@ -143,7 +144,7 @@ export const s02Station: HamStationConfig = {
       'For the second reading, swap the two probes. A minus sign only means the leads are the other way round.',
     ],
     'predict-branch-current': [
-      'Work it out on the Notebook worksheet first. Current comes from the supply voltage and the R1 value on the board card.',
+      'Work it out on the worksheet in the Logbook first. Current comes from the supply voltage and the R1 value on the board card.',
       'To measure it, the meter has to sit in the path of the current. Move the red lead to the A socket, close SW1, and use the R1 branch break point.',
     ],
     'find-open-branch': [
@@ -154,7 +155,7 @@ export const s02Station: HamStationConfig = {
       'Repair stays locked until the meter has shown where the branch breaks. Once it has, click the board and press Look closely. The clue names the part that failed.',
       'Repair the contact with the board switched off. Then power it back on and read both branches in series, the same way as before.',
     ],
-    'compare-circuit-families': ['Open the families worksheet in Notebook and keep the board diagram beside it. Each question points at one part of the drawing.'],
+    'compare-circuit-families': ['Open the families worksheet in the Logbook and keep the board diagram beside it. Each question points at one part of the drawing.'],
   },
   cards: [
     {

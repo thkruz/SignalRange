@@ -12,10 +12,12 @@ import { Events } from '@app/events/events';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { engineReading } from './engine-reading';
 import type { HamStationConfig } from './ham-station-config';
 import { HamStationManager } from './ham-station-manager';
 import type { SatGeometry } from './ops/satellite-link';
 import { installQuizPause } from './quiz/quiz-pause';
+import { withTestStation } from './ui/bench3d/parts-test-station';
 
 /** Satellite geometry from the running simulation (first ground station as observer) */
 export function simulationGeometry(noradId: number): SatGeometry | null {
@@ -49,6 +51,7 @@ export class HamStationService {
       geometry: (id) => simulationGeometry(id),
       onUpdate: (stateVersion, t) => this.emit_(stateVersion, t),
     });
+    if (ScenarioManager.getInstance().settings.hamSimulatedRadio?.scene) this.manager.setReceiveEngine(engineReading);
     this.uninstallQuizPause_ = config.pauseOnQuiz ? installQuizPause() : null;
     this.boundUpdateHandler_ = this.sync_.bind(this);
     EventBus.getInstance().on(Events.UPDATE, this.boundUpdateHandler_);
@@ -59,7 +62,7 @@ export class HamStationService {
     if (this.instance_) return this.instance_;
     const config = ScenarioManager.getInstance().settings.hamStation;
     if (!config) return null;
-    this.instance_ = new HamStationService(config);
+    this.instance_ = new HamStationService(withTestStation(config));
 
     return this.instance_;
   }

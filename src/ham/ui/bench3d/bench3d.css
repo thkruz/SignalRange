@@ -1,0 +1,110 @@
+.ham-bench-host { display: contents; }
+.ham-bench3d { flex: 1 1 auto; position: relative; width: 100%; height: 100%; min-height: 0; padding: 0; overflow: hidden; background: #1b1f22; }
+.ham-station-tab .ham-bench3d canvas { max-height: none; }
+.ham-bench3d > .ham-bench3d-view { position: absolute; inset: 0; }
+.ham-bench3d-wait { margin: auto; color: #dfe3e5; font-size: 1.1rem; }
+.ham-bench3d.is-moving-part, .ham-bench3d.is-moving-part * { cursor: grabbing; }
+.ham-bench3d .pv-part { stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.ham-bench3d .pv-part[data-fit='yes'] { fill: rgb(63 185 80 / 22%); stroke: #4fd766; }
+.ham-bench3d.is-pulling .pv-part[data-fit='no'] { stroke: #c9a19f; stroke-dasharray: 3 4; }
+.ham-bench3d .pv-part[data-aim='yes'] { fill: rgb(63 185 80 / 50%); stroke: #8dff9f; stroke-width: 4px; }
+.ham-bench3d .pv-part[data-aim='no'], .ham-bench3d.is-pulling .pv-part[data-aim='no'] { fill: rgb(186 22 12 / 45%); stroke: #ff6a5e; stroke-width: 4px; stroke-dasharray: none; }
+/* The first-time menu hint would cover what is being dragged */
+body:has(.ham-bench3d.is-moving-part) .pp-menu-hint { visibility: hidden; }
+.ham-bench3d .pv-part[data-held] { fill: rgb(255 216 102 / 24%); stroke: #ffd866; }
+.ham-bench3d .pv-part:focus-visible { stroke: #ffffff; stroke-width: 3px; }
+.ham-bench3d .pv-tag, .ham-bench3d .pv-panel { color: #f0f2f3; background: #20262a; border-color: #66727a; font-family: inherit; }
+.ham-bench3d .pv-tag-state { color: #c3cbd0; }
+/* Above the row of places to stand */
+.ham-bench3d .pv-panel { bottom: 60px; max-height: calc(100% - 76px); overflow-y: auto; }
+.ham-bench3d .pv-panel button { background: #303a40; border-color: #66727a; }
+.ham-bench3d .pv-panel button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
+.ham-dipole-controls { padding-bottom: 6px; border-bottom: 1px solid #66727a; }
+.ham-dipole-controls label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ham-dipole-controls input { width: 6rem; min-height: 40px; padding: 4px 8px; color: #f0f2f3; background: #11161a; border: 1px solid #66727a; border-radius: 3px; font: inherit; text-align: right; }
+.ham-dipole-controls input:focus-visible { outline: 2px solid #ffffff; }
+.ham-dipole-controls > div { display: flex; gap: 6px; }
+/* With settings in it, the panel has its buttons in two columns, so all of them show on a low screen */
+.pv-panel > div:has(.ham-dipole-controls) + div { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; }
+body:has(.ham-bench3d .pv-panel button) .pp-menu-hint { display: none; }
+.ham-bench3d-spots { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; z-index: 2; }
+.ham-bench3d-spots button { padding: 6px 12px; color: #f0f2f3; background: rgb(32 38 42 / 88%); border: 1px solid #66727a; border-radius: 3px; font-size: 0.9rem; cursor: pointer; }
+.ham-bench3d-spots button[aria-pressed='true'] { background: #8d1410; border-color: #e0a09e; }
+.ham-bench3d-spots button:focus-visible { outline: 3px solid #ffffff; }
+/* Riley's note lies over the room, so a longer note does not move the bench under the pointer */
+.ham-station-tab:has(.ham-bench3d) { position: relative; }
+.ham-station-tab:has(.ham-bench3d) > .ham-hint-strip { position: absolute; top: 0.5rem; z-index: 5; }
+.ham-station-tab:has(.ham-bench3d) > .ham-station-main { margin-top: 2.6rem; }
+.ham-bench3d-status { margin: auto; max-width: 36rem; padding: 1rem; color: #dfe3e5; text-align: center; }
+.ham-build { position: absolute; z-index: 5; top: 3.5rem; right: 8px; max-width: min(22rem, 45%); max-height: calc(100% - 9rem); overflow: auto; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; font-size: 0.9rem; }
+.ham-build summary { padding: 6px 12px; cursor: pointer; }
+.ham-build-body { padding: 0 12px 8px; }
+.ham-build h3 { margin: 8px 0 4px; font-size: 0.95rem; }
+.ham-build ul { margin: 0; padding: 0; list-style: none; }
+.ham-build li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 4px 0; }
+.ham-build input { width: 5rem; }
+.ham-build li button { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
+.ham-build li span { flex: 1 1 10rem; }
+.ham-bench3d-retry { align-self: center; flex: 0 0 auto; margin: 4px 8px; padding: 6px 12px; color: #f0f2f3; background: #20262a; border: 1px solid #66727a; border-radius: 3px; cursor: pointer; }
+
+/* A refusal, at the part it is about */
+/* What letting go here would do, above the pointer */
+.ham-bench3d-aim {
+  position: absolute;
+  z-index: 6;
+  translate: -50% calc(-100% - 28px);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 18rem;
+  padding: 0.4rem 0.7rem;
+  border-left: 4px solid #4fd766;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.ham-bench3d-aim.is-no { border-left-color: #ba160c; }
+.ham-bench3d-refusal {
+  position: absolute;
+  z-index: 6;
+  top: 5rem;
+  left: 50%;
+  translate: -50% -100%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(24rem, 90%);
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #ba160c;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+/* Where the carried antenna can go */
+.ham-bench3d-places {
+  position: absolute;
+  z-index: 5;
+  bottom: 4rem;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ham-bench3d-places button {
+  padding: 0.45rem 0.9rem;
+  border: 2px solid #ba160c;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f4f5f6;
+  cursor: pointer;
+}
+
+.ham-bench3d-places button:hover,
+.ham-bench3d-places button:focus-visible {
+  background: #ba160c;
+}

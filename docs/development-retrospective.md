@@ -206,7 +206,7 @@ interface CouplerState {
 
 **Always specify accountId** even with a single account—avoids API lookup failures.
 
-**Verify secrets placement**: GitHub environment secrets (production/uat) vs repository-level secrets behave differently.
+**Verify secrets placement**: GitHub environment secrets (production) vs repository-level secrets behave differently.
 
 ---
 

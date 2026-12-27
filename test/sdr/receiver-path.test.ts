@@ -35,12 +35,10 @@ import {
 import { sinad } from '@rftk/demod';
 import { WasmBackend } from '@rftk/dsp-wasm';
 import { FmAudioSource } from '@rftk/signal-synth';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ElasticBuffer } from '../../public/sdr/audio-worklet.js';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const FS = 8_000_000;
 const CENTRE = 146_000_000;
 const SAMPLES = 131_072;
@@ -82,7 +80,8 @@ function rig(vfo: VfoSettings | null): Rig {
     audio: (m) => {
       messages.push(m);
       if (m.type === 'audio') {
-        audio.push(m.samples);
+        // Given away, as the worker does: the sender's array is empty afterwards
+        audio.push(structuredClone(m.samples, { transfer: [m.samples.buffer] }));
       }
     },
     ack: (seq) => acks.push(seq),
@@ -174,6 +173,7 @@ describe('receive path: 8-bit samples to audio', () => {
     expect(r.audio.length).toBe(40);
     expect(r.acks.length).toBe(40);
     const all = r.joined();
+    expect(r.core.channelStatus().audioSamplesSent).toBe(all.length);
     // 131072 samples at 8 MS/s are 819.2 audio samples at 50 kHz
     expect(Math.abs(all.length - (40 * SAMPLES * AUDIO_RATE_HZ) / FS)).toBeLessThan(64);
     // Skip the filters' start-up
@@ -274,7 +274,7 @@ describe('receive path: 8-bit samples to audio', () => {
     const fades = (): number => r.messages.filter((m) => m.type === 'audio' && m.afterBreak).length;
     expect(fades()).toBe(1);
     // The radio's counter says an overrun happened somewhere in the last second: nothing is reset
-    r.run(5, [knownBreak('hardware-overrun', false)]);
+    r.run(5, [knownBreak('source-stall', false)]);
     expect(fades()).toBe(1);
     expect(r.core.stats().indexGaps).toBe(0);
     // A block was refused: the stream jumps here, and the audio is spliced with a fade
@@ -683,36 +683,6 @@ describe('BreakLedger', () => {
     expect(l.takeForBlock(1000n)[0]).toMatchObject({ cause: 'retune', fromHz: 100e6, toHz: 104e6, positionKnown: true, firstSample: '1000' });
     expect(l.counts.retune).toBe(1);
   });
-  it('gives a hardware overrun the interval it must lie in, an upper bound on its size, and no position', () => {
-    const { l, tick } = ledger();
-    l.takeForBlock(0n);
-    l.pollMark(8_000_000n);
-    tick(1000);
-    l.pollMark(16_000_000n);
-    tick(1000);
-    l.pollMark(24_000_000n);
-    tick(5);
-    const d = l.hardwareOverrun(2, 3072, 24_131_072n);
-    expect(d).toMatchObject({
-      cause: 'hardware-overrun',
-      positionKnown: false,
-      // From the poll before the last one: the last may be the very poll that found it
-      firstSample: '16000000',
-      lastSample: '24131072',
-      earliestMs: 2000,
-      latestMs: 3005,
-      lostSamples: 3072,
-      lostSamplesKind: 'upper-bound',
-    });
-    expect(l.counts['hardware-overrun']).toBe(2);
-    // It rides on the next block for the record, without a position
-    expect(l.takeForBlock(24_131_072n).map((x) => [x.cause, x.positionKnown])).toEqual([['hardware-overrun', false]]);
-  });
-  it('says the size is unknown when the radio gives no longest overrun', () => {
-    const { l } = ledger();
-    l.takeForBlock(0n);
-    expect(l.hardwareOverrun(1, null, 10n)).toMatchObject({ lostSamples: null, lostSamplesKind: 'unknown' });
-  });
   it('records a disconnect at once and forgets everything on reset', () => {
     const { l } = ledger();
     l.takeForBlock(0n);
@@ -828,6 +798,73 @@ describe('ElasticBuffer (audio worklet)', () => {
     }
     expect(ended.report(0)).toMatchObject({ underruns: 0, state: 'idle' });
     expect(Math.max(...out.map(Math.abs))).toBe(0);
+  });
+
+  /** Feeds blocks of `blockMs` on the beat, block k late by lateMs(k), and pulls until `seconds`. */
+  function feed(buf: ElasticBuffer, blockMs: number, seconds: number, lateMs: (k: number) => number): void {
+    const out = new Float32Array(QUANTUM);
+    let k = 0;
+    for (let f = 0; f < seconds * OUT; f += QUANTUM) {
+      while (k * blockMs + lateMs(k) <= (f / OUT) * 1000) {
+        buf.push(new Float32Array(Math.round((blockMs / 1000) * AUDIO_RATE_HZ)).fill(0.1), AUDIO_RATE_HZ, false, { arrivedAtMs: k * blockMs, blockMs, atMs: (f / OUT) * 1000 });
+        k++;
+      }
+      buf.pull(out, f);
+    }
+  }
+
+  it('keeps playing when a long block of the simulated USB radio comes most of a block late', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k > 20 && k % 10 === 0 ? 55 : 0));
+    expect(buf.report(0)).toMatchObject({ underruns: 0, overruns: 0, state: 'playing' });
+  });
+
+  it('holds more after a gap, so the same delay is not heard again and again, and forgets it when the stream ends', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    // Short blocks: every second or so, 150 ms of them arrive together
+    feed(buf, 16.384, 40, (k) => (k > 60 && k % 60 < 9 ? (9 - (k % 60)) * 16.384 : 0));
+    const s = buf.report(0);
+    expect(s.underruns).toBeGreaterThan(0);
+    expect(s.underruns).toBeLessThanOrEqual(4);
+    expect(s.targetMs).toBeGreaterThan(65);
+    expect(s.targetMs).toBeLessThanOrEqual(400);
+    buf.flush();
+    buf.pull(new Float32Array(QUANTUM), 0);
+    expect(buf.report(0).targetMs).toBe(65);
+  });
+
+  it('learns from one long wait how much to hold, so the same wait is not heard twice', () => {
+    for (const blockMs of [65.536, 131.072]) {
+      const buf = new ElasticBuffer({ outputRateHz: OUT });
+      const lateMs = blockMs === 65.536 ? 265 : 230;
+      // Each time the late block and those behind it come together
+      feed(buf, blockMs, 60, (k) => (k > 30 && k % 100 < 5 ? Math.max(0, lateMs - (k % 100) * blockMs) : 0));
+      const s = buf.report(0);
+      expect(s.underruns).toBe(1);
+      expect(s.overruns).toBe(0);
+      expect(s.targetMs).toBeGreaterThan(330);
+      expect(s.targetMs).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it('keeps the blocks around a gap, with the late one last', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k >= 100 && k < 104 ? 265 - (k - 100) * 65.536 : 0));
+    const { incidents } = buf.report(0);
+    expect(incidents).toHaveLength(1);
+    expect(incidents[0].kind).toBe('dry');
+    const [before, late] = incidents[0].blocks.slice(-2);
+    expect(late.atMs - before.atMs).toBeGreaterThan(300);
+  });
+
+  it('gives the added delay back after minutes without a long wait', () => {
+    const buf = new ElasticBuffer({ outputRateHz: OUT });
+    feed(buf, 65.536, 20, (k) => (k >= 100 && k < 104 ? 265 - (k - 100) * 65.536 : 0));
+    const learned = buf.holdMs;
+    feed(buf, 65.536, 100, () => 0);
+    expect(buf.holdMs).toBe(learned);
+    feed(buf, 65.536, 300, () => 0);
+    expect(buf.holdMs).toBeLessThan(learned - 50);
   });
 
   it('trims back to the target, and counts it, when far too much arrives at once', () => {

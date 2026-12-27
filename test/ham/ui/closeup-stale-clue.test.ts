@@ -16,7 +16,7 @@ describe('Close-up note after the meter locates a fault', () => {
     document.body.innerHTML = '<div id="canvas-content"></div>';
     const h = harness(structuredClone(hamTechS02Data.settings.hamStation) as never);
     const tab = new HamStationTab(h.m, 'canvas-content');
-    q('ham-bench-dev-board').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    tab.pick({ kind: 'device', id: 'board' });
     q('ham-conn-board-inspect').click();
     expect(q('ham-conn-board-clue').textContent).toContain('covers are sealed');
     h.advance(2);

@@ -91,6 +91,8 @@ const networksSheet: Worksheet = {
 
 export const s09Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
+  outside3d: ['mob-ant'],
   pauseOnQuiz: true,
   seed: 109,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
@@ -146,13 +148,40 @@ export const s09Station: HamStationConfig = {
     },
   ],
   hints: {
-    'trace-connections':
-      'Trace one direction at a time: receive audio goes radio to interface to computer, transmit audio goes the other way, and the keying line starts the transmitter.',
-    'fix-receive-input': 'The radio is hearing the node. Open the packet audio settings and check which sound input the software is listening to.',
-    'set-transmit-audio': 'Send a short unconnected test frame. If a chime goes out or the level is far from the middle, the frame is spoiled before it leaves the radio.',
-    'enter-identity': 'The node only answers frames addressed to it. Check your call sign, the destination and the path against the exercise card.',
-    'connect-and-send': 'A connection request comes first. Then send the message and wait for the far station to acknowledge it.',
-    'recover-lost-frame': 'When a frame is lost the software retries after a timeout. Wait for the retry rather than sending again.',
-    'compare-networks': 'Unconnected frames get no reply, and Internet links add no privileges. Use the reference page.',
+    'trace-connections': [
+      'Click the USB audio and PTT interface and the cables on both sides of it, and choose Look closely.',
+      'Trace one direction at a time. Received sound goes from the radio to the computer, and sound to transmit goes the other way.',
+      'Then open the trace worksheet in the Logbook, under Worksheets. One line carries no sound: it only tells the radio when to transmit.',
+    ],
+    'fix-receive-input': [
+      'Click the laptop and choose Run Packet terminal. The radio hears the node, but the software shows nothing.',
+      'The Interface settings card in the Reference cards names the right sound device. Compare it with Input device in the terminal.',
+      'Set Input device to the radio interface. A laptop microphone hears the room, not the radio. Then wait for the next beacon in the frame log.',
+    ],
+    'set-transmit-audio': [
+      'In the Packet terminal, look at Output device and at where the system sounds go. Both are on the Interface settings card.',
+      'Send the sound to the radio interface and the system sounds to the laptop speakers. Otherwise a chime goes out on the air.',
+      'Set the level near the middle, between 4 and 6, and press Send test frame. A level that is too high distorts the frame.',
+    ],
+    'enter-identity': [
+      'The Exercise card in the Reference cards has the three entries you need: your call sign, the destination and the path.',
+      'Type them into My call sign, Destination and Digipeater path in the Packet terminal, then press Save station.',
+      'The node answers only frames that are addressed to it, so check each letter and number against the card.',
+    ],
+    'connect-and-send': [
+      'A connection comes before the message. Press Connect in the Packet terminal and wait until the frame log shows the answer.',
+      'Then type the message from the Exercise card and press Send.',
+      'Sent does not mean delivered. Wait until the Delivery line shows that the far station has acknowledged it.',
+    ],
+    'recover-lost-frame': [
+      'Press Corrupt next frame (test) in the Packet terminal, then send another message.',
+      'Watch the frame log and leave the keyboard alone. The far station does not answer a frame that it could not read.',
+      'The software waits, then sends the same frame again by itself. Look for the second copy and its acknowledgement.',
+    ],
+    'compare-networks': [
+      'Open the networks worksheet in the Logbook, under Worksheets. The frame log on the laptop helps with the first question.',
+      'Compare what you sent. The test frame got no reply, but the message on the connection did.',
+      'For the gateway question, ask who controls the transmitter. The rules for your license are about what goes out on the air.',
+    ],
   },
 };

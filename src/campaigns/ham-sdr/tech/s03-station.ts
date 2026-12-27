@@ -94,6 +94,7 @@ const conn = (id: string, a: [string, string], b: [string, string]): HamConnecti
 
 export const s03Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 103,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
@@ -173,7 +174,7 @@ export const s03Station: HamStationConfig = {
   worksheets: [privilegesSheet, exposureSheet],
   hints: {
     'confirm-station-privileges': [
-      'Open the Technician privilege card on the bench, then the privileges worksheet in Notebook. The card has what you need.',
+      'Open the Technician privilege card on the bench, then the privileges worksheet in the Logbook. The card has what you need.',
       'Read each line of the card against the worksheet question. Frequency range, power and identification each have their own line.',
     ],
     'check-power-connection': [
@@ -181,7 +182,7 @@ export const s03Station: HamStationConfig = {
       'The clue says the battery pack is not seated. Click the battery pack connection on the handheld and press Tighten, then check the antenna is on.',
     ],
     'review-antenna-clearance': [
-      'Open the exposure worksheet in Notebook. The questions are about how you hold the radio and where its antenna sits.',
+      'Open the exposure worksheet in the Logbook. The questions are about how you hold the radio and where its antenna sits.',
       'Think about the distance between the antenna and your head, and which choice puts the antenna farther from you.',
     ],
     'listen-before-calling': [

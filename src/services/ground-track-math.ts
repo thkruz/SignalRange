@@ -59,11 +59,19 @@ export function subsolarPoint(date: Date): LonLat {
   return { lon: normLon(ra - gmst), lat: dec };
 }
 
+/** Sine of the sun's geometric elevation at a point */
+function sinSunElevation(point: LonLat, subsolar: LonLat): number {
+  return Math.sin(point.lat * DEG) * Math.sin(subsolar.lat * DEG) + Math.cos(point.lat * DEG) * Math.cos(subsolar.lat * DEG) * Math.cos((point.lon - subsolar.lon) * DEG);
+}
+
 /** True when the point is on the night side (sun below the geometric horizon). */
 export function isNight(point: LonLat, subsolar: LonLat): boolean {
-  const cosC = Math.sin(point.lat * DEG) * Math.sin(subsolar.lat * DEG) + Math.cos(point.lat * DEG) * Math.cos(subsolar.lat * DEG) * Math.cos((point.lon - subsolar.lon) * DEG);
+  return sinSunElevation(point, subsolar) < 0;
+}
 
-  return cosC < 0;
+/** The sun's geometric elevation above the horizon at a point, degrees (negative at night) */
+export function sunElevationDeg(point: LonLat, date: Date): number {
+  return Math.asin(Math.max(-1, Math.min(1, sinSunElevation(point, subsolarPoint(date))))) / DEG;
 }
 
 /**

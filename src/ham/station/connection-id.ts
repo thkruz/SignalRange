@@ -24,6 +24,8 @@ const CHAIN_RANK: Partial<Record<HamDeviceKind, number>> = {
   antenna: 4,
   'dummy-load': 4,
   'cal-load': 4,
+  termination: 4,
+  attenuator: 3,
 };
 const OTHER_RANK = 5;
 

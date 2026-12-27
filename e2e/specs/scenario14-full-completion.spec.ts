@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
@@ -326,10 +326,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'click-tab':
       await missionControlPage.selectTab(objective.tabId!);
-      // Observation-gated conditions latch only after the default dwell on
-      // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
-      // reset the read and strand the objective.
-      await simAdvance(page, 3000);
+      await finishReading(page, objective.id);
       break;
 
     case 'toggle-switch':

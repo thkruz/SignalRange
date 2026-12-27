@@ -1,30 +1,18 @@
 /// <reference lib="webworker" />
 /**
- * I/O worker of the receiver engine: owns the radio and hands sample blocks to the DSP worker.
- * Receive only. The HackRF driver refuses every request outside its receive set.
+ * I/O worker of the receiver engine: runs the simulated receiver (or the test signal) and hands its sample blocks to the
+ * DSP worker. Receive only.
  */
-import type { DspError, IqFrame } from '@rftk/dsp-types';
-import { type HackrfContinuity, HackrfWebusbSource, type UsbDeviceLike } from '@rftk/iq-hackrf';
-import { RtlsdrWebusbSource } from '@rftk/iq-rtlsdr';
-import { biasTeeStatusOf } from './bias-tee';
+import type { IqFrame } from '@rftk/dsp-types';
 import { BreakLedger } from './breaks';
 import { type TestTone, testSignalBlock, testSignalTones } from './engine-math';
 import { snapGains } from './gains';
-import {
-  type BlockAck,
-  type BlockMessage,
-  clampRxCentreHz,
-  type EngineConfig,
-  type IoCommand,
-  type IoContinuity,
-  type IoEvent,
-  MAX_BLOCKS_WAITING,
-  type SourceInfo,
-} from './protocol';
-import { clampSampleRate, clampTuning, nearestTunerGainDb, type RadioKind, radioIdentity, usbIdsFor } from './radio-kinds';
+import { type BlockAck, type BlockMessage, clampRxCentreHz, type EngineConfig, type IoCommand, type IoContinuity, type IoEvent, MAX_BLOCKS_WAITING } from './protocol';
+import { clampSampleRate, clampTuning, nearestTunerGainDb } from './radio-kinds';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from './sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeClip, type ProgrammeTracks } from './sim/sim-programme';
 import { type BuilderWorkerLike, ProgrammeBuilderClient } from './sim/sim-programme-builder';
+import { SIM_HACKRF_LABEL, SimulatedHackrfSource } from './sim/simulated-hackrf';
 import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from './sim/simulated-rtlsdr';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -32,19 +20,11 @@ const post = (e: IoEvent): void => ctx.postMessage(e);
 const STATUS_MS = 500;
 const epochMs = (): number => performance.timeOrigin + performance.now();
 const ledger = new BreakLedger(epochMs);
-/** Counter readings seen so far, to notice a new one. */
-let counterReadsSeen = 0;
-let overrunsSeen = 0;
-
-type UsbDevice = UsbDeviceLike & { vendorId: number; productId: number };
-interface UsbLike {
-  getDevices(): Promise<UsbDevice[]>;
-}
-const usb = (): UsbLike | null => (navigator as unknown as { usb?: UsbLike }).usb ?? null;
 
 let dspPort: MessagePort | null = null;
 let config: EngineConfig | null = null;
-let hackrf: HackrfWebusbSource | RtlsdrWebusbSource | SimulatedRtlsdrSource | null = null;
+/** The simulated receiver while one runs; null for the test signal. */
+let radio: SimulatedRtlsdrSource | null = null;
 /** Programme audio for the simulated radio, and the station tracks built from it (built once, on the first start). */
 let simClip: ProgrammeClip | null = null;
 let simTracks: ProgrammeTracks | null = null;
@@ -117,8 +97,6 @@ function resetCounters(): void {
   windowValues = 0;
   fullScaleFraction = null;
   nextIndex = 0n;
-  counterReadsSeen = 0;
-  overrunsSeen = 0;
   ledger.reset();
 }
 
@@ -142,7 +120,7 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
   }
   lastAt = now;
   if (config?.source === 'rtlsdr') {
-    // Overload on the RTL-SDR: unsigned 8-bit values at either rail (0 or 255)
+    // Overload on the USB SDR: unsigned 8-bit values at either rail (0 or 255)
     const raw = new Uint8Array(buffer, byteOffset, bytes);
     let full = 0;
     for (let i = 0; i < raw.length; i++) {
@@ -182,9 +160,6 @@ function sendBlock(buffer: ArrayBuffer, byteOffset: number, bytes: number, start
 }
 
 function continuity(): IoContinuity {
-  // The RTL-SDR driver reports the same fields without the HackRF's device counters
-  const c = hackrf?.continuity as Partial<HackrfContinuity> | undefined;
-
   return {
     samplesDelivered: delivered.toString(),
     applicationLostSamples: refusedSamples.toString(),
@@ -193,25 +168,22 @@ function continuity(): IoContinuity {
     maxBlocksWaiting: maxWaiting,
     elapsedMs: lastAt - firstAt,
     samplesSinceFirst,
-    transfers: c?.transfers ?? 0,
-    transportFailures: c?.transportFailures ?? 0,
-    shortTransfers: c?.shortTransfers ?? 0,
-    countersSupported: c?.countersSupported ?? null,
-    deviceOverrunEvents: c?.deviceOverrunEvents ?? null,
-    deviceLongestOverrunBytes: c?.deviceLongestOverrunBytes ?? null,
-    deviceSentMinusHostBytes: c?.deviceSentMinusHostBytes ?? null,
-    deviceError: c?.deviceError ?? null,
-    counterReadFailures: c?.counterReadFailures ?? 0,
     fullScaleFraction,
-    simCost: hackrf instanceof SimulatedRtlsdrSource && hackrf.cost.blocks > 0 ? simCost(hackrf) : null,
+    simCost: radio && radio.cost.blocks > 0 ? simCost(radio) : null,
     breaks: ledger.counts,
   };
 }
 
-function simCost(s: SimulatedRtlsdrSource): { sceneMs: number; frontendMs: number; blockMs: number } {
+function simCost(s: SimulatedRtlsdrSource): { sceneMs: number; frontendMs: number; blockMs: number; recentMs: number; slow: boolean } {
   const n = s.cost.blocks;
 
-  return { sceneMs: s.cost.sceneMs / n, frontendMs: s.cost.frontendMs / n, blockMs: config ? (config.transferBytes / 2 / config.sampleRateHz) * 1000 : 0 };
+  return {
+    sceneMs: s.cost.sceneMs / n,
+    frontendMs: s.cost.frontendMs / n,
+    blockMs: config ? (config.transferBytes / 2 / config.sampleRateHz) * 1000 : 0,
+    recentMs: s.cost.recentMs,
+    slow: s.behind(),
+  };
 }
 
 function resetDsp(c: EngineConfig, newSession: boolean): void {
@@ -231,19 +203,6 @@ function endDsp(): void {
 }
 
 // ---- sources -----------------------------------------------------------------------------------------------------
-/** The radio of this kind the page has been allowed to use. With a serial, only that one (a KerberosSDR shows four). */
-async function findRadio(kind: RadioKind, serial?: string): Promise<UsbDeviceLike | null> {
-  const u = usb();
-  if (!u) {
-    return null;
-  }
-  const devices = await u.getDevices();
-  const ids = usbIdsFor(kind);
-  const ofKind = devices.filter((d) => ids.some((i) => i.vendorId === d.vendorId && i.productId === d.productId));
-
-  return (serial ? ofKind.find((d) => d.serialNumber === serial) : ofKind[0]) ?? null;
-}
-
 async function fail(message: string): Promise<void> {
   if (!running) {
     return;
@@ -253,102 +212,17 @@ async function fail(message: string): Promise<void> {
   endDsp();
   post({ type: 'discontinuity', discontinuity: ledger.immediate('disconnect', nextIndex, `The stream stopped: ${message}`) });
   const last = continuity();
-  const source = hackrf;
-  hackrf = null;
-  try {
-    await source?.dispose();
-  } catch {
-    /* the radio may already be gone */
-  }
-  let deviceGone = false;
-  if ((config?.source === 'hackrf' || config?.source === 'rtlsdr') && !config.simulated) {
-    try {
-      deviceGone = (await findRadio(config.source, config.deviceSerial)) === null;
-    } catch {
-      deviceGone = true;
-    }
-  }
-  post({ type: 'failed', message, deviceGone, continuity: last });
+  const source = radio;
+  radio = null;
+  await source?.dispose().catch(() => undefined);
+  post({ type: 'failed', message, continuity: last });
 }
 
-/** Turns what the driver reports with a frame into break records. */
-function noteDriverEvents(source: HackrfWebusbSource | RtlsdrWebusbSource | SimulatedRtlsdrSource, f: IqFrame): void {
-  const c = source.continuity as Partial<HackrfContinuity>;
-  if ((c.counterReads ?? 0) !== counterReadsSeen) {
-    counterReadsSeen = c.counterReads ?? 0;
-    ledger.pollMark(f.startSample);
-  }
-  const overruns = c.deviceOverrunEvents ?? 0;
-  if (overruns > overrunsSeen) {
-    ledger.hardwareOverrun(overruns - overrunsSeen, c.deviceLongestOverrunBytes ?? null, f.startSample);
-    overrunsSeen = overruns;
-  }
-  for (const e of f.events ?? []) {
-    if (e.kind === 'loss' && e.cause !== 'overrun') {
-      // The radio's own overruns are taken from its counters above. Anything else is a fault on the way here.
-      ledger.atNextBlock('transport', {
-        lostSamples: e.count === 'known' ? Number(e.lostSamples) : null,
-        lostSamplesKind: e.count === 'known' ? 'exact' : 'unknown',
-        detail: e.cause === 'usb-drop' ? 'A USB transfer failed or came back short.' : 'The driver reported a loss it could not explain.',
-      });
-    } else if (e.kind === 'rate-change') {
-      ledger.atNextBlock('rate-change', { lostSamples: 0, lostSamplesKind: 'none', detail: `The sample rate changed to ${e.sampleRateHz} Hz.` });
-    }
-  }
-}
-
-async function startHackrf(c: EngineConfig): Promise<void> {
-  const device = await findRadio('hackrf');
-  if (!device) {
-    throw new Error(usb() ? 'No HackRF is available to this page. Connect it and allow it in the browser.' : 'This browser cannot reach USB radios from a worker.');
-  }
-  const source = new HackrfWebusbSource(device, {
-    centerFrequencyHz: c.centerFrequencyHz,
-    sampleRateHz: c.sampleRateHz,
-    lnaGainDb: c.lnaGainDb,
-    vgaGainDb: c.vgaGainDb,
-    transferBytes: c.transferBytes,
-    transfersInFlight: c.transfersInFlight,
-    counterPollMs: 1000,
-  });
-  hackrf = source;
-  await source.start({
-    get pressure() {
-      return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
-    },
-    whenReady: async () => {},
-    fail: (e: DspError) => void fail(e.message),
-    push: (f: IqFrame) => {
-      const view = f.data as Int8Array;
-      noteDriverEvents(source, f);
-      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
-
-      return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
-    },
-  });
-  const hw = source.info.hardware as Record<string, unknown>;
-  post({
-    type: 'started',
-    info: {
-      label: source.info.label ?? 'HackRF One',
-      ...(typeof hw.board === 'string' ? { board: hw.board } : {}),
-      ...(typeof hw.firmware === 'string' ? { firmware: hw.firmware } : {}),
-      sampleRateHz: c.sampleRateHz,
-      centerFrequencyHz: c.centerFrequencyHz,
-    },
-  });
-}
-
-/** The simulated RTL-SDR Blog V3: virtual stations through the rftk front-end model, on this computer's clock. */
 /** Antenna terms for the simulated stations, kept from before the source exists and for a restart. */
 let simTerms: Record<string, number> | null = null;
 
-/** The antenna-power status a driver reported, as the fields of the 'started' message */
-function biasTeeFields(hardware: unknown): Partial<SourceInfo> {
-  return biasTeeStatusOf(hardware) ?? {};
-}
-
-async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void> {
+/** The simulated receiver: virtual stations through the front-end model, on this computer's clock. */
+async function startSimulatedRadio(c: EngineConfig, { seed, scene, ppm }: NonNullable<EngineConfig['simulated']>): Promise<void> {
   if (!simClip) {
     throw new Error('The simulated radio has no programme audio yet.');
   }
@@ -357,21 +231,26 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
     simBuilder?.dispose();
     simBuilder = makeSimBuilder(simTracks, simClip);
   }
-  const source = new SimulatedRtlsdrSource({
+  const options = {
     centerFrequencyHz: c.centerFrequencyHz,
     sampleRateHz: c.sampleRateHz,
-    tunerGainDb: c.tunerGainDb ?? 'auto',
+    ppmCorrection: ppm ?? 0,
     transferBytes: c.transferBytes,
     seed,
-    scene: SANDBOX_SCENE,
+    scene: scene?.stations ?? SANDBOX_SCENE,
+    ambient: scene?.ambient !== false,
     tracks: simTracks,
     ...(simBuilder ? { builder: simBuilder } : {}),
     // Each listening session starts the stations at a different point of their programmes
     sessionStart: Math.floor(Date.now() / 1000),
     onStall: (skipped) =>
       ledger.atNextBlock('source-stall', { lostSamples: skipped, lostSamplesKind: 'exact', detail: `The simulated radio fell behind its clock and skipped ${skipped} samples.` }),
-  });
-  hackrf = source;
+  };
+  const source =
+    c.source === 'hackrf'
+      ? new SimulatedHackrfSource({ ...options, lnaDb: c.lnaGainDb, vgaDb: c.vgaGainDb })
+      : new SimulatedRtlsdrSource({ ...options, tunerGainDb: c.tunerGainDb ?? 'auto' });
+  radio = source;
   if (simTerms) {
     source.scene.setStationTerms(simTerms);
   }
@@ -379,11 +258,8 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
     get pressure() {
       return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
     },
-    whenReady: async () => {},
-    fail: (e: DspError) => void fail(e.message),
     push: (f: IqFrame) => {
-      const view = f.data as Uint8Array;
-      noteDriverEvents(source, f);
+      const view = f.data as Uint8Array | Int8Array;
       const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
 
       return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
@@ -391,56 +267,15 @@ async function startSimulatedRtlsdr(c: EngineConfig, seed: number): Promise<void
   });
   post({
     type: 'started',
-    info: { label: SIM_RADIO_LABEL, ...biasTeeFields(source.info.hardware), sampleRateHz: c.sampleRateHz, centerFrequencyHz: c.centerFrequencyHz },
+    info: {
+      label: c.source === 'hackrf' ? SIM_HACKRF_LABEL : SIM_RADIO_LABEL,
+      sampleRateHz: c.sampleRateHz,
+      centerFrequencyHz: c.centerFrequencyHz,
+    },
   });
 }
 
-async function startRtlsdr(c: EngineConfig): Promise<void> {
-  if (c.simulated) {
-    await startSimulatedRtlsdr(c, c.simulated.seed);
-
-    return;
-  }
-  const device = await findRadio('rtlsdr', c.deviceSerial);
-  if (!device) {
-    throw new Error(
-      usb()
-        ? `No ${c.deviceSerial ? `RTL-SDR with serial ${c.deviceSerial}` : 'RTL-SDR'} is available to this page. Connect it and allow it in the browser.`
-        : 'This browser cannot reach USB radios from a worker.'
-    );
-  }
-  const rate = c.sampleRateHz;
-  const centre = c.centerFrequencyHz;
-  const source = new RtlsdrWebusbSource(device, {
-    centerFrequencyHz: centre,
-    sampleRateHz: rate,
-    tunerGainDb: c.tunerGainDb ?? 'auto',
-    ppm: c.ppm ?? 0,
-    transferBytes: c.transferBytes,
-    transfersInFlight: c.transfersInFlight,
-  });
-  hackrf = source;
-  await source.start({
-    get pressure() {
-      return waiting() >= MAX_BLOCKS_WAITING ? ('full' as const) : ('ok' as const);
-    },
-    whenReady: async () => {},
-    fail: (e: DspError) => void fail(e.message),
-    push: (f: IqFrame) => {
-      const view = f.data as Uint8Array;
-      noteDriverEvents(source, f);
-      const ok = sendBlock(view.buffer as ArrayBuffer, view.byteOffset, f.count * 2, f.startSample);
-
-      return { accepted: ok ? f.count : 0, droppedSamples: ok ? 0n : BigInt(f.count) };
-    },
-  });
-  post({
-    type: 'started',
-    info: { label: radioIdentity(device, 'rtlsdr'), ...biasTeeFields(source.info.hardware), sampleRateHz: rate, centerFrequencyHz: centre },
-  });
-}
-
-/** Built-in signal source, paced by this computer's clock. Used for checks that must run without a radio. */
+/** Built-in signal source, paced by this computer's clock. Used for checks that must run without the simulated receiver. */
 function startTestSignal(c: EngineConfig): void {
   const samples = c.transferBytes >> 1;
   testTones = testSignalTones(c.testReferenceHz ?? c.centerFrequencyHz, c.sampleRateHz);
@@ -488,10 +323,9 @@ async function start(requested: EngineConfig): Promise<void> {
   if (running) {
     await stop(false);
   }
-  // Whatever the page sent, the radio only ever gets legal receive gains
+  // Whatever the page sent, the receiver only ever gets legal receive gains
   const g = snapGains({ lnaDb: requested.lnaGainDb, vgaDb: requested.vgaGainDb });
-  // A radio refuses a centre or rate outside its range: held to it here, so that a start never fails on the number.
-  // The DSP is told the corrected values.
+  // The centre and rate are held to the receiver's range. The DSP is told the corrected values.
   const c: EngineConfig = {
     ...requested,
     lnaGainDb: g.lnaDb,
@@ -506,12 +340,12 @@ async function start(requested: EngineConfig): Promise<void> {
   resetDsp(c, true);
   running = true;
   try {
-    if (c.source === 'hackrf') {
-      await startHackrf(c);
-    } else if (c.source === 'rtlsdr') {
-      await startRtlsdr(c);
-    } else {
+    if (c.source === 'test-signal') {
       startTestSignal(c);
+    } else if (c.simulated) {
+      await startSimulatedRadio(c, c.simulated);
+    } else {
+      throw new Error('The receiver was started without its simulated radio.');
     }
     statusTimer = setInterval(() => {
       if (windowValues > 0) {
@@ -540,21 +374,11 @@ async function stop(report: boolean): Promise<void> {
   running = false;
   stopTimers();
   endDsp();
-  const source = hackrf;
-  try {
-    // stop() drains the reads in flight and takes the final counter reading; dispose() then closes the device so
-    // other programs can use the radio
-    await source?.stop();
-  } catch {
-    /* carry on to release */
-  }
+  const source = radio;
+  await source?.stop().catch(() => undefined);
   const last = continuity();
-  hackrf = null;
-  try {
-    await source?.dispose();
-  } catch {
-    /* the radio may already be gone */
-  }
+  radio = null;
+  await source?.dispose().catch(() => undefined);
   if (report) {
     post({ type: 'stopped', continuity: last });
   }
@@ -564,7 +388,7 @@ async function retune(requestedHz: number): Promise<void> {
   if (!running || !config) {
     return;
   }
-  // A real radio refuses a centre outside its range, and a refused retune would end the session: clamp instead
+  // The centre is held to the receiver's range
   let hz = config.source === 'hackrf' ? clampRxCentreHz(requestedHz) : requestedHz;
   const fromHz = config.centerFrequencyHz;
   if (config.source === 'rtlsdr') {
@@ -572,8 +396,8 @@ async function retune(requestedHz: number): Promise<void> {
   }
   config.centerFrequencyHz = hz;
   ledger.atNextBlock('retune', { lostSamples: 0, lostSamplesKind: 'none', fromHz, toHz: hz, detail: `The hardware was retuned from ${fromHz} Hz to ${hz} Hz.` });
-  if (hackrf) {
-    await hackrf.retune(hz);
+  if (radio) {
+    await radio.retune(hz);
   } else {
     // The test carriers stay at their frequencies: only the receiver moved
     testTemplate = testSignalBlock(config.transferBytes >> 1, config.sampleRateHz, hz, testTones);
@@ -619,19 +443,18 @@ ctx.onmessage = (ev: MessageEvent<IoCommand>) => {
         const g = snapGains({ lnaDb: m.lnaGainDb, vgaDb: m.vgaGainDb }, { lnaDb: config.lnaGainDb, vgaDb: config.vgaGainDb });
         config.lnaGainDb = g.lnaDb;
         config.vgaGainDb = g.vgaDb;
-        if (hackrf instanceof HackrfWebusbSource) {
-          await hackrf.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
+        if (radio instanceof SimulatedHackrfSource) {
+          await radio.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
         }
       } else if (m.type === 'station-terms') {
         simTerms = m.terms;
-        if (hackrf instanceof SimulatedRtlsdrSource) {
-          hackrf.scene.setStationTerms(m.terms);
-        }
+        radio?.scene.setStationTerms(m.terms);
+      } else if (m.type === 'sim-ppm') {
+        if (config?.simulated) config.simulated = { ...config.simulated, ppm: m.ppm };
+        radio?.setPpmCorrection(m.ppm);
       } else if (m.type === 'tuner-gain' && running && config) {
         config.tunerGainDb = m.tunerGainDb;
-        if (hackrf instanceof RtlsdrWebusbSource || hackrf instanceof SimulatedRtlsdrSource) {
-          await hackrf.setGain({ tunerGainDb: m.tunerGainDb === 'auto' ? 'auto' : nearestTunerGainDb(m.tunerGainDb) });
-        }
+        await radio?.setGain({ tunerGainDb: m.tunerGainDb === 'auto' ? 'auto' : nearestTunerGainDb(m.tunerGainDb) });
       }
     })
     .catch((e: unknown) => fail(e instanceof Error ? e.message : String(e)));

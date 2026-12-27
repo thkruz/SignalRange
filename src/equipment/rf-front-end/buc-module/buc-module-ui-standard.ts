@@ -25,10 +25,19 @@ export class BUCModuleUIStandard extends BUCModuleCore {
     const muteSwitch = ToggleSwitch.create(`${tempId}-mute`, state.isMuted, false);
 
     // Initialize LO knob (callback will be wired through base class event system)
-    const loKnob = RotaryKnob.create(`${tempId}-lo-knob`, state.loFrequency, 5850, 6425, 10, (value: number) => {
-      // Direct state update - will be synced through event callback
-      state.loFrequency = value as any;
-    });
+    const loKnob = RotaryKnob.create(
+      `${tempId}-lo-knob`,
+      state.loFrequency,
+      5850,
+      6425,
+      10,
+      (value: number) => {
+        // Direct state update - will be synced through event callback
+        state.loFrequency = value as any;
+      },
+      undefined,
+      { label: 'BUC local oscillator frequency', unit: 'MHz' }
+    );
 
     const loopbackSwitch = ToggleSwitch.create(`${tempId}-loopback`, state.isLoopback, false);
 
@@ -42,7 +51,7 @@ export class BUCModuleUIStandard extends BUCModuleCore {
 
     // Create common UI components using base class methods
     this.createPowerSwitch();
-    this.createGainKnob(0, 70, 1);
+    this.createGainKnob('BUC gain', 0, 70, 1);
 
     this.helpBtn_ = HelpButton.create(
       `buc-help-${rfFrontEnd.state.uuid}`,

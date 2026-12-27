@@ -223,9 +223,9 @@ export const signalHunterScenario3Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Team lead: "Give me the site." What do you hand him?',
             options: [
-              'A 95% ellipse and its centre, the carrier’s cadence so his DF kit knows when to listen, and a standing instruction: call in if the carrier stops before he arrives',
-              'The centre coordinates - the ellipse is a statistical nicety and the team needs a point to drive to',
-              'The centre coordinates plus 25 km in every direction, since that is the accuracy the cell asked for',
+              'A 95% ellipse and its center, the carrier’s cadence so his DF kit knows when to listen, and a standing instruction: call in if the carrier stops before he arrives',
+              'The center coordinates - the ellipse is a statistical nicety and the team needs a point to drive to',
+              'The center coordinates plus 25 km in every direction, since that is the accuracy the cell asked for',
               'A hold: six captures is not enough to send a team anywhere',
             ],
             correctIndex: 0,
@@ -363,7 +363,7 @@ export const signalHunterScenario3Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Logged. Two fixes on the same pair, eighty kilometres apart, with the same cadence on two frequencies and a silence between them that began as the team closed in: that is one emitter that moved and knew why it was moving. The cadence carried over is what ties the two carriers to one operator.',
+              'Logged. Two fixes on the same pair, eighty kilometers apart, with the same cadence on two frequencies and a silence between them that began as the team closed in: that is one emitter that moved and knew why it was moving. The cadence carried over is what ties the two carriers to one operator.',
             pointPenalty: 5,
             documentLine: 'Mobility: MOBILE - retuned 6018 -> 6001 MHz, displaced ~80 km SW between fixes, cadence unchanged (36/84), went silent with field team inbound.',
             documentSection: 'Mobility',
@@ -384,7 +384,7 @@ export const signalHunterScenario3Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Logged. One current fix with its time; one historical fix with its time. A report that keeps both, labelled, is the one that lets the next shift see the emitter’s track instead of a single stale point.',
+              'Logged. One current fix with its time; one historical fix with its time. A report that keeps both, labeled, is the one that lets the next shift see the emitter’s track instead of a single stale point.',
             pointPenalty: 5,
             documentLine: 'Fix 2 (6001 MHz / 1374 IF) current - ellipse to field team; Fix 1 retained as last-known with time of loss.',
             documentSection: 'Fix 2',

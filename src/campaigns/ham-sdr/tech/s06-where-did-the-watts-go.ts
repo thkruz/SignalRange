@@ -10,7 +10,7 @@ import { S06_FAULT_ID, s06Station } from './s06-station';
  * Fixtures (see s06-station.ts and the S6 mission brief):
  * - Mobile radio at 25 W on 146.550 FM, reaching the SWR meter through a 1 m reference lead.
  * - The 15 m outdoor feed line is crushed: SWR about 3 on the antenna, and the same with a dummy
- *   load at its far end. A centre-to-shield DC test (powered off, both ends disconnected) reads about 40 ohms.
+ *   load at its far end. A center-to-shield DC test (powered off, both ends disconnected) reads about 40 ohms.
  * - Into a dummy load directly from the meter, SWR is about 1.0, which clears the radio.
  * - Installing the spare coax clears the fault; the player reconnects the meter and antenna to it.
  * - Short test keys only (holdS 2 to 4 s), never a sustained transmission into the fault.
@@ -18,7 +18,7 @@ import { S06_FAULT_ID, s06Station } from './s06-station';
 export const hamTechS06Data: ScenarioData = {
   id: 'ham-tech-s06',
   url: 'ham-sdr/scenarios/ham-tech-s06',
-  imageUrl: 'home-sdr/6/card.png',
+  imageUrl: 'home-sdr/cards/s06.webp',
   number: 6,
   title: 'Where Did the Watts Go?',
   subtitle: 'Split the path, test each section, then replace the part that failed',
@@ -36,6 +36,7 @@ export const hamTechS06Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'fault-baseline',
+        nice: ['T0431', 'T1611'],
         title: 'Record the Fault Baseline',
         description: 'With the antenna connected, key the radio briefly for a test and read the SWR meter while keyed. Release the key right after the reading.',
         points: 10,
@@ -48,6 +49,7 @@ export const hamTechS06Data: ScenarioData = {
       },
       {
         id: 'test-radio-locally',
+        nice: ['T0237', 'S0672'],
         title: 'Test the Radio Locally',
         description: 'Power the radio off, move the meter output to the dummy load, power on and take a short reading. A good load reading clears the radio.',
         points: 15,
@@ -58,6 +60,7 @@ export const hamTechS06Data: ScenarioData = {
       },
       {
         id: 'test-feed-line',
+        nice: ['T0237', 'K0761'],
         title: 'Test the Long Feed Line',
         description:
           'Put the meter back on the long coax and move the dummy load to the far end of that cable using the barrel adapter. Take a short reading with the load in place of the antenna.',
@@ -72,19 +75,21 @@ export const hamTechS06Data: ScenarioData = {
       },
       {
         id: 'inspect-route',
+        nice: ['T1588', 'S0672'],
         title: 'Inspect the Cable Route',
-        description: 'Inspect the long coax and find the damage. Then power the radio off, disconnect both ends of the cable and run the centre-to-shield DC test.',
+        description: 'Inspect the long coax and find the damage. Then power the radio off, disconnect both ends of the cable and run the center-to-shield DC test.',
         points: 20,
         conditions: [
           eventHappened('inspect:long-coax', {}, 'Cable route inspected'),
           measured(
             { instrument: 'multimeter', quantity: 'centre-shield-ohm', placement: { coax: 'long-coax' }, max: 100, current: false },
-            'Centre-to-shield reading is low on the disconnected cable'
+            'Center-to-shield reading is low on the disconnected cable'
           ),
         ],
       },
       {
         id: 'replace-cable',
+        nice: ['T1589', 'T1566', 'S0594'],
         title: 'Replace and Protect the Cable',
         description: 'Install the spare coax in place of the crushed one, then reconnect the meter and the antenna to it. Choose how to protect the new outdoor connection.',
         points: 20,
@@ -99,6 +104,7 @@ export const hamTechS06Data: ScenarioData = {
       },
       {
         id: 'repeat-tests',
+        nice: ['T1092', 'S0889'],
         title: 'Repeat Both Radio Tests',
         description:
           'Repeat the dummy-load test, then the antenna test, using the new coax. When both read well, call Riley on 146.550 and finish a short exchange with your call sign.',

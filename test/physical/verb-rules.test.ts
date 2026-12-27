@@ -37,6 +37,8 @@ const ALL_VERBS: PlantVerb[] = [...OFFERED_VERBS, 'multimeter', 'cable-tester'];
 
 /** Allowed targets per verb as the table ships (frontline plant); group names stand for every connector, cable or non-generator part */
 const ALLOWED: Record<string, string[]> = {
+  unplug: ['connectors'],
+  plugIn: ['connectors'],
   inspect: ['*'],
   feel: ['generator', 'power-station', 'power-strip', 'skylink-router', 'vsat-modem', 'laptop', 'skylink-dish', 'connectors'],
   wiggle: ['connectors', 'cables'],

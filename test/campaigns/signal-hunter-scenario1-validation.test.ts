@@ -12,18 +12,19 @@
  * thresholds are reachable with the configured measurement noise.
  */
 
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { geolocationCampaignData } from '@app/campaigns/nats/campaign-data';
+import { SCENARIOS } from '@app/campaigns/scenario-list';
+import { geolocationCampaignData } from '@app/campaigns/signal-hunter/campaign-data';
 import { signalHunterSandboxData } from '@app/campaigns/signal-hunter/sandbox';
 import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { type GeolocationMeasurement, GeolocationService, greatCircleKm } from '@app/services/geolocation-service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import '../helpers/all-campaigns';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const scenario = signalHunterScenario1Data;
 const settings = scenario.settings;
 const objectives = scenario.objectives ?? [];
@@ -77,10 +78,7 @@ describe('signal-hunter scenario 1: registration and identity', () => {
   });
 
   it('is registered in the global SCENARIOS list', () => {
-    const source = readFileSync(join(repoRoot, 'src', 'scenario-manager.ts'), 'utf8');
-
-    expect(source).toContain("import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';");
-    expect(source.slice(source.indexOf('export const SCENARIOS'))).toContain('signalHunterScenario1Data,');
+    expect(SCENARIOS.filter((s) => s.id === scenario.id)).toEqual([scenario]);
   });
 
   it('uses the campaign id/url/number conventions and a real mission type', () => {
@@ -337,5 +335,5 @@ describe('signal-hunter scenario 1: accuracy targets are achievable', () => {
 
     // Median collection at the stretch count closes inside the stretch threshold
     expect(errors[Math.floor(trials / 2)]).toBeLessThan(maxErrorKm);
-  }, 30_000);
+  });
 });

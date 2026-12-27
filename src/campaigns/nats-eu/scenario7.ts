@@ -42,19 +42,22 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * SAR-2 carrier and the tracker stowed south (az 180) after yesterday's shift.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1440: Assess the validity of source data
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0431: Monitor and maintain system operations
- *   - T1138: Perform system reconfiguration
  *
  * Supporting Codes:
  *   - S0421: Skill in operating network equipment
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** GW-01 as yesterday's shift left it: modem on SAR-2, tracker stowed south. Deep clone, never spread. */
@@ -74,7 +77,7 @@ galwayMovingTarget.receivers![0].modems![0] = {
 export const natsEuScenario7Data: ScenarioData = {
   id: 'nats-eu-scenario7',
   url: 'nats-eu/scenarios/nats-eu-scenario7',
-  imageUrl: 'nats-eu/7/card.png',
+  imageUrl: 'nats-eu/7/card.webp',
   number: 7,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -125,7 +128,7 @@ export const natsEuScenario7Data: ScenarioData = {
         id: 'SAR2-CAM',
         satelliteNoradId: 61702,
         maneuverAtS: 1620,
-        label: 'MERIDIAN-SAR-2 conjunction-avoidance manoeuvre executed 14:12Z',
+        label: 'MERIDIAN-SAR-2 conjunction-avoidance maneuver executed 14:12Z',
         newTle: {
           tle1: '1 61702U 27015A   27074.59201389  .00001000  00000-0  10000-3 0  9993',
           tle2: '2 61702  98.4000  42.0103 0010000  89.9898 288.7888 15.60000000123457',
@@ -181,7 +184,7 @@ export const natsEuScenario7Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Check the dashboard and confirm which alarms are active on GW-01.',
       groundStation: 'GW-01',
@@ -246,7 +249,7 @@ export const natsEuScenario7Data: ScenarioData = {
     },
     {
       id: 'ephemeris-epoch-check',
-      nice: ['K1032', 'T0431'],
+      nice: ['K1032', 'T1440'],
       title: 'Check the Element Sets',
       description: 'Open the Pass Schedule tab, where both birds show current elements with a 14:00 epoch. Be ready to say what would make either set stale.',
       groundStation: 'GW-01',
@@ -267,13 +270,13 @@ export const natsEuScenario7Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Both sets read current on the panel. What makes an element set stale?',
             options: [
-              'A manoeuvre at once, or age - drag and model error grow the along-track error each day until the beam misses',
-              'Only a manoeuvre - without one an element set stays good indefinitely, because the orbit does not change on its own',
+              'A maneuver at once, or age - drag and model error grow the along-track error each day until the beam misses',
+              'Only a maneuver - without one an element set stays good indefinitely, because the orbit does not change on its own',
               'Age alone - any set older than one orbit is stale, because the propagator cannot carry it past a single revolution',
               'A change of ground station - elements are fitted per site, so a set computed for Galway is stale at Shetland',
             ],
             correctIndex: 0,
-            explanation: `Two clocks run on an element set: the calendar, which erodes it slowly as drag and model error add along-track error every day, and the thruster, which breaks it at once. That's why "only a manoeuvre" is wrong, because even a quiet orbit drifts away from its set. Rotterdam distributes a fresh set every few days for the first reason and within minutes for the second.`,
+            explanation: `Two clocks run on an element set: the calendar, which erodes it slowly as drag and model error add along-track error every day, and the thruster, which breaks it at once. That's why "only a maneuver" is wrong, because even a quiet orbit drifts away from its set. Rotterdam distributes a fresh set every few days for the first reason and within minutes for the second.`,
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -284,7 +287,7 @@ export const natsEuScenario7Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description: "Modem 1 is still on yesterday's 1370 MHz SAR-2 carrier. Retune it to 1414 MHz for SAR-1, then center the analyzer on the 1389 MHz beacon with a 2 MHz span.",
       groundStation: 'GW-01',
@@ -300,7 +303,7 @@ export const natsEuScenario7Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1389 MHz',
+          description: 'Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -429,7 +432,7 @@ export const natsEuScenario7Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-the-baseline',
-      nice: ['T1580', 'K0645'],
+      nice: ['K0645'],
       title: 'Log the Baseline',
       description: 'Record the SAR-1 result in the ephemeris log: which element set you flew on, its epoch, and what it delivered.',
       groundStation: 'GW-01',
@@ -464,7 +467,7 @@ export const natsEuScenario7Data: ScenarioData = {
     },
     {
       id: 'retune-for-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description:
         'The burn is due at 14:12, between your passes, and SAR-2 rises at 14:18 from azimuth 130. Retune modem 1 to its 1370 MHz carrier and center the analyzer on its 1397 MHz beacon. Leave the elements alone for now.',
@@ -481,7 +484,7 @@ export const natsEuScenario7Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1397 MHz',
+          description: 'Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -515,7 +518,7 @@ export const natsEuScenario7Data: ScenarioData = {
     // ============================================================
     {
       id: 'stale-acquisition-attempt',
-      nice: ['K1032', 'T0431', 'K0740'],
+      nice: ['K0740', 'T0153', 'T0237'],
       title: 'Attempt SAR-2 on the Old Elements',
       description:
         'Switch to program-track on SAR-2 with the old element set. The pedestal will report LOCKED. Watch RX Analysis as the bird rises: the carrier is there but weak, and it gets weaker as the elevation climbs. Work out what that means before you fix it.',
@@ -570,7 +573,7 @@ export const natsEuScenario7Data: ScenarioData = {
     },
     {
       id: 'load-the-ephemeris',
-      nice: ['T1138', 'K1032', 'T0431'],
+      nice: ['K1032', 'T1440', 'T1567'],
       title: 'Load the Post-Burn Elements',
       description:
         'On the Pass Schedule tab, the SAR-2 entry reads EPHEMERIS STALE. Press Load Updated Ephemeris, and the station recomputes the pass so program-track slews to where the bird actually is.',
@@ -593,7 +596,7 @@ export const natsEuScenario7Data: ScenarioData = {
             question: 'Two element sets for SAR-2, both dated today. What tells you which one describes the orbit the bird is in now?',
             options: [
               "The epoch: the new set is timed after 14:12, and an older set can't know about a burn made after it was fitted",
-              'The NORAD number: the catalogue issues a new number for each orbit change, so the higher one is the current orbit',
+              'The NORAD number: the catalog issues a new number for each orbit change, so the higher one is the current orbit',
               'The load order: the set the panel loaded most recently is always the current one, whatever its epoch says',
               'Neither: they describe the same orbit, and the burn only shifted the pass timing by under ten seconds',
             ],
@@ -673,7 +676,7 @@ export const natsEuScenario7Data: ScenarioData = {
     // ============================================================
     {
       id: 'report-to-rotterdam',
-      nice: ['T1580', 'K1032', 'K0645'],
+      nice: ['K1032', 'K0645'],
       title: 'Report to Rotterdam',
       description: 'Close the ephemeris log entry and tell Anneke that SAR-2 came up where the new elements said it would.',
       groundStation: 'GW-01',
@@ -734,7 +737,7 @@ export const natsEuScenario7Data: ScenarioData = {
           <em>[Text message from Anneke Visser, MERIDIAN Ops, at {{stationTime}}]</em>
         </p>
         <p>
-          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometres along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment and load the post-burn elements before your 14:18 window. The pass timing shifts by under ten seconds, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
+          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometers along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment and load the post-burn elements before your 14:18 window. The pass timing shifts by under ten seconds, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
         </p>
         `,
         character: Character.ANNEKE_VISSER,

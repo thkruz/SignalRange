@@ -33,6 +33,13 @@ const svgEl = (tag: string, attrs: Record<string, string | number>): SVGElement 
   return e;
 };
 
+/** How high an SWR stands on the plot, 0 (1:1) to 1 (the top of it) */
+export const swrHeight = (swr: number): number => (Math.min(Math.max(swr, 1), SWR_MAX) - 1) / (SWR_MAX - 1);
+
+/** The line under the plot of a sweep */
+export const sweepText = (minSwr: { fMHz: number; swr: number } | null): string =>
+  minSwr ? `Minimum SWR ${fmt(minSwr.swr, 2)} at ${fmt(minSwr.fMHz, 3)} MHz` : 'No dip found in this range.';
+
 export class AnalyzerPanel implements StationPanel {
   readonly id = 'analyzer';
   readonly title = 'Antenna analyzer';
@@ -168,7 +175,7 @@ export class AnalyzerPanel implements StationPanel {
     const f0 = s.points[0].fMHz;
     const f1 = s.points[s.points.length - 1].fMHz;
     const x = (f: number): number => PAD.l + ((f - f0) / Math.max(f1 - f0, 1e-9)) * (W - PAD.l - PAD.r);
-    const y = (v: number): number => H - PAD.b - ((Math.min(Math.max(v, 1), SWR_MAX) - 1) / (SWR_MAX - 1)) * (H - PAD.t - PAD.b);
+    const y = (v: number): number => H - PAD.b - swrHeight(v) * (H - PAD.t - PAD.b);
     for (const v of [1, 2, 3, 5, 10]) {
       this.plot_.append(svgEl('line', { class: 'grid', x1: PAD.l, x2: W - PAD.r, y1: y(v), y2: y(v) }));
       const t = svgEl('text', { x: 2, y: y(v) + 3 });
@@ -185,7 +192,7 @@ export class AnalyzerPanel implements StationPanel {
       this.plot_.append(svgEl('circle', { class: 'min', cx: x(s.minSwr.fMHz), cy: y(s.minSwr.swr), r: 4 }));
     }
     this.plot_.setAttribute('data-points', String(s.points.length));
-    setText(this.min_, s.minSwr ? `Minimum SWR ${fmt(s.minSwr.swr, 2)} at ${fmt(s.minSwr.fMHz, 3)} MHz` : 'No dip found in this range.');
+    setText(this.min_, sweepText(s.minSwr));
     const notes: string[] = [];
     if (s.uncalibrated || s.flags.includes('uncalibrated')) notes.push('Uncalibrated sweep: readings carry an error.');
     if (s.flags.includes('cal-reference-not-in-path')) notes.push('Calibration reference is not in the measured path.');

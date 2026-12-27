@@ -2,7 +2,7 @@
  * @file glow-filters - Shared SVG filters for the hotspot hover glow
  * @description `pp-glow` turns a silhouette matte (white object on transparent) into an outer glow that hugs the
  * outline plus a faint inner tint. `pp-soft` blurs a plain shape for hotspots that have no matte. Units are the
- * 1000-wide overlay viewBox of plant-svg.ts. Defined once per stage; the CSS in plant-ui.css fades them in.
+ * 1000-wide overlay viewBox of overlay-svg.ts. Defined once per stage; the CSS in plant-ui.css fades them in.
  */
 
 export const GLOW_COLOUR = '#ffd866';

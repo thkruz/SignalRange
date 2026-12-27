@@ -4,14 +4,25 @@ This guide covers deploying SignalRange to Cloudflare Workers with R2 asset stor
 
 ## Table of Contents
 
-1. [Prerequisites](#prerequisites)
-2. [Initial Setup](#initial-setup)
-3. [Environment Configuration](#environment-configuration)
-4. [Building the Application](#building-the-application)
-5. [R2 Asset Management](#r2-asset-management)
-6. [Deploying to Cloudflare Workers](#deploying-to-cloudflare-workers)
-7. [Domain Configuration](#domain-configuration)
-8. [Troubleshooting](#troubleshooting)
+1. [Branches](#branches)
+2. [Prerequisites](#prerequisites)
+3. [Initial Setup](#initial-setup)
+4. [Environment Configuration](#environment-configuration)
+5. [Building the Application](#building-the-application)
+6. [R2 Asset Management](#r2-asset-management)
+7. [Deploying to Cloudflare Workers](#deploying-to-cloudflare-workers)
+8. [Domain Configuration](#domain-configuration)
+9. [Troubleshooting](#troubleshooting)
+
+---
+
+## Branches
+
+- `dev` is the working branch. Nothing deploys from it.
+- `main` is production. A push to `main` starts `.github/workflows/deploy-pipeline.yml`, which builds and deploys. Releases go from `dev` to `main` in one pull request; the steps are in [docs/release-runbook.md](docs/release-runbook.md).
+- `uat` is not used. Its build and deploy jobs were removed on 2026-10-05 (commit `6f59e90a`). The remote branch was deleted on 2026-12-24. To try a build before a release, run `pnpm run preview`.
+
+After a deploy, `node scripts/smoke-check.mjs <address> --commit <sha>` checks that the site runs that commit and that a mission starts.
 
 ---
 

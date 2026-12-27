@@ -56,7 +56,11 @@ export const SCENE_FULL_SCALE_DBM = 0;
 const RENDER_MARGIN_HZ = 150_000;
 const PILOT_HZ = 19_000;
 
-export type VirtualKind = 'wfm-stereo' | 'wfm-mono' | 'nfm';
+/** `carrier` is an unmodulated reference at exactly its stated frequency (for reading a receiver's ppm error) */
+export type VirtualKind = 'wfm-stereo' | 'wfm-mono' | 'nfm' | 'carrier';
+
+/** Narrow signals: no multipath, no broadcast programme */
+const isNarrow = (kind: VirtualKind): boolean => kind === 'nfm' || kind === 'carrier';
 
 export interface StationBearing {
   azDeg: number;
@@ -67,6 +71,16 @@ export type StationPolarization = 'vertical' | 'horizontal' | 'circular';
 
 /** The antenna term is ramped over this long when the bench changes, seconds (no click, no zipper noise). */
 export const ANTENNA_RAMP_S = 0.05;
+
+/** What a mission puts on the air for the simulated radio. */
+export interface SimRadioScene {
+  stations: readonly VirtualTransmitter[];
+  /**
+   * False: a quiet site, where the receiver's own noise is the floor and nothing else is on the air. Default true, the city bench of
+   * sim-ambient.ts, whose antenna noise is far above the receiver's: there a loss in the feed line lowers signal and noise alike.
+   */
+  ambient?: boolean;
+}
 
 export interface VirtualTransmitter {
   id: string;
@@ -255,6 +269,13 @@ export function wobbleDb(t: TransmitterTells, timeS: number): number {
   return db;
 }
 
+/**
+ * From this sample rate up (both receivers at their default rates), an FM station's composite is computed about once a
+ * microsecond and the frequency is a straight line between those points: the composite ends at 60 kHz, so that changes
+ * nothing a receiver can measure (fast-frontend.test.ts). Below it, and with `exact`, every sample is computed.
+ */
+const FAST_MIN_RATE_HZ = 2_000_000;
+const COMPOSITE_RATE_HZ = 1_000_000;
 const LUT_BITS = 16;
 const LUT_SIZE = 1 << LUT_BITS;
 const COS = new Float32Array(LUT_SIZE + 1);
@@ -432,6 +453,76 @@ const cachedSideband = (seed: number, index: number, rateHz: number, lowerDbc: n
 /** A session moves each station's programme position by up to this far, s (four hours: longer than any loop or schedule period, so sessions never line up). */
 const SESSION_SPAN_S = 14_400;
 
+/**
+ * `4 * quads` samples of `loop` from `idx` (no wrap inside), turned by the phasor (wr, wi) stepping (cr, ci) a sample, added to
+ * `out` from sample `j` at amplitude `a0 + da * sample`.
+ */
+function turnAndAddQuads(
+  out: Float32Array,
+  loop: Float32Array,
+  j: number,
+  idx: number,
+  quads: number,
+  a0: number,
+  da: number,
+  wr: number,
+  wi: number,
+  cr: number,
+  ci: number
+): void {
+  const w1r = wr * cr - wi * ci;
+  const w1i = wr * ci + wi * cr;
+  const w2r = w1r * cr - w1i * ci;
+  const w2i = w1r * ci + w1i * cr;
+  const w3r = w2r * cr - w2i * ci;
+  const w3i = w2r * ci + w2i * cr;
+  const c2r = cr * cr - ci * ci;
+  const c2i = 2 * cr * ci;
+  const c4r = c2r * c2r - c2i * c2i;
+  const c4i = 2 * c2r * c2i;
+  let r0 = wr;
+  let i0 = wi;
+  let r1 = w1r;
+  let i1 = w1i;
+  let r2 = w2r;
+  let i2 = w2i;
+  let r3 = w3r;
+  let i3 = w3i;
+  let o = 2 * j;
+  let l = 2 * idx;
+  for (let q = 0; q < quads; q++, o += 8, l += 8) {
+    const a = a0 + da * (j + 4 * q);
+    const x0 = a * (loop[l] as number);
+    const y0 = a * (loop[l + 1] as number);
+    const x1 = a * (loop[l + 2] as number);
+    const y1 = a * (loop[l + 3] as number);
+    const x2 = a * (loop[l + 4] as number);
+    const y2 = a * (loop[l + 5] as number);
+    const x3 = a * (loop[l + 6] as number);
+    const y3 = a * (loop[l + 7] as number);
+    out[o] = (out[o] as number) + x0 * r0 - y0 * i0;
+    out[o + 1] = (out[o + 1] as number) + x0 * i0 + y0 * r0;
+    out[o + 2] = (out[o + 2] as number) + x1 * r1 - y1 * i1;
+    out[o + 3] = (out[o + 3] as number) + x1 * i1 + y1 * r1;
+    out[o + 4] = (out[o + 4] as number) + x2 * r2 - y2 * i2;
+    out[o + 5] = (out[o + 5] as number) + x2 * i2 + y2 * r2;
+    out[o + 6] = (out[o + 6] as number) + x3 * r3 - y3 * i3;
+    out[o + 7] = (out[o + 7] as number) + x3 * i3 + y3 * r3;
+    let t = r0 * c4r - i0 * c4i;
+    i0 = r0 * c4i + i0 * c4r;
+    r0 = t;
+    t = r1 * c4r - i1 * c4i;
+    i1 = r1 * c4i + i1 * c4r;
+    r1 = t;
+    t = r2 * c4r - i2 * c4i;
+    i2 = r2 * c4i + i2 * c4r;
+    r2 = t;
+    t = r3 * c4r - i3 * c4i;
+    i3 = r3 * c4i + i3 * c4r;
+    r3 = t;
+  }
+}
+
 /** Renders a list of virtual transmitters as complex baseband around a tuned centre. */
 export class SceneRenderer {
   private readonly stations_: StationState[];
@@ -446,6 +537,9 @@ export class SceneRenderer {
   private readonly sessionKey_: number;
   private readonly multipath_: boolean;
   private deferBuild_: boolean;
+  private readonly exact_: boolean;
+  /** The composite at its own points, for the block being rendered. */
+  private composite_ = new Float64Array(0);
   private tmp_ = new Float32Array(0);
   private buildMs_ = 0;
 
@@ -462,10 +556,12 @@ export class SceneRenderer {
       session?: number /** Multipath on every broadcast station. Default: with `ambient`. */;
       multipath?: boolean /** Programmes are built elsewhere (a builder worker) and adopted into the tracks; render never builds one. */;
       deferBuild?: boolean;
+      exact?: boolean;
     } = {}
   ) {
     this.ambient_ = options.ambient === true;
     this.multipath_ = options.multipath ?? this.ambient_;
+    this.exact_ = options.exact === true;
     this.deferBuild_ = options.deferBuild === true;
     const session = (options.session ?? 0) >>> 0;
     this.sessionKey_ = session === 0 ? 0 : hash32(seed_, session, 0x5e55);
@@ -479,10 +575,10 @@ export class SceneRenderer {
       tx,
       tells: tellsFor(seed_, i),
       sessionS: session === 0 ? 0 : unit(seed_, i + 1000, session) * SESSION_SPAN_S,
-      channel: this.multipath_ && tx.kind !== 'nfm' ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
+      channel: this.multipath_ && !isNarrow(tx.kind) ? new MultipathChannel(raysFor(seed_, i), 2_048_000) : null,
       rdsLoop: tx.rds ? buildRdsLoop(tx.rds.station, tx.rds.injection) : null,
-      hiss: tx.kind === 'nfm' ? null : cachedHiss(seed_, i),
-      multiplex: tx.kind === 'nfm' ? null : cachedMultiplex(seed_, i),
+      hiss: isNarrow(tx.kind) ? null : cachedHiss(seed_, i),
+      multiplex: isNarrow(tx.kind) ? null : cachedMultiplex(seed_, i),
       sidebands: new Map(),
       phase: 0,
       live: false,
@@ -701,7 +797,7 @@ export class SceneRenderer {
       { f: 0, p: 0, c: 0 },
     ];
     for (const st of this.stations_) {
-      const g = groups[st.tx.kind === 'nfm' ? 1 : 0] as { f: number; p: number; c: number };
+      const g = groups[isNarrow(st.tx.kind) ? 1 : 0] as { f: number; p: number; c: number };
       g.f += Math.log(st.tx.frequencyHz);
       g.p += 10 ** (st.targetDb / 10);
       g.c++;
@@ -756,6 +852,21 @@ export class SceneRenderer {
   }
 
   /** Adds a complex tone at offset `fo` from the centre, amplitude a0 to a1 over the block, phase from the absolute sample index. */
+  /** Samples from one computed point of the composite to the next. */
+  private decimation_(rateHz: number): number {
+    return this.exact_ || rateHz < FAST_MIN_RATE_HZ ? 1 : Math.floor(rateHz / COMPOSITE_RATE_HZ);
+  }
+
+  /** Room for the composite of `n` samples taken every `every` samples, with the point after the last one. */
+  private compositePoints_(n: number, every: number): Float64Array {
+    const points = Math.ceil(n / every) + 1;
+    if (this.composite_.length < points) {
+      this.composite_ = new Float64Array(points);
+    }
+
+    return this.composite_;
+  }
+
   private addTone_(out: Float32Array, n: number, startSample: number, fo: number, rateHz: number, a0: number, a1: number): void {
     const fi = Math.round(fo);
     const ff = fo - fi;
@@ -805,6 +916,7 @@ export class SceneRenderer {
     const da = (a1 - a0) / n;
     let rng = st.rng;
     let pn = st.pn;
+    const table = this.decimation_(rateHz) > 1;
     for (let j = 0; j < n; j++) {
       rng ^= rng << 13;
       rng ^= rng >>> 17;
@@ -813,8 +925,15 @@ export class SceneRenderer {
       pn += sd * (rng / 4294967296 - 0.5);
       const a = a0 + da * j;
       const ph = ang + pn;
-      out[2 * j] = (out[2 * j] as number) + a * Math.cos(ph);
-      out[2 * j + 1] = (out[2 * j + 1] as number) + a * Math.sin(ph);
+      if (table) {
+        const turns = ph / (2 * Math.PI);
+        const k = ((turns - Math.floor(turns)) * LUT_SIZE) & (LUT_SIZE - 1);
+        out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      } else {
+        out[2 * j] = (out[2 * j] as number) + a * Math.cos(ph);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * Math.sin(ph);
+      }
       ang += (2 * Math.PI * (f0 + ((f1 - f0) * j) / n)) / rateHz;
     }
     st.rng = rng;
@@ -1022,34 +1141,49 @@ export class SceneRenderer {
     const dst = this.tmp_;
     let phase = st.phase;
     let pilot = st.pilot;
-    for (let j = 0; j < n; j++) {
+    const every = this.decimation_(rateHz);
+    const composite = this.compositePoints_(n, every);
+    const points = every === 1 ? n : Math.ceil(n / every) + 1;
+    for (let q = 0; q < points; q++) {
       const v = progGain * ((1 - w) * linearAt(prog, pA) + w * linearAt(prog, pB));
-      audioScale += dProg;
+      audioScale += every * dProg;
       let m = audioScale * v + nb.pilotInjection * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
       if (m > 1) {
         m = 1;
       } else if (m < -1) {
         m = -1;
       }
-      pilot += pilotStep;
+      composite[q] = m;
+      pilot += every * pilotStep;
       if (pilot >= 1) {
         pilot -= 1;
       }
-      phase += foCycles + devCycles * m;
-      phase -= Math.floor(phase);
-      const k = (phase * LUT_SIZE) | 0;
-      const a = a0 + da * j;
-      dst[2 * j] = a * (COS[k] as number);
-      dst[2 * j + 1] = a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
-      pA += stepA;
+      pA += every * stepA;
       if (pA >= L) {
         pA -= L;
       }
-      pB += stepB;
+      pB += every * stepB;
       if (pB >= L) {
         pB -= L;
       }
-      w += dw;
+      w += every * dw;
+    }
+    for (let j = 0, q = 0; j < n; q++) {
+      const end = Math.min(n, j + every);
+      let m = composite[q] as number;
+      const dm = every === 1 ? 0 : ((composite[q + 1] as number) - m) / every;
+      for (; j < end; j++, m += dm) {
+        phase += foCycles + devCycles * m;
+        phase -= Math.floor(phase);
+        const k = (phase * LUT_SIZE) | 0;
+        const a = a0 + da * j;
+        dst[2 * j] = a * (COS[k] as number);
+        dst[2 * j + 1] = a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      }
+    }
+    // The pilot's phase at the block's end, whatever the points were
+    if (every > 1) {
+      pilot = (st.pilot + n * pilotStep) % 1;
     }
     st.phase = phase;
     st.pilot = pilot;
@@ -1138,7 +1272,7 @@ export class SceneRenderer {
     for (let s = 0; s < this.stations_.length; s++) {
       const st = this.stations_[s] as StationState;
       const { tx, tells } = st;
-      const carrierHz = tx.frequencyHz + tells.carrierOffsetHz;
+      const carrierHz = tx.frequencyHz + (tx.kind === 'carrier' ? 0 : tells.carrierOffsetHz);
       const fo = carrierHz - centreHz;
       if (Math.abs(fo) > rateHz / 2 + RENDER_MARGIN_HZ) {
         st.live = false;
@@ -1222,7 +1356,36 @@ export class SceneRenderer {
       const inSeg = g - seg * SIDEBAND_SEGMENT_SAMPLES;
       const count = Math.min(n - j, SIDEBAND_SEGMENT_SAMPLES - inSeg);
       let idx = (hash32(key, seg % 2147483647, 97) + inSeg) % len;
-      for (let c = 0; c < count; c++, j++) {
+      if (fo === 0) {
+        for (let c = 0; c < count; c++, j++) {
+          const a = a0 + da * j;
+          out[2 * j] = (out[2 * j] as number) + a * (loop[2 * idx] as number);
+          out[2 * j + 1] = (out[2 * j + 1] as number) + a * (loop[2 * idx + 1] as number);
+          if (++idx === len) {
+            idx = 0;
+          }
+        }
+        g += count;
+        continue;
+      }
+      let c = 0;
+      if (this.decimation_(rateHz) > 1) {
+        // Four turning phasors instead of one, each stepping four samples: none waits for the one before it
+        const quads = Math.min(count, len - idx) >> 2;
+        if (quads > 0) {
+          turnAndAddQuads(out, loop, j, idx, quads, a0, da, wr, wi, cr, ci);
+          c = 4 * quads;
+          j += c;
+          idx = (idx + c) % len;
+          const turn = c * dAng;
+          const tr = Math.cos(turn);
+          const ti = Math.sin(turn);
+          const nr = wr * tr - wi * ti;
+          wi = wr * ti + wi * tr;
+          wr = nr;
+        }
+      }
+      for (; c < count; c++, j++) {
         const xr = loop[2 * idx] as number;
         const xi = loop[2 * idx + 1] as number;
         const a = a0 + da * j;
@@ -1251,6 +1414,19 @@ export class SceneRenderer {
     const foCycles = fo / rateHz;
     const devCycles = tx.deviationHz / rateHz;
     let phase = st.phase;
+    if (tx.kind === 'carrier') {
+      for (let j = 0; j < n; j++) {
+        phase += foCycles;
+        phase -= Math.floor(phase);
+        const k = (phase * LUT_SIZE) | 0;
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      }
+      st.phase = phase;
+
+      return;
+    }
     if (tx.kind === 'nfm') {
       const track = this.tracks_.nfm;
       const step = (this.tracks_.nfmRateHz / rateHz) * clock;
@@ -1352,7 +1528,11 @@ export class SceneRenderer {
     const rdsStep = (step * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ;
     let r = rds ? ((c0 * RDS_RATE_HZ) / WFM_TRACK_RATE_HZ) % rds.length : 0;
     let m0Side = 0;
-    for (let j = 0; j < n; j++) {
+    // The composite, at every `every`th sample; positions and gains step that far each time
+    const every = this.decimation_(rateHz);
+    const composite = this.compositePoints_(n, every);
+    const points = every === 1 ? n : Math.ceil(n / every) + 1;
+    for (let q = 0; q < points; q++) {
       // The programme's gain for L-R, read before the stand-in's step below moves gP
       const gPs = gP;
       let v = 0;
@@ -1367,24 +1547,24 @@ export class SceneRenderer {
       }
       if (siMid) {
         v = gP * v + gS * siMidScale * linearAt(siMid, pS);
-        siMidScale += dSiMidScale;
-        pS += audioStep;
+        siMidScale += every * dSiMidScale;
+        pS += every * audioStep;
         if (pS >= siMid.length) {
           pS -= siMid.length;
         }
         if (siSide) {
           // L-R of the stand-in on the 38 kHz subcarrier, as the programme's below
           m0Side = gS * siSideScale * linearAt(siSide, hS);
-          hS += step;
+          hS += every * step;
           if (hS >= HISS_LOOP_LENGTH) {
             hS -= HISS_LOOP_LENGTH;
           }
         }
-        gS += dgS;
-        gP += dgP;
+        gS += every * dgS;
+        gP += every * dgP;
       }
       let m = audioScale * (v + hissAmp * linearAt(hiss, h) + mpxAmp * linearAt(mpx, h));
-      h += step;
+      h += every * step;
       if (h >= HISS_LOOP_LENGTH) {
         h -= HISS_LOOP_LENGTH;
       }
@@ -1399,14 +1579,14 @@ export class SceneRenderer {
       if (pilotInj > 0) {
         // sin = cos(x - 1/4 cycle)
         m += pilotInj * (COS[(((pilot - 0.25 + 1) % 1) * LUT_SIZE) | 0] as number);
-        pilot += pilotStep;
+        pilot += every * pilotStep;
         if (pilot >= 1) {
           pilot -= 1;
         }
       }
       if (rds) {
         m += cubicAt(rds, r);
-        r += rdsStep;
+        r += every * rdsStep;
         if (r >= rds.length) {
           r -= rds.length;
         }
@@ -1417,31 +1597,39 @@ export class SceneRenderer {
       } else if (m < -1) {
         m = -1;
       }
-      phase += foCycles + devCycles * m;
-      phase -= Math.floor(phase);
-      const k = (phase * LUT_SIZE) | 0;
-      const a = a0 + da * j;
-      out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
-      out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
-      p += audioStep;
+      composite[q] = m;
+      p += every * audioStep;
       if (p >= track.length) {
         p -= track.length;
       }
       if (trackB) {
-        pB += audioStep;
+        pB += every * audioStep;
         if (pB >= trackB.length) {
           pB -= trackB.length;
         }
       }
       if (trackC) {
-        pC += audioStep;
+        pC += every * audioStep;
         if (pC >= trackC.length) {
           pC -= trackC.length;
         }
       }
-      ga += dga;
-      gb += dgb;
-      gc += dgc;
+      ga += every * dga;
+      gb += every * dgb;
+      gc += every * dgc;
+    }
+    for (let j = 0, q = 0; j < n; q++) {
+      const end = Math.min(n, j + every);
+      let m = composite[q] as number;
+      const dm = every === 1 ? 0 : ((composite[q + 1] as number) - m) / every;
+      for (; j < end; j++, m += dm) {
+        phase += foCycles + devCycles * m;
+        phase -= Math.floor(phase);
+        const k = (phase * LUT_SIZE) | 0;
+        const a = a0 + da * j;
+        out[2 * j] = (out[2 * j] as number) + a * (COS[k] as number);
+        out[2 * j + 1] = (out[2 * j + 1] as number) + a * (COS[(k + 3 * (LUT_SIZE >> 2)) & (LUT_SIZE - 1)] as number);
+      }
     }
     st.phase = phase;
     if (si && si.fadeDone >= STAND_IN_CROSSFADE_S * rateHz) {

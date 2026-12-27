@@ -164,7 +164,7 @@ describe('WaterfallDisplay', () => {
       vi.advanceTimersByTime(1100);
     });
 
-    const rows = (): Float32Array[] => (waterfall as unknown as { buffer: Float32Array[] }).buffer;
+    const rows = (): Float32Array[] => Array.from({ length: DEFAULT_HEIGHT }, (_, age) => waterfall.rowLevels(age));
 
     it('a new centre or span blanks every row below the amplitude window; the same range keeps them', () => {
       (mockSpecA as unknown as { traceIntervalMs: number }).traceIntervalMs = 100;
@@ -181,6 +181,39 @@ describe('WaterfallDisplay', () => {
       for (const row of rows()) {
         expect(row[10]).toBe(WaterfallDisplay.NO_DATA_DB);
       }
+    });
+
+    it('takes one row for each sweep, the newest first, and never more than the screen holds', () => {
+      (mockSpecA as unknown as { traceIntervalMs: number }).traceIntervalMs = 100;
+      const push = vi.spyOn((waterfall as unknown as { raster_: { push: () => void } }).raster_, 'push');
+      for (let sweep = 0; sweep < DEFAULT_HEIGHT + 5; sweep++) {
+        mockDataProcessor.combinedData.fill(-sweep);
+        vi.advanceTimersByTime(101);
+        waterfall.update();
+        waterfall.update();
+      }
+      expect(push).toHaveBeenCalledTimes(DEFAULT_HEIGHT + 5);
+      expect(waterfall.rowLevels(0)[0]).toBe(-(DEFAULT_HEIGHT + 4));
+      expect(waterfall.rowLevels(3)[799]).toBe(-(DEFAULT_HEIGHT + 1));
+      expect(waterfall.rowLevels(DEFAULT_HEIGHT - 1)[0]).toBe(-5);
+    });
+
+    it('a new Min Amp or Max Amp colors the rows already on the screen again', () => {
+      (mockSpecA as unknown as { traceIntervalMs: number }).traceIntervalMs = 100;
+      for (const level of [-90, -40]) {
+        mockDataProcessor.combinedData.fill(level);
+        vi.advanceTimersByTime(101);
+        waterfall.update();
+      }
+      const push = vi.spyOn((waterfall as unknown as { raster_: { push: (row: Float32Array, min: number, max: number) => void } }).raster_, 'push');
+      mockSpecA.state.minAmplitude = -95;
+      waterfall.update();
+      expect(push.mock.calls.map(([row, min, max]) => [row[0], min, max])).toEqual([
+        [-90, -95, 0],
+        [-40, -95, 0],
+      ]);
+      waterfall.update();
+      expect(push).toHaveBeenCalledTimes(2);
     });
 
     it('a CW line 30 dB over the floor paints a bright column on a dark floor at Min -120 / Max -30', () => {
@@ -270,26 +303,24 @@ describe('WaterfallDisplay', () => {
         maxAmplitude,
       }) as RealTimeSpectrumAnalyzerState;
 
-    // Note: The algorithm applies norm ** 2.5 biasing to compress lower values
+    // Note: The algorithm applies the floor biasing to compress lower values
     describe('color gradient mapping', () => {
       it('should return dark blue for lowest amplitude (norm < 0.2)', () => {
         const state = createState(-100, 0);
         const color = WaterfallDisplay.amplitudeToColorRGB(-100, state);
 
-        // norm = 0, very dark blue [0, 0, 30]
+        // norm = 0, very dark blue [0, 0, 12]
         expect(color[0]).toBe(0); // R
         expect(color[1]).toBe(0); // G
-        expect(color[2]).toBe(30); // B (very dark blue due to new gradient)
+        expect(color[2]).toBe(12); // B (very dark blue due to new gradient)
       });
 
       it('should return blue tones for norm ~0.2', () => {
         const state = createState(-100, 0);
         const color = WaterfallDisplay.amplitudeToColorRGB(-80, state);
 
-        // Due to norm ** 2.5 biasing, still in blue range
-        expect(color[0]).toBe(0); // R
-        expect(color[1]).toBeGreaterThanOrEqual(0); // G may start increasing
-        expect(color[2]).toBeGreaterThan(0); // B
+        // Due to the floor biasing, still in blue range
+        expect(color[2]).toBeGreaterThan(color[0] + color[1]);
       });
 
       it('should have blue component for norm ~0.4', () => {
@@ -297,9 +328,7 @@ describe('WaterfallDisplay', () => {
         const color = WaterfallDisplay.amplitudeToColorRGB(-60, state);
 
         // Due to biasing, still transitioning through blue/cyan
-        expect(color[0]).toBe(0); // R
-        expect(color[1]).toBeGreaterThanOrEqual(0); // G
-        expect(color[2]).toBeGreaterThan(0); // B still present
+        expect(color[2]).toBeGreaterThan(color[0] + color[1]);
       });
 
       it('should transition toward warmer colors for norm ~0.6', () => {
@@ -319,14 +348,12 @@ describe('WaterfallDisplay', () => {
         expect(color[2]).toBeLessThanOrEqual(255); // B reduced
       });
 
-      it('should return dark red for highest amplitude (norm > 0.8)', () => {
+      it('should return near white for highest amplitude (norm > 0.8)', () => {
         const state = createState(-100, 0);
         const color = WaterfallDisplay.amplitudeToColorRGB(0, state);
 
-        // norm = 1.0, dark red [120, 0, 0]
-        expect(color[0]).toBe(120); // R (dark red)
-        expect(color[1]).toBe(0); // G
-        expect(color[2]).toBe(0); // B
+        // norm = 1.0, near white [255, 235, 235]
+        expect(color).toEqual([255, 235, 235]);
       });
     });
 
@@ -338,17 +365,15 @@ describe('WaterfallDisplay', () => {
         // Should be clamped to minimum (very dark blue)
         expect(color[0]).toBe(0);
         expect(color[1]).toBe(0);
-        expect(color[2]).toBe(30);
+        expect(color[2]).toBe(12);
       });
 
       it('should clamp values above maximum', () => {
         const state = createState(-100, 0);
         const color = WaterfallDisplay.amplitudeToColorRGB(50, state);
 
-        // Should be clamped to maximum (dark red)
-        expect(color[0]).toBe(120);
-        expect(color[1]).toBe(0);
-        expect(color[2]).toBe(0);
+        // Should be clamped to maximum (near white)
+        expect(color).toEqual([255, 235, 235]);
       });
 
       it('should handle equal min and max amplitude (avoid division by zero)', () => {
@@ -393,8 +418,8 @@ describe('WaterfallDisplay', () => {
         for (let amp = -99; amp <= 0; amp++) {
           const color = WaterfallDisplay.amplitudeToColorRGB(amp, state);
 
-          // Each channel should not jump by more than ~15 per unit (with 100 steps across range)
-          const maxJump = 20;
+          // The map has five ramps over 100 steps, bent toward the top
+          const maxJump = 60;
           expect(Math.abs(color[0] - prevColor[0])).toBeLessThanOrEqual(maxJump);
           expect(Math.abs(color[1] - prevColor[1])).toBeLessThanOrEqual(maxJump);
           expect(Math.abs(color[2] - prevColor[2])).toBeLessThanOrEqual(maxJump);
@@ -416,10 +441,6 @@ describe('WaterfallDisplay', () => {
 
     it('should track cacheMinDb', () => {
       expect(waterfall.cacheMinDb).toBeDefined();
-    });
-
-    it('should track cacheGain', () => {
-      expect(waterfall.cacheGain).toBeDefined();
     });
   });
 

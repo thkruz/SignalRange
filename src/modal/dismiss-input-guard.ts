@@ -16,6 +16,7 @@ export class DismissInputGuard {
   private windowMs_ = 0;
   private timeoutId_: number | null = null;
   private readonly boundHandler_ = this.handleEvent_.bind(this);
+  private readonly boundRepeat_ = this.handleRepeat_.bind(this);
 
   /**
    * @param windowMs - how long the trailing input is waited for
@@ -27,6 +28,8 @@ export class DismissInputGuard {
     if (cause === 'key') {
       this.guardedType_ = 'keyup';
       window.addEventListener('keyup', this.boundHandler_, true);
+      window.addEventListener('keydown', this.boundRepeat_, true);
+      window.addEventListener('keyup', this.boundRepeat_, true);
     } else {
       this.guardedType_ = 'pointer';
       for (const type of DismissInputGuard.POINTER_EVENTS_) {
@@ -37,6 +40,24 @@ export class DismissInputGuard {
   }
 
   disarm(): void {
+    this.stopRepeats_();
+    this.release_();
+  }
+
+  private stopRepeats_(): void {
+    window.removeEventListener('keydown', this.boundRepeat_, true);
+    window.removeEventListener('keyup', this.boundRepeat_, true);
+  }
+
+  /** The focus is back on a control by the time a key that is still held repeats, and an Enter that repeats presses it */
+  private handleRepeat_(e: KeyboardEvent): void {
+    if (e.type === 'keydown' && e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else this.stopRepeats_();
+  }
+
+  private release_(): void {
     if (this.timeoutId_ !== null) {
       clearTimeout(this.timeoutId_);
       this.timeoutId_ = null;
@@ -57,7 +78,7 @@ export class DismissInputGuard {
     }
     this.timeoutId_ = window.setTimeout(() => {
       this.timeoutId_ = null;
-      this.disarm();
+      this.release_();
     }, delayMs);
   }
 

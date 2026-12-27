@@ -64,20 +64,24 @@ import { createMeridianSar1, createMeridianSar2, createMeridianSar3, MERIDIAN_SA
  * culmination, against the 10.9 dB worksheet.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T0513: Perform operational testing
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1348: Distinguish between benign and potentially malicious cybersecurity attacks and intrusions
+ *   - T1506: Analyze software and hardware testing results
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1611: Record test data
+ *
  * Primary Codes:
- *   - T1092: Execute test and evaluation events against an approved test plan
- *   - T1611: Record and document test results
  *   - S0842: Skill in conducting system acceptance testing
  *
  * Supporting Codes:
- *   - T0080: Test and evaluate system performance against requirements
  *   - S0015: Skill in conducting test events
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0153: Monitor system performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0874: Knowledge of cryptographic key management
- *   - T1506: Prepare and deliver technical reports to stakeholders
  *   - S0478: Skill in providing customer support
  *   - S0421: Skill in operating communications equipment
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
@@ -126,7 +130,7 @@ galwayCommissioning.rfFrontEnds[0].buc = { ...galwayCommissioning.rfFrontEnds[0]
 export const natsEuScenario12Data: ScenarioData = {
   id: 'nats-eu-scenario12',
   url: 'nats-eu/scenarios/nats-eu-scenario12',
-  imageUrl: 'nats-eu/12/card.png',
+  imageUrl: 'nats-eu/12/card.webp',
   number: 12,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -212,7 +216,7 @@ export const natsEuScenario12Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-mission-brief',
-      nice: ['K0645', 'T0080'],
+      nice: ['K0645'],
       title: 'Read the Test Plan',
       description:
         'Open the shift brief and read the acceptance test plan, which runs readiness, chain up, power, pattern, secure, decode and record. The order of those steps is part of the test.',
@@ -255,7 +259,7 @@ export const natsEuScenario12Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Acceptance starts with a read of the board. Check the Dashboard and confirm the active alarm state on GW-01.',
       groundStation: 'GW-01',
@@ -328,7 +332,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'predict-acceptance',
-      nice: ['T0080', 'S0015'],
+      nice: ['S0015'],
       title: 'Predict the Acceptance C/N',
       description:
         'Fill in the Link Analysis worksheet for MERIDIAN-SAR-3 at maximum elevation and press Compute. Use these survey numbers: satellite EIRP 31.3 dBm, slant range at maximum elevation 764 km (free-space path loss 171.5 dB at 11760 MHz), GW-01 receive gain 50.4 dBi, system noise temperature 125 K, occupied bandwidth 36 MHz and miscellaneous losses 1 dB. The card will quote this number back to you.',
@@ -462,7 +466,7 @@ export const natsEuScenario12Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1330 MHz',
+          description: 'Analyzer Center 1330 MHz',
           params: { centerFrequency: 1330e6, centerFrequencyTolerance: 1e6 },
           mustMaintain: true,
         },
@@ -647,7 +651,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'payload-power-on',
-      nice: ['T1092', 'T1567'],
+      nice: ['T1092'],
       title: 'Payload Power On',
       description: 'Send PLD-ON, the payload power-on command, and confirm its acknowledgement inside the window (10:06:22 to 10:14:18).',
       groundStation: 'GW-01',
@@ -665,7 +669,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'payload-test-pattern',
-      nice: ['T1092', 'T1567', 'S0842'],
+      nice: ['T1092', 'S0842'],
       title: 'Payload Test Pattern',
       description:
         "PLD-ON is acknowledged. Send PLD-TEST-PATTERN, confirm its ACK, and record the command checkout on the card. The console won't enforce the order, but the card does.",
@@ -707,7 +711,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'call-the-return',
-      nice: ['S0648', 'K0926', 'K0773'],
+      nice: ['K0926', 'T0431', 'T1348'],
       title: 'Call the Return',
       description:
         'Since the HPA came up, a strong carrier has been sitting at 1290 MHz IF, about 50 dB above the pattern. Check the HPA state on the TX Chain tab and the key status on the RX Analysis tab, then call it: fault, interference, intrusion, or something you caused. It sits just off the left edge of your 1300 to 1360 MHz screen, so move the center down to see it.',
@@ -744,7 +748,7 @@ export const natsEuScenario12Data: ScenarioData = {
                 feedback: 'Nothing on the receive chain is broken. The AGC is doing exactly what an AGC does with a strong in-band signal.',
               },
               {
-                label: 'External interference: characterise it and report',
+                label: 'External interference: characterize it and report',
                 correctWhen: {
                   all: [
                     { fact: 'interference-active', is: true },
@@ -784,7 +788,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'secure-for-decode',
-      nice: ['S0675', 'K0773', 'T0153'],
+      nice: ['S0675', 'T0153', 'T0237'],
       title: 'Secure the Uplink for the Decode',
       description:
         "Both ACKs are in. Disable the HPA before you touch the receiver, because the amplifier has nothing left to do until the next command, and while it's up the decode can't be trusted.",
@@ -822,7 +826,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'first-video',
-      nice: ['T1092', 'T0153', 'S0842'],
+      nice: ['T1092', 'S0842', 'T0513'],
       title: 'First Imagery Decode',
       description:
         'Retune RX modem 1 from 1414 MHz to 1340 MHz (11760 MHz RF), lock the test pattern, and hold C/N above 8 dB. Then press Commit Link near maximum elevation (10:10:45), with at least 4 dB of margin over the 4.2 dB threshold, and put the number on the card beside your prediction.',
@@ -963,7 +967,7 @@ export const natsEuScenario12Data: ScenarioData = {
     },
     {
       id: 'deliver-to-customer',
-      nice: ['S0478', 'T1506'],
+      nice: ['S0478'],
       title: 'Deliver to the Customer',
       description: 'Erik is copied on the signed card and wants to task the satellite. Confirm what acceptance transfers to Nordic Maritime Watch.',
       groundStation: 'GW-01',

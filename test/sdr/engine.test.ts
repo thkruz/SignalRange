@@ -2,7 +2,6 @@ import { type EngineAudio, type EngineDeps, SdrEngine } from '@app/sdr/engine/en
 import {
   channelNoiseDbfs,
   chooseCentre,
-  HACKRF_LOSS_OBSERVABILITY,
   mapSpectrum,
   SQUELCH_HANG_MS,
   SQUELCH_HYSTERESIS_DB,
@@ -39,15 +38,6 @@ const io = (over: Partial<IoContinuity> = {}): IoContinuity => ({
   maxBlocksWaiting: 1,
   elapsedMs: 10_000,
   samplesSinceFirst: 80_000_000,
-  transfers: 610,
-  transportFailures: 0,
-  shortTransfers: 0,
-  countersSupported: true,
-  deviceOverrunEvents: 0,
-  deviceLongestOverrunBytes: 0,
-  deviceSentMinusHostBytes: null,
-  deviceError: 0,
-  counterReadFailures: 0,
   breaks: { ...NO_BREAKS },
   ...over,
 });
@@ -241,40 +231,20 @@ describe('testSignalBlock', () => {
 });
 
 describe('summariseContinuity', () => {
-  it('does not claim proof while the radio is still streaming', () => {
-    const s = summariseContinuity(io(), null, 8e6, HACKRF_LOSS_OBSERVABILITY);
+  it('claims no proof: a simulated receiver has no counters to compare', () => {
+    const s = summariseContinuity(io(), null, 8e6);
     expect(s.verdict).toBe('no-loss-detected');
-    expect(s.headline).toMatch(/compared when it stops/u);
-  });
-  it('claims proof only with zero overruns and an exact byte match after stopping', () => {
-    expect(summariseContinuity(io({ deviceSentMinusHostBytes: 0 }), null, 8e6, HACKRF_LOSS_OBSERVABILITY).verdict).toBe('no-loss-proven');
-    expect(summariseContinuity(io({ deviceSentMinusHostBytes: 512 }), null, 8e6, HACKRF_LOSS_OBSERVABILITY).verdict).toBe('loss');
-    expect(summariseContinuity(io({ deviceSentMinusHostBytes: -512 }), null, 8e6, HACKRF_LOSS_OBSERVABILITY).verdict).toBe('inconsistent');
-  });
-  it('reports a radio overrun with its size', () => {
-    const s = summariseContinuity(io({ deviceOverrunEvents: 1, deviceLongestOverrunBytes: 3072 }), null, 8e6, HACKRF_LOSS_OBSERVABILITY);
-    expect(s.verdict).toBe('loss');
-    expect(s.headline).toMatch(/overran 1 time \(longest 3072 bytes\)/u);
-  });
-  it('says so when the firmware has no counters', () => {
-    const s = summariseContinuity(io({ countersSupported: false, deviceOverrunEvents: null, deviceLongestOverrunBytes: null }), null, 8e6, HACKRF_LOSS_OBSERVABILITY);
-    expect(s.verdict).toBe('no-loss-detected');
-    expect(s.headline).toMatch(/cannot report its own overruns/u);
+    expect(s.headline).toBe('No loss seen. This source has no device counters to confirm it.');
   });
   it('counts refused blocks as lost and late blocks as late', () => {
-    const lost = summariseContinuity(io({ blocksRefused: 2, applicationLostSamples: '262144' }), null, 8e6, HACKRF_LOSS_OBSERVABILITY);
+    const lost = summariseContinuity(io({ blocksRefused: 2, applicationLostSamples: '262144' }), null, 8e6);
     expect(lost.verdict).toBe('loss');
-    const late = summariseContinuity(
-      io({ deviceSentMinusHostBytes: 0 }),
-      { blocks: 600, lateBlocks: 3, msMean: 4, msMax: 20, fractionOfRealTime: 0.25, spectraPosted: 500, indexGaps: 0 },
-      8e6,
-      HACKRF_LOSS_OBSERVABILITY
-    );
-    expect(late.verdict).toBe('no-loss-proven');
+    const late = summariseContinuity(io(), { blocks: 600, lateBlocks: 3, msMean: 4, msMax: 20, fractionOfRealTime: 0.25, spectraPosted: 500, indexGaps: 0 }, 8e6);
+    expect(late.verdict).toBe('no-loss-detected');
     expect(late.lateBlocks).toBe(3);
   });
   it('measures the sample rate against the clock, with its uncertainty', () => {
-    const s = summariseContinuity(io({ samplesSinceFirst: 79_996_800 }), null, 8e6, HACKRF_LOSS_OBSERVABILITY);
+    const s = summariseContinuity(io({ samplesSinceFirst: 79_996_800 }), null, 8e6);
     expect(s.report.rateErrorPpm).toBeCloseTo(-40, 6);
     expect(s.report.rateErrorUncertaintyPpm).toBeGreaterThan(50);
   });
@@ -300,7 +270,9 @@ class FakeWorker {
   }
 }
 
-function rig(allow = true, createAudio?: () => Promise<EngineAudio>) {
+const PROGRAMME = { samples: new Float32Array(480), audioRateHz: 48_000 };
+
+function rig(createAudio?: () => Promise<EngineAudio>) {
   const ioW = new FakeWorker();
   const dspW = new FakeWorker();
   let clock = 0;
@@ -308,7 +280,6 @@ function rig(allow = true, createAudio?: () => Promise<EngineAudio>) {
     createIoWorker: () => ioW,
     createDspWorker: () => dspW,
     wasmBaseUrl: 'http://x/sdr/',
-    requestHackrf: async () => allow,
     createAudio,
     now: () => clock,
   };
@@ -319,7 +290,7 @@ function rig(allow = true, createAudio?: () => Promise<EngineAudio>) {
     }
   };
   const run = async (): Promise<void> => {
-    const p = engine.start('hackrf', { centerFrequencyHz: 100e6 });
+    const p = engine.startSimulated(1, PROGRAMME, { centerFrequencyHz: 100e6 }, undefined, true, undefined, 'hackrf');
     await settle();
     dspW.emit({ type: 'ready', variant: 'wasm-simd' });
     await p;
@@ -334,22 +305,19 @@ function rig(allow = true, createAudio?: () => Promise<EngineAudio>) {
 }
 
 describe('SdrEngine', () => {
-  it('does nothing when the operator cancels the device chooser', async () => {
-    const r = rig(false);
-    await r.engine.start('hackrf');
-    expect(r.engine.state).toBe('idle');
-    expect(r.ioW.sent).toEqual([]);
-  });
   it('starts the workers, waits for the DSP engine, then starts the radio', async () => {
     const r = rig();
-    const p = r.engine.start('hackrf', { centerFrequencyHz: 100e6 });
+    const p = r.engine.startSimulated(1, PROGRAMME, { centerFrequencyHz: 100e6 }, undefined, true, undefined, 'hackrf');
     await r.settle();
     expect(r.engine.state).toBe('starting');
     expect(r.ioW.commands()).toEqual([]);
     r.dspW.emit({ type: 'ready', variant: 'wasm-simd' });
     await p;
     await r.settle();
-    expect(r.ioW.commands()).toEqual([expect.objectContaining({ type: 'start', config: expect.objectContaining({ source: 'hackrf', sampleRateHz: 8e6, transfersInFlight: 4 }) })]);
+    expect(r.ioW.commands()).toEqual([
+      expect.objectContaining({ type: 'sim-programme' }),
+      expect.objectContaining({ type: 'start', config: expect.objectContaining({ source: 'hackrf', sampleRateHz: 8e6 }) }),
+    ]);
     r.ioW.emit({ type: 'started', info: { label: 'HackRF One', sampleRateHz: 8e6, centerFrequencyHz: 100e6 } });
     expect(r.engine.state).toBe('running');
     // no picture until the first spectrum arrives
@@ -376,38 +344,27 @@ describe('SdrEngine', () => {
     r.ioW.emit({ type: 'retuned', centerFrequencyHz: 104e6 });
     expect(r.engine.config.centerFrequencyHz).toBe(104e6);
   });
-  it('reports continuity from the workers and proves nothing until the radio has stopped', async () => {
+  it('reports continuity from the workers while running and after the stop', async () => {
     const r = rig();
     await r.run();
     r.ioW.emit({ type: 'status', continuity: io() });
     expect(r.engine.diagnostics().continuity?.verdict).toBe('no-loss-detected');
     r.engine.stop();
     expect(r.engine.state).toBe('stopping');
-    r.ioW.emit({ type: 'stopped', continuity: io({ deviceSentMinusHostBytes: 0 }) });
+    r.ioW.emit({ type: 'stopped', continuity: io() });
     expect(r.engine.state).toBe('idle');
-    expect(r.engine.diagnostics().continuity?.verdict).toBe('no-loss-proven');
-  });
-  it('waits for an unplugged radio instead of giving up, and stops waiting when told to stop', async () => {
-    const r = rig();
-    await r.run();
-    r.spectrum();
-    r.ioW.emit({ type: 'failed', message: 'The device was disconnected.', deviceGone: true, continuity: io({ deviceOverrunEvents: 0 }) });
-    expect(r.engine.state).toBe('lost');
-    expect(r.engine.active).toBe(true);
-    expect(r.engine.radio).toBeNull();
-    r.engine.stop();
-    expect(r.engine.state).toBe('idle');
+    expect(r.engine.diagnostics().continuity?.verdict).toBe('no-loss-detected');
   });
   it('reports an error when the radio cannot be started at all', async () => {
     const r = rig();
-    const p = r.engine.start('hackrf');
+    const p = r.engine.startSimulated(1, PROGRAMME, {}, undefined, true, undefined, 'hackrf');
     await r.settle();
     r.dspW.emit({ type: 'ready', variant: 'wasm' });
     await p;
     await r.settle();
-    r.ioW.emit({ type: 'failed', message: 'Unable to claim interface.', deviceGone: false, continuity: null });
+    r.ioW.emit({ type: 'failed', message: 'No programme audio.', continuity: null });
     expect(r.engine.state).toBe('error');
-    expect(r.engine.diagnostics().message).toBe('Unable to claim interface.');
+    expect(r.engine.diagnostics().message).toBe('No programme audio.');
   });
   it('reports an error and frees the workers when the DSP engine cannot load', async () => {
     const r = rig();
@@ -489,6 +446,7 @@ const audioStats = (over: Partial<AudioStats> = {}): AudioStats => ({
   breaksFaded: 0,
   sourceGapMaxMs: 0,
   arrivalGapMaxMs: 0,
+  incidents: [],
   probe: null,
   frame: 96_000,
   ...over,
@@ -508,7 +466,7 @@ const vfoCommands = (r: { dspW: FakeWorker }): { type: 'vfo'; vfo: Record<string
 
 const breakAt = (id: number, over: Partial<Discontinuity> = {}): Discontinuity => ({
   id,
-  cause: 'hardware-overrun',
+  cause: 'source-stall',
   detectedAtMs: 1000 + id,
   firstSample: '100',
   lastSample: '200',
@@ -576,12 +534,15 @@ describe('SdrEngine receiver tuning', () => {
     const view = { centerHz: 146.52e6, spanHz: 200e3 };
     const want = chooseCentre(view, 146.52e6, 8e6);
     expect(want).not.toBe(146.52e6);
-    const p = r.engine.start('hackrf', { centerFrequencyHz: 146.52e6 }, view);
+    const p = r.engine.startSimulated(1, PROGRAMME, { centerFrequencyHz: 146.52e6 }, view, true, undefined, 'hackrf');
     await r.settle();
     r.dspW.emit({ type: 'ready', variant: 'wasm-simd' });
     await p;
     await r.settle();
-    expect(r.ioW.commands()).toEqual([expect.objectContaining({ type: 'start', config: expect.objectContaining({ centerFrequencyHz: want, testReferenceHz: 146.52e6 }) })]);
+    expect(r.ioW.commands()).toEqual([
+      expect.objectContaining({ type: 'sim-programme' }),
+      expect.objectContaining({ type: 'start', config: expect.objectContaining({ centerFrequencyHz: want, testReferenceHz: 146.52e6 }) }),
+    ]);
     expect(r.engine.config.testReferenceHz).toBe(146.52e6);
     r.ioW.emit({ type: 'started', info: { label: 'HackRF One', sampleRateHz: 8e6, centerFrequencyHz: want } });
     r.tick(1000);
@@ -610,7 +571,7 @@ describe('SdrEngine receive filter as shown', () => {
 describe('SdrEngine audio', () => {
   const withAudio = () => {
     const audio: FakeAudio[] = [];
-    const r = rig(true, async () => {
+    const r = rig(async () => {
       const a = new FakeAudio();
       audio.push(a);
 
@@ -717,7 +678,7 @@ describe('SdrEngine stream breaks', () => {
     r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(2, { earliestMs: 5000, latestMs: 5040 }) });
     r.ioW.emit({ type: 'discontinuity', discontinuity: breakAt(3, { cause: 'retune', positionKnown: true, earliestMs: 7000, latestMs: 7000 }) });
     expect(r.engine.takeBreakMarks()).toEqual([
-      { cause: 'hardware-overrun', earliestMs: 5000, latestMs: 5040, positionKnown: false },
+      { cause: 'source-stall', earliestMs: 5000, latestMs: 5040, positionKnown: false },
       { cause: 'retune', earliestMs: 7000, latestMs: 7000, positionKnown: true },
     ]);
     expect(r.engine.takeBreakMarks()).toEqual([]);
@@ -753,11 +714,11 @@ describe('SdrEngine stream breaks', () => {
 describe('summariseContinuity loss classes', () => {
   const dsp = (indexGaps: number): DspStats =>
     ({ blocks: 600, lateBlocks: 0, msMean: 4, msMax: 20, fractionOfRealTime: 0.25, spectraPosted: 500, indexGaps }) as unknown as DspStats;
-  const sum = (c: IoContinuity, d: DspStats | null = null) => summariseContinuity(c, d, 8e6, HACKRF_LOSS_OBSERVABILITY);
+  const sum = (c: IoContinuity, d: DspStats | null = null) => summariseContinuity(c, d, 8e6);
 
-  it('finds no loss of any class in a clean run', () => {
-    const s = sum(io({ deviceSentMinusHostBytes: 0 }));
-    expect([s.applicationLoss, s.hardwareLoss, s.transportLoss]).toEqual([false, false, false]);
+  it('finds no loss in a clean run', () => {
+    const s = sum(io());
+    expect(s.applicationLoss).toBe(false);
   });
   it('calls refused blocks, lost samples and unexplained index gaps application loss', () => {
     expect(sum(io({ blocksRefused: 1 })).applicationLoss).toBe(true);
@@ -765,22 +726,8 @@ describe('summariseContinuity loss classes', () => {
     expect(sum(io(), dsp(2)).applicationLoss).toBe(true);
     expect(sum(io(), dsp(0)).applicationLoss).toBe(false);
   });
-  it('calls a device overrun hardware loss and not application loss', () => {
-    const s = sum(io({ deviceOverrunEvents: 1, deviceLongestOverrunBytes: 3072 }));
-    expect(s.hardwareLoss).toBe(true);
-    expect(s.applicationLoss).toBe(false);
-    expect(s.transportLoss).toBe(false);
-  });
-  it('calls failed or short transfers, and a byte mismatch of either sign, transport loss', () => {
-    expect(sum(io({ transportFailures: 1 })).transportLoss).toBe(true);
-    expect(sum(io({ shortTransfers: 1 })).transportLoss).toBe(true);
-    expect(sum(io({ deviceSentMinusHostBytes: 512 })).transportLoss).toBe(true);
-    expect(sum(io({ deviceSentMinusHostBytes: -512 })).transportLoss).toBe(true);
-    expect(sum(io({ deviceSentMinusHostBytes: 0 })).transportLoss).toBe(false);
-    expect(sum(io({ deviceSentMinusHostBytes: null })).transportLoss).toBe(false);
-  });
   it('passes the break counts through', () => {
-    const breaks = { ...NO_BREAKS, 'hardware-overrun': 2, retune: 1 };
+    const breaks = { ...NO_BREAKS, 'source-stall': 2, retune: 1 };
     expect(sum(io({ breaks })).breaks).toEqual(breaks);
   });
 });

@@ -59,6 +59,8 @@ describe('HPAAdapter', () => {
       }),
       handleHpaToggle: vi.fn(),
       getEnableBlockReason: vi.fn().mockReturnValue(null),
+      isLocal: false,
+      getControlBlockReason: vi.fn().mockReturnValue(null),
       getAlarms: vi.fn().mockReturnValue([]),
     } as unknown as Mocked<HPAModuleCore>;
 
@@ -74,6 +76,9 @@ describe('HPAAdapter', () => {
       <button id="hpa-apply-btn">Apply</button>
       <input type="checkbox" id="hpa-power" />
       <input type="checkbox" id="hpa-enable" />
+      <input type="checkbox" id="hpa-alc" checked />
+      <div id="hpa-control-note" class="d-none"></div>
+      <span id="hpa-control-place"></span>
       <span id="hpa-input-power-display"></span>
       <span id="hpa-output-power-display"></span>
       <div id="hpa-power-meter">
@@ -583,6 +588,63 @@ describe('HPAAdapter', () => {
       enableSwitch.dispatchEvent(new Event('change'));
 
       expect(mockHpaModule.handleHpaToggle).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HPA in Local at the rack', () => {
+    const el = <T extends HTMLElement>(id: string) => containerEl.querySelector(`#${id}`) as T;
+    const flip = (id: string, isChecked: boolean): HTMLInputElement => {
+      const input = el<HTMLInputElement>(id);
+      input.checked = isChecked;
+      input.dispatchEvent(new Event('change'));
+      return input;
+    };
+    const setLocal = (isLocal: boolean): void => {
+      Object.assign(mockHpaModule, { isLocal });
+      mockHpaModule.getControlBlockReason.mockReturnValue(isLocal ? 'HPA is in Local at the rack' : null);
+      mockHpaModule.state.temperature += 1;
+      emitHpaChanged();
+    };
+
+    it('shows who has control', () => {
+      expect(el('hpa-control-place').textContent).toBe('Remote');
+      setLocal(true);
+      expect(el('hpa-control-place').textContent).toBe('Local');
+    });
+
+    it('refuses power on, says why and puts the switch back', () => {
+      mockHpaModule.state.isPowered = false;
+      setLocal(true);
+      const power = flip('hpa-power', true);
+
+      expect(mockHpaModule.handlePowerToggle).not.toHaveBeenCalled();
+      expect(power.checked).toBe(false);
+      expect(el('hpa-control-note').textContent).toBe('Refused: HPA is in Local. Amplifier control is on the redundancy controller in Rack 1');
+      expect(el('hpa-control-note').classList.contains('d-none')).toBe(false);
+
+      setLocal(false);
+      expect(el('hpa-control-note').classList.contains('d-none')).toBe(true);
+      flip('hpa-power', true);
+      expect(mockHpaModule.handlePowerToggle).toHaveBeenCalledWith(true, expect.any(Function));
+    });
+
+    it('refuses enable and ALC and puts the switches back', () => {
+      mockHpaModule.state.isHpaEnabled = false;
+      setLocal(true);
+
+      expect(flip('hpa-enable', true).checked).toBe(false);
+      expect(flip('hpa-alc', false).checked).toBe(true);
+      expect(mockHpaModule.handleHpaToggle).not.toHaveBeenCalled();
+      expect(mockHpaModule.handleAlcToggle).not.toHaveBeenCalled();
+    });
+
+    it('refuses a back-off change and keeps it staged', () => {
+      setLocal(true);
+      el('hpa-backoff-inc-fine').click();
+      el('hpa-apply-btn').click();
+
+      expect(mockHpaModule.handleBackOffChange).not.toHaveBeenCalled();
+      expect(el<HTMLInputElement>('hpa-backoff').value).toBe('7');
     });
   });
 

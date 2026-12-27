@@ -1,11 +1,13 @@
 import { EventBus } from '../../../src/events/event-bus';
 import { Events } from '../../../src/events/events';
+import type { EngineReading } from '../../../src/ham/engine-reading';
 import type { RadioSettings, ReceptionResult } from '../../../src/ham/ham-types';
 import { SDR_FILTER_PRESETS, SdrApp } from '../../../src/ham/ui/bench/sdr-app';
 import type { SdrAudioParams, SdrAudioPort } from '../../../src/ham/ui/sdr/sdr-audio-port';
-import { liveStatus } from '../../../src/ham/ui/sdr/sdr-status';
+import { engineStatus, liveStatus } from '../../../src/ham/ui/sdr/sdr-status';
 import { HamSdrConsoleTab } from '../../../src/pages/mission-control/tabs/ham-sdr-console-tab';
 import { sdrEngine } from '../../../src/sdr/engine/engine-client';
+import type { VirtualTransmitter } from '../../../src/sdr/engine/sim/sim-scene';
 import { baseConfig, harness } from '../manager/harness';
 
 const q = <T extends HTMLElement = HTMLElement>(testId: string): T => document.querySelector<T>(`[data-testid="${testId}"]`)!;
@@ -82,7 +84,7 @@ describe('SignalBench receiver view', () => {
     expect(params.at(-1)?.filterHz).toBe(3000);
     expect(q('ham-sdr-sdr-audio-start')).not.toBeNull();
     expect(q('ham-sdr-sdr-audio-repeat')).not.toBeNull();
-    expect(document.querySelector('.sdr-earlier')?.textContent).toContain('Not what the receiver hears now');
+    expect(document.querySelector('[data-section="earlier"]')?.textContent).toContain('Not what the receiver hears now');
     tab.dispose();
   });
 
@@ -288,14 +290,16 @@ describe('SignalBench receiver view: engine listeners', () => {
   });
 
   it.each([
-    { name: 'keeps a Start audio press that was still starting', press: true, starts: 1, note: 'Audio on.' },
-    { name: 'starts nothing without a press', press: false, starts: 0, note: 'Sound comes from the wideband receiver.' },
-  ])('when the wideband receiver takes over the sound: $name', async ({ press, starts, note }) => {
+    { name: 'keeps a Start audio press that was still starting', source: 'hackrf', press: true, starts: 1, note: 'Audio on.' },
+    { name: 'starts nothing without a press', source: 'hackrf', press: false, starts: 0, note: 'Sound comes from the wideband receiver.' },
+    { name: 'names the USB receiver when that one runs', source: 'rtlsdr', press: false, starts: 0, note: 'Sound comes from the USB receiver.' },
+  ] as const)('when a running receiver takes over the sound: $name', async ({ source, press, starts, note }) => {
     document.body.innerHTML = '<div id="canvas-content"></div>';
     const { m } = harness(baseConfig());
     const engine = sdrEngine();
     let active = false;
     vi.spyOn(engine, 'active', 'get').mockImplementation(() => active);
+    vi.spyOn(engine, 'source', 'get').mockReturnValue(source as never);
     let running = false;
     vi.spyOn(engine, 'audioRunning', 'get').mockImplementation(() => running);
     const startAudio = vi.spyOn(engine, 'startAudio').mockImplementation(() => {
@@ -364,5 +368,49 @@ describe('live status text', () => {
     expect(liveStatus({ ...radio, filterHz: 15000 }, [rx({})], () => 'Club').text).toBe('Now: Club, voice clear.');
     expect(liveStatus({ ...radio, squelch: 10 }, [rx({ audible: false, squelchOpen: false })], () => 'Club').text).toContain('squelch closed');
     expect(liveStatus({ ...radio, volume: 0 }, [rx({})], () => 'Club').text).toContain('Volume is at zero');
+  });
+});
+
+describe('status of a receiver that plays the radio scene', () => {
+  const radio = { memories: [], ritOn: false, vfoMHz: 89.7, filterHz: 180_000, mode: 'FM', squelch: 0, volume: 4 } as unknown as RadioSettings;
+  const reading = (over: Partial<EngineReading>): EngineReading =>
+    ({
+      tunedHz: 89_700_000,
+      gainDb: 8,
+      levelDbfs: -40,
+      noiseDbfs: -62,
+      snrDb: 22,
+      fullScaleFraction: 0,
+      overloaded: false,
+      demodulated: true,
+      squelchOpen: true,
+      ...over,
+    }) as EngineReading;
+  const station = { id: 'fm', kind: 'wbfm', frequencyHz: 89_700_000, deviationHz: 75_000 } as unknown as VirtualTransmitter;
+  const beacon = { id: 'beacon', kind: 'carrier', frequencyHz: 144_290_000, deviationHz: 0 } as unknown as VirtualTransmitter;
+
+  it('reports a clear station as heard, not as hiss', () => {
+    const { text, tone } = engineStatus(radio, reading({}), [station]);
+    expect(text).toContain('a station, voice clear');
+    expect(text).not.toContain('hiss');
+    expect(tone).toBe('voice');
+  });
+
+  it('says hiss only when there is only hiss, and silence with the squelch closed', () => {
+    expect(engineStatus(radio, reading({ snrDb: 0.4 }), [station]).text).toBe('Now: no signal in the passband, hiss only.');
+    expect(engineStatus(radio, reading({ squelchOpen: false }), [station]).text).toContain('speaker silent');
+    expect(engineStatus(radio, null, [station]).text).toBe('Now: measuring the noise.');
+  });
+
+  it('does not tell a mark that no transmission makes from a real one', () => {
+    const { text } = engineStatus({ ...radio, vfoMHz: 90.3 }, reading({ tunedHz: 90_300_000 }), [station]);
+    expect(text).toBe('Now: a signal is in the passband, 22 dB above the noise.');
+    expect(engineStatus(radio, reading({}), [station], { describe: false }).text).toBe(text);
+  });
+
+  it('tells what a carrier without a voice sounds like', () => {
+    const at = { ...radio, vfoMHz: 144.29, filterHz: 15_000 };
+    expect(engineStatus(at, reading({ tunedHz: 144_290_000 }), [beacon]).text).toContain('no voice, the hiss is gone');
+    expect(engineStatus({ ...at, mode: 'CW' }, reading({ tunedHz: 144_290_000 }), [beacon]).text).toContain('a steady tone');
   });
 });

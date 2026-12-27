@@ -1,0 +1,726 @@
+{
+  "vt-01": {
+    "equipment": {
+      "west": -3.9,
+      "east": 3.9,
+      "north": -1.6,
+      "south": 1.6,
+      "height": 2.75
+    },
+    "ops": {
+      "west": -9.42,
+      "east": -4.02,
+      "north": -2.8,
+      "south": 1.6,
+      "height": 2.75,
+      "entryZ": 0.7
+    },
+    "window": {
+      "left": -8.52,
+      "right": -6.12,
+      "sill": 0.95,
+      "head": 2.15,
+      "glassZ": 1.74
+    },
+    "door": {
+      "x": -3.96,
+      "z": 1,
+      "width": 0.92
+    },
+    "ceilingX": [
+      -2.4,
+      0.2,
+      2.6
+    ],
+    "opsLamps": [
+      [
+        -7.6,
+        -0.4
+      ],
+      [
+        -5.6,
+        -0.2
+      ]
+    ],
+    "rackLightX": [
+      1.6,
+      2.275
+    ],
+    "roundRacks": [
+      [
+        2.95,
+        1.62,
+        0.95
+      ],
+      [
+        2.95,
+        1.6,
+        -1.3
+      ]
+    ],
+    "reflections": {
+      "equipment": [
+        1,
+        1.4,
+        0.75
+      ],
+      "operations": [
+        -6.6,
+        1.35,
+        0.1
+      ]
+    },
+    "rackX": 1.6,
+    "screens": [
+      [
+        -8.1,
+        0.82,
+        -2.36
+      ],
+      [
+        -6.84,
+        1.24,
+        -2.36
+      ]
+    ],
+    "hangs": {
+      "window": [
+        -7.32,
+        1.75,
+        1.72
+      ],
+      "racks": [
+        1.6,
+        1.75,
+        0.6
+      ],
+      "racks-2": [
+        2.27,
+        1.8,
+        0.6
+      ],
+      "amplifiers": [
+        2.62,
+        0.72,
+        0.5
+      ],
+      "racks-rear": [
+        2.9,
+        0.6,
+        0.9
+      ],
+      "racks-2-rear": [
+        2.9,
+        0.9,
+        0.9
+      ],
+      "bench": [
+        -1.7,
+        1.45,
+        -1.25
+      ],
+      "wall-screen": [
+        -6.61,
+        2.36,
+        -2.65
+      ]
+    },
+    "written": {
+      "workstation.1": [
+        -8.11,
+        0.1892,
+        -1.72
+      ],
+      "hpa.A": [
+        2.275,
+        0.852875,
+        0.31
+      ],
+      "spectrum-analyzer": [
+        -2.32,
+        0.8555,
+        -1.02
+      ],
+      "gpsdo.A": [
+        1.6,
+        1.8752250000000001,
+        0.31
+      ],
+      "tx-modem.1": [
+        1.6,
+        1.519625,
+        0.31
+      ],
+      "acu": [
+        1.6,
+        1.2307000000000001,
+        0.31
+      ],
+      "redundancy-controller": [
+        1.6,
+        1.075125,
+        0.31
+      ],
+      "wall-display": [
+        -6.61,
+        1.93,
+        -2.678
+      ]
+    },
+    "spots": [
+      {
+        "id": "operations",
+        "room": "operations",
+        "name": "Operations room",
+        "eye": [
+          -4.4,
+          1.62,
+          -0.25
+        ],
+        "look": [
+          -7.9,
+          1.15,
+          -0.85
+        ]
+      },
+      {
+        "id": "window",
+        "room": "operations",
+        "name": "Window",
+        "eye": [
+          -7.75,
+          1.62,
+          0.62
+        ],
+        "look": [
+          -7.05,
+          1.6,
+          1.74
+        ]
+      },
+      {
+        "id": "wall-screen",
+        "room": "operations",
+        "name": "Wall screen",
+        "eye": [
+          -6.61,
+          1.97,
+          -1.8
+        ],
+        "look": [
+          -6.61,
+          1.97,
+          -2.65
+        ],
+        "part": "wall-display"
+      },
+      {
+        "id": "workstation",
+        "room": "operations",
+        "name": "Workstation",
+        "eye": [
+          -7.47,
+          1.18,
+          -1.62
+        ],
+        "look": [
+          -7.47,
+          1.04,
+          -2.36
+        ],
+        "part": "workstation.1"
+      },
+      {
+        "id": "equipment",
+        "room": "equipment",
+        "name": "Equipment room",
+        "eye": [
+          3,
+          1.7,
+          1.5
+        ],
+        "look": [
+          0.8,
+          0.8,
+          0.1
+        ]
+      },
+      {
+        "id": "racks",
+        "room": "equipment",
+        "name": "Rack 1",
+        "eye": [
+          1.35,
+          1.45,
+          1.35
+        ],
+        "look": [
+          1.6,
+          1.15,
+          0.35
+        ]
+      },
+      {
+        "id": "racks-rear",
+        "room": "equipment",
+        "name": "Behind rack 1",
+        "eye": [
+          1.72,
+          1.5,
+          -1.52
+        ],
+        "look": [
+          1.6,
+          1.1,
+          -0.55
+        ]
+      },
+      {
+        "id": "racks-2",
+        "room": "equipment",
+        "name": "Rack 2",
+        "eye": [
+          2.1,
+          1.5,
+          1.4
+        ],
+        "look": [
+          2.27,
+          1.05,
+          0.35
+        ]
+      },
+      {
+        "id": "racks-2-rear",
+        "room": "equipment",
+        "name": "Behind rack 2",
+        "eye": [
+          2.35,
+          1.55,
+          -1.5
+        ],
+        "look": [
+          2.27,
+          1.2,
+          -0.55
+        ]
+      },
+      {
+        "id": "amplifiers",
+        "room": "equipment",
+        "name": "Amplifiers",
+        "eye": [
+          2.275,
+          0.892,
+          0.86
+        ],
+        "look": [
+          2.275,
+          0.852,
+          0.31
+        ],
+        "part": "hpa.A"
+      },
+      {
+        "id": "bench",
+        "room": "equipment",
+        "name": "Bench",
+        "eye": [
+          -1.7,
+          1.55,
+          0.2
+        ],
+        "look": [
+          -1.7,
+          0.95,
+          -1.15
+        ],
+        "part": "spectrum-analyzer"
+      },
+      {
+        "id": "gpsdo",
+        "room": "equipment",
+        "name": "GPSDO A",
+        "eye": [
+          1.66,
+          1.875,
+          0.645
+        ],
+        "look": [
+          1.66,
+          1.875,
+          0.31
+        ],
+        "part": "gpsdo.A"
+      },
+      {
+        "id": "tx-modem",
+        "room": "equipment",
+        "name": "Transmit modem 1",
+        "eye": [
+          1.66,
+          1.52,
+          0.645
+        ],
+        "look": [
+          1.66,
+          1.52,
+          0.31
+        ],
+        "part": "tx-modem.1"
+      },
+      {
+        "id": "acu",
+        "room": "equipment",
+        "name": "Antenna control unit",
+        "eye": [
+          1.66,
+          1.231,
+          0.645
+        ],
+        "look": [
+          1.66,
+          1.231,
+          0.31
+        ],
+        "part": "acu"
+      },
+      {
+        "id": "redundancy",
+        "room": "equipment",
+        "name": "Redundancy controller",
+        "eye": [
+          1.66,
+          1.075,
+          0.645
+        ],
+        "look": [
+          1.66,
+          1.075,
+          0.31
+        ],
+        "part": "redundancy-controller"
+      }
+    ]
+  },
+  "gw-01": {
+    "equipment": {
+      "west": -2.5,
+      "east": 2.5,
+      "north": -1.6,
+      "south": 1.6,
+      "height": 2.75
+    },
+    "ops": {
+      "west": -8.12,
+      "east": -2.62,
+      "north": -2.6,
+      "south": 1.6,
+      "height": 2.75,
+      "entryZ": 0.75
+    },
+    "window": {
+      "left": -5,
+      "right": -3.2,
+      "sill": 0.9,
+      "head": 2.15,
+      "glassZ": 1.8
+    },
+    "door": {
+      "x": -2.56,
+      "z": 0.75,
+      "width": 0.92
+    },
+    "ceilingX": [
+      -1.4,
+      2.2
+    ],
+    "opsLamps": [
+      [
+        -6.9,
+        -0.4
+      ],
+      [
+        -4,
+        -0.2
+      ]
+    ],
+    "rackLightX": [
+      1.2
+    ],
+    "roundRacks": [
+      [
+        2,
+        1.62,
+        0.95
+      ],
+      [
+        2,
+        1.6,
+        -1.3
+      ]
+    ],
+    "reflections": {
+      "equipment": [
+        0.6,
+        1.4,
+        0.75
+      ],
+      "operations": [
+        -5.4,
+        1.35,
+        0.1
+      ],
+      "behind": [
+        1.2,
+        1.25,
+        -1.4
+      ]
+    },
+    "rackX": 1.2,
+    "screens": [
+      [
+        -7.68,
+        0.82,
+        -0.51
+      ],
+      [
+        -7.68,
+        1.24,
+        0.75
+      ]
+    ],
+    "hangs": {
+      "window": [
+        -4.1,
+        1.75,
+        1.78
+      ],
+      "racks": [
+        1.2,
+        1.75,
+        0.6
+      ],
+      "racks-rear": [
+        2,
+        0.6,
+        0.9
+      ],
+      "bench": [
+        -1.1,
+        1.45,
+        -1.25
+      ],
+      "wall-screen": [
+        -8,
+        2.18,
+        -0.7
+      ]
+    },
+    "written": {
+      "workstation.1": [
+        -7.041,
+        0.189,
+        0.76
+      ],
+      "spectrum-analyzer": [
+        -1.45,
+        1.0035,
+        -1.11
+      ],
+      "gpsdo.A": [
+        1.2,
+        1.8752250000000001,
+        0.31
+      ],
+      "tx-modem.1": [
+        1.2,
+        1.519625,
+        0.31
+      ],
+      "acu": [
+        1.2,
+        1.2307000000000001,
+        0.31
+      ],
+      "wall-display": [
+        -8.028,
+        1.75,
+        -0.7
+      ]
+    },
+    "spots": [
+      {
+        "id": "operations",
+        "room": "operations",
+        "name": "Operations room",
+        "eye": [
+          -3.2,
+          1.62,
+          -0.1
+        ],
+        "look": [
+          -6.9,
+          1.15,
+          -0.8
+        ]
+      },
+      {
+        "id": "window",
+        "room": "operations",
+        "name": "Window",
+        "eye": [
+          -5,
+          1.62,
+          0.5
+        ],
+        "look": [
+          -3.75,
+          1.68,
+          1.8
+        ]
+      },
+      {
+        "id": "wall-screen",
+        "room": "operations",
+        "name": "Wall screen",
+        "eye": [
+          -7.15,
+          1.79,
+          -0.7
+        ],
+        "look": [
+          -8,
+          1.79,
+          -0.7
+        ],
+        "part": "wall-display"
+      },
+      {
+        "id": "workstation",
+        "room": "operations",
+        "name": "Workstation",
+        "eye": [
+          -6.94,
+          1.18,
+          0.12
+        ],
+        "look": [
+          -7.68,
+          1.04,
+          0.12
+        ],
+        "part": "workstation.1"
+      },
+      {
+        "id": "equipment",
+        "room": "equipment",
+        "name": "Equipment room",
+        "eye": [
+          2.2,
+          1.7,
+          1.4
+        ],
+        "look": [
+          0.2,
+          0.8,
+          0
+        ]
+      },
+      {
+        "id": "racks",
+        "room": "equipment",
+        "name": "Rack 1",
+        "eye": [
+          0.95,
+          1.45,
+          1.35
+        ],
+        "look": [
+          1.2,
+          1.15,
+          0.35
+        ]
+      },
+      {
+        "id": "racks-rear",
+        "room": "equipment",
+        "name": "Behind rack 1",
+        "eye": [
+          1.32,
+          1.5,
+          -1.45
+        ],
+        "look": [
+          1.2,
+          1.1,
+          -0.55
+        ]
+      },
+      {
+        "id": "bench",
+        "room": "equipment",
+        "name": "Bench",
+        "eye": [
+          -1.1,
+          1.55,
+          0.2
+        ],
+        "look": [
+          -1.1,
+          0.95,
+          -1.3
+        ],
+        "part": "spectrum-analyzer"
+      },
+      {
+        "id": "gpsdo",
+        "room": "equipment",
+        "name": "GPS reference",
+        "eye": [
+          1.26,
+          1.875,
+          0.645
+        ],
+        "look": [
+          1.26,
+          1.875,
+          0.31
+        ],
+        "part": "gpsdo.A"
+      },
+      {
+        "id": "tx-modem",
+        "room": "equipment",
+        "name": "Transmit modem 1",
+        "eye": [
+          1.26,
+          1.52,
+          0.645
+        ],
+        "look": [
+          1.26,
+          1.52,
+          0.31
+        ],
+        "part": "tx-modem.1"
+      },
+      {
+        "id": "acu",
+        "room": "equipment",
+        "name": "Antenna control unit",
+        "eye": [
+          1.26,
+          1.231,
+          0.645
+        ],
+        "look": [
+          1.26,
+          1.231,
+          0.31
+        ],
+        "part": "acu"
+      }
+    ]
+  }
+}

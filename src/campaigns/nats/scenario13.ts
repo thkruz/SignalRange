@@ -12,6 +12,26 @@ import { tidemark1Satellite, tidemark2Satellite } from './satellites';
  *
  * Phase: Qualified Operations (Phase 2, Scenario 5 of 8)
  *
+ * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1314: Maintain network infrastructure, including software and hardware devices
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
+ *   - K0064: Knowledge of performance tuning tools and techniques
+ *   - S0672: Skill in troubleshooting failed system components
+ *
+ * Supporting Codes:
+ *   - K0645: Knowledge of standard operating procedures (SOPs)
+ *   - K0721: Knowledge of risk management principles and practices
+ *   - K0740: Knowledge of system performance indicators
+ *   - K0741: Knowledge of system availability measures
+ *   - K0773: Knowledge of telecommunications principles and practices
+ *   - S0421: Skill in operating network equipment
+ *
  * Premise: Mid-shift. VT-01 is up on TIDEMARK-1 carrying normal customer
  * traffic. The BUC temperature has been creeping upward for the last
  * ~10 minutes: 57°C -> 62°C, the slope easing to ~+0.3°C/min. No
@@ -42,7 +62,7 @@ export const scenario13Data: ScenarioData = {
   id: 'nats-scenario13',
   prerequisiteScenarioIds: ['nats-scenario12'],
   url: 'nats/scenarios/nats-scenario13',
-  imageUrl: 'nats/13/card.png',
+  imageUrl: 'nats/13/card.webp',
   number: 13,
   title: 'Thermal Anomaly',
   subtitle: 'Reading the Trend',
@@ -228,7 +248,7 @@ export const scenario13Data: ScenarioData = {
     },
     {
       id: 'open-tx-chain',
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740'],
       title: 'Open the TX Chain',
       description: 'Switch to the TX Chain view so you can read live BUC telemetry.',
       groundStation: 'VT-01',
@@ -400,7 +420,7 @@ export const scenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'identify-root-cause',
-      nice: ['S0672', 'K0064'],
+      nice: ['S0672', 'K0064', 'T0237'],
       title: 'Name the Root Cause',
       description: 'Everything else on the station is nominal except the BUC. Pick the most likely root cause.',
       groundStation: 'VT-01',
@@ -457,7 +477,7 @@ export const scenario13Data: ScenarioData = {
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
-              'De-rating cuts the dissipation at its source without taking the customer down. Swapping now is overspending, and muting and switching is an overreaction. Holding and monitoring bets the customer on a curve that has eased but not stopped, on a unit with a degraded fan.',
+              'De-rating cuts the dissipation at its source without taking the customer down. Swapping now is overspending, and muting and switching is an overreaction: chain B gives no status on the redundancy controller, so moving live traffic to it is a risk you do not need. Holding and monitoring bets the customer on a curve that has eased but not stopped, on a unit with a degraded fan.',
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -506,7 +526,7 @@ export const scenario13Data: ScenarioData = {
     // ============================================================
     {
       id: 'reduce-buc-gain',
-      nice: ['T1314', 'S0421'],
+      nice: ['T1314', 'S0421', 'T1567'],
       title: 'De-Rate the BUC',
       description: 'Lower the BUC gain from 33 dB back to the 23 dB operating value.',
       groundStation: 'VT-01',
@@ -719,7 +739,7 @@ export const scenario13Data: ScenarioData = {
     },
     {
       id: 'log-shift-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Log the Shift Entry',
       description: 'Pick the entry that correctly records this action in the operations log.',
       groundStation: 'VT-01',

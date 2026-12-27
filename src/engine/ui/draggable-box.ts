@@ -1,4 +1,4 @@
-import { scaleDragging } from '@app/game-menu/scaled-drag';
+import { letFingersUse, scaleDragging } from '@app/game-menu/scaled-drag';
 import { displayScale, displayViewport } from '@app/game-menu/display-viewport';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -99,6 +99,8 @@ export abstract class DraggableBox {
     this.height = opts?.height ?? '300px';
     this.isDockable = opts?.isDockable ?? false;
     this.hasSiteDockButton_ = opts?.hasSiteDockButton ?? false;
+    // A window that was taken off the page would keep the finished mission it belongs to in memory
+    for (const box of DraggableBox.all_) if (box.boxEl && !box.boxEl.isConnected) DraggableBox.all_.delete(box);
     DraggableBox.all_.add(this);
 
     if (!this.boxEl && !opts?.skipDomCreation) {
@@ -161,7 +163,7 @@ export abstract class DraggableBox {
     // The control element exists (hidden) on every mission-control page; only a displayed one marks the field console
     const tent = document.getElementById('tent-control');
 
-    return !!tent && tent.style.display !== 'none';
+    return !!tent && tent.style.display !== 'none' && !document.documentElement.classList.contains('field-immersive');
   }
 
   /** Returns the box to the docked strip beside the Site stage and reflows the stage (the header "Dock" control) */
@@ -218,7 +220,8 @@ export abstract class DraggableBox {
    * window (accounting for page scroll). Override to dock it instead.
    */
   protected placeOnFirstOpen(boxContent: HTMLElement): void {
-    if (document.getElementById('tent-control')) {
+    // The full-screen field view gives no strip away: a box lies in the middle of it
+    if (document.getElementById('tent-control') && !document.documentElement.classList.contains('field-immersive')) {
       this.dockBesideSite_(boxContent);
 
       return;
@@ -337,6 +340,7 @@ export abstract class DraggableBox {
     const boxContent = getEl(`${this.boxId}`);
 
     if (boxContent && !this.draggie) {
+      letFingersUse(boxContent, () => this.sendToFront());
       this.draggie = new Draggabilly(boxContent, {
         containment: getEl('root')!,
       });
@@ -401,6 +405,12 @@ export abstract class DraggableBox {
   }
 
   /** Whether the window is on screen (a second click on its sidebar item closes it) */
+  /** Takes the window off the page for good */
+  destroy(): void {
+    this.boxEl?.remove();
+    DraggableBox.all_.delete(this);
+  }
+
   isShowing(): boolean {
     return Boolean(this.boxEl?.isConnected && this.boxEl.style.display !== 'none');
   }

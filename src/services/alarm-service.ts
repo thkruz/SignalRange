@@ -98,7 +98,7 @@ export class AlarmService {
     if (!service) return;
     const stations = SimulationManager.getInstance().groundStations;
     // Legacy snapshots establish their baseline from the restored model.
-    const alarms = AlarmService.sortBySeverity_(Array.isArray(saved) ? saved : stations.flatMap((station) => AlarmService.collectGroundStationAlarms_(station)));
+    const alarms = Array.isArray(saved) ? saved : stations.flatMap((station) => AlarmService.sortBySeverity_(AlarmService.collectGroundStationAlarms_(station)));
     service.previousAlarms_.clear();
     service.pendingNoSignals_.clear();
     AlarmService.raisedAtMs_.clear();
@@ -117,7 +117,9 @@ export class AlarmService {
     service.settleFromRunMs_ = SimClock.runMs();
     service.lastPollTime_ = -Infinity;
     service.lastPollSecond_ = null;
-    EventBus.getInstance().emit(Events.ALARM_STATE_CHANGED, { alarms, highestSeverity: alarms[0]?.severity ?? 'success', restored: true });
+    // The board lists by severity; the saved order stays for the next save
+    const sorted = AlarmService.sortBySeverity_(alarms);
+    EventBus.getInstance().emit(Events.ALARM_STATE_CHANGED, { alarms: sorted, highestSeverity: sorted[0]?.severity ?? 'success', restored: true });
   }
 
   /**

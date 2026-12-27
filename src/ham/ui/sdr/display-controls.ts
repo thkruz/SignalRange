@@ -2,7 +2,7 @@
  * @file display-controls - Pure logic behind the SDR program's trace and waterfall controls
  * @description Reference level, range, auto range, waterfall contrast and speed, colour map choice, pause, and the trace
  * modes (averaging over N frames, max hold, min hold, peak hold with decay). Nothing here touches the DOM or the
- * radio, so the same code serves the simulated receiver and the real-radio engine path.
+ * radio, so the same code serves the narrow simulated receiver and the wideband engine.
  */
 import { scaleBottomDbm } from './sdr-math';
 

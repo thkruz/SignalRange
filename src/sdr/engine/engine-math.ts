@@ -196,31 +196,18 @@ export interface ContinuitySummary {
   lateBlocks: number;
   /** Loss this software caused: refused blocks, or gaps in the sample count nothing explains. Must stay false. */
   applicationLoss: boolean;
-  /** Loss on the USB path that this computer saw: failed or short transfers, or sent bytes that never arrived. */
-  transportLoss: boolean;
-  /** Loss the radio itself reported (its buffer overran). Outside this software's control. */
-  hardwareLoss: boolean;
   /** Stream breaks by cause since the session started. */
   breaks: Record<DiscontinuityCause, number>;
 }
 
-/** What a HackRF over WebUSB can observe. The firmware counts overruns but not the bytes they cost. */
-export const HACKRF_LOSS_OBSERVABILITY: LossObservability = { device: 'detected', transport: 'detected', application: 'exact' };
-/** What an RTL-SDR over WebUSB can observe: no counters on the radio, only failed or short USB transfers. */
-export const RTLSDR_LOSS_OBSERVABILITY: LossObservability = { device: 'none', transport: 'detected', application: 'exact' };
-export const TEST_SIGNAL_LOSS_OBSERVABILITY: LossObservability = { device: 'none', transport: 'none', application: 'exact' };
+/** What a simulated source can observe: every sample this software drops, and no counters on the receiver itself. */
+const LOSS_OBSERVABILITY: LossObservability = { device: 'none', transport: 'none', application: 'exact' };
 
 /**
  * Builds the continuity report and its verdict from what the two workers counted. `clockUncertaintyPpm` is how far this
  * computer's clock may be off; the edge-timing term is added here.
  */
-export function summariseContinuity(
-  io: IoContinuity,
-  dsp: DspStats | null,
-  nominalSampleRateHz: number,
-  observable: LossObservability,
-  clockUncertaintyPpm = 50
-): ContinuitySummary {
+export function summariseContinuity(io: IoContinuity, dsp: DspStats | null, nominalSampleRateHz: number, clockUncertaintyPpm = 50): ContinuitySummary {
   const elapsedS = io.elapsedMs / 1000;
   const measuredRate = elapsedS > 0 ? io.samplesSinceFirst / elapsedS : nominalSampleRateHz;
   const report: ContinuityReport = {
@@ -231,46 +218,36 @@ export function summariseContinuity(
     ringDroppedFrames: io.blocksRefused,
     // Samples the DSP worker could not take are counted where they were refused (ringDroppedFrames)
     dspOverruns: 0,
-    transportFailures: io.transportFailures,
-    transportShortTransfers: io.shortTransfers,
+    transportFailures: 0,
+    transportShortTransfers: 0,
     discontinuities: Object.values(io.breaks).reduce((a, b) => a + b, 0),
-    deviceOverrunEvents: io.deviceOverrunEvents,
-    deviceLongestOverrunBytes: io.deviceLongestOverrunBytes,
-    deviceSentMinusHostBytes: io.deviceSentMinusHostBytes,
+    // The receiver has no counters of its own: null means it cannot be observed, never zero
+    deviceOverrunEvents: null,
+    deviceLongestOverrunBytes: null,
+    deviceSentMinusHostBytes: null,
     unknownLossEvents: dsp?.indexGaps ?? 0,
     rateErrorPpm: elapsedS > 1 ? (measuredRate / nominalSampleRateHz - 1) * 1e6 : 0,
     // One block of timing slack at each end of the measurement, plus the clock itself
     rateErrorUncertaintyPpm: clockUncertaintyPpm + (elapsedS > 0 ? (2 * 0.033) / elapsedS : 1) * 1e6,
     audioUnderruns: null,
   };
-  const verdict = continuityVerdict(report, observable);
+  const verdict = continuityVerdict(report, LOSS_OBSERVABILITY);
 
   return {
     report,
     verdict,
-    headline: headlineFor(report, verdict, io),
+    headline: headlineFor(report, verdict),
     lateBlocks: dsp?.lateBlocks ?? 0,
     applicationLoss: io.applicationLostSamples !== '0' || io.blocksRefused > 0 || (dsp?.indexGaps ?? 0) > 0,
-    transportLoss: io.transportFailures + io.shortTransfers > 0 || (io.deviceSentMinusHostBytes ?? 0) !== 0,
-    hardwareLoss: (io.deviceOverrunEvents ?? 0) > 0,
     breaks: io.breaks,
   };
 }
 
-function headlineFor(r: ContinuityReport, verdict: ContinuityVerdict, io: IoContinuity): string {
+function headlineFor(r: ContinuityReport, verdict: ContinuityVerdict): string {
   if (verdict === 'loss') {
     const parts: string[] = [];
-    if ((r.deviceOverrunEvents ?? 0) > 0) {
-      parts.push(`the radio overran ${r.deviceOverrunEvents} time${r.deviceOverrunEvents === 1 ? '' : 's'} (longest ${r.deviceLongestOverrunBytes ?? '?'} bytes)`);
-    }
     if (r.applicationLostSamples !== '0') {
       parts.push(`${r.applicationLostSamples} samples refused because processing fell behind`);
-    }
-    if (r.transportFailures + r.transportShortTransfers > 0) {
-      parts.push(`${r.transportFailures + r.transportShortTransfers} USB transfers failed or came back short`);
-    }
-    if ((r.deviceSentMinusHostBytes ?? 0) > 0) {
-      parts.push(`${r.deviceSentMinusHostBytes} bytes sent by the radio never arrived`);
     }
     if (r.unknownLossEvents > 0) {
       parts.push(`${r.unknownLossEvents} gaps in the sample count`);
@@ -281,17 +258,8 @@ function headlineFor(r: ContinuityReport, verdict: ContinuityVerdict, io: IoCont
   if (verdict === 'inconsistent') {
     return 'The loss counters contradict each other, so nothing can be said about lost samples.';
   }
-  if (verdict === 'no-loss-proven') {
-    return 'No samples lost: the radio counted no overruns and every byte it sent arrived.';
-  }
-  if (io.countersSupported === false) {
-    return 'No loss seen, but this radio firmware cannot report its own overruns.';
-  }
-  if (io.countersSupported === null) {
-    return 'No loss seen. This source has no device counters to confirm it.';
-  }
 
-  return 'No loss seen so far: the radio reports no overruns. Sent and received bytes are compared when it stops.';
+  return 'No loss seen. This source has no device counters to confirm it.';
 }
 
 // ---- channel -------------------------------------------------------------------------------------------------------
@@ -455,7 +423,7 @@ export function latencyFromProbe(
 
 // ---- squelch -----------------------------------------------------------------------------------------------------------
 
-/** Squelch threshold per slider step, dB above the noise in the receive filter: the prototype receiver's mapping (real-receiver.ts). */
+/** Squelch threshold per slider step, dB above the noise in the receive filter. */
 export const SQUELCH_DB_PER_STEP = 2;
 /** The gate closes this far below the opening threshold, dB, so a signal sitting on the threshold does not chatter. */
 export const SQUELCH_HYSTERESIS_DB = 3;

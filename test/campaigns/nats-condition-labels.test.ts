@@ -6,6 +6,7 @@
  * its B5 hint, which must name a tab. Neither may come out blank.
  */
 
+import '../helpers/all-campaigns';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@app/simulation/simulation-manager', () => ({

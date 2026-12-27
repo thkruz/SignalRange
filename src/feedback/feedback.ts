@@ -1,5 +1,6 @@
 import { FEEDBACK_CONTACT_URL } from '@app/campaigns/release-stage';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
+import { generateUuid } from '@app/engine/utils/uuid';
 import { setMenuPause } from '@app/game-menu/menu-pause';
 import { Auth } from '@app/user-account/auth';
 import { captureFeedbackScreen, captureFeedbackState } from './feedback-capture';
@@ -235,10 +236,13 @@ export class Feedback implements FeedbackEntry {
     // The close-up's modal container stays in the DOM after the first open and is only hidden, so test its state, not its presence.
     const closeup = document.getElementById('part-closeup-modal-container');
     const covered = document.querySelector('dialog[open]:not(.fr-dialog)') !== null || (closeup !== null && closeup.style.display !== 'none');
-    this.tab_.hidden = !this.formAvailable_ || covered;
+    // Written only when it changes: this runs with every change of the page, and a write makes the browser style it again
+    const isTabHidden = !this.formAvailable_ || covered;
+    if (this.tab_.hidden !== isTabHidden) this.tab_.hidden = isTabHidden;
     // The contact link leaves the game and sits over the scene edge, so it stays off mission routes (the campaign page keeps it).
     const onMission = /^\/campaigns\/[^/]+\/scenarios\//u.test(location.pathname);
-    this.contact_.hidden = this.formAvailable_ || covered || onMission;
+    const isContactHidden = this.formAvailable_ || covered || onMission;
+    if (this.contact_.hidden !== isContactHidden) this.contact_.hidden = isContactHidden;
   }
 
   // ------------------------------------------------------------------ open and close
@@ -409,7 +413,7 @@ export class Feedback implements FeedbackEntry {
       if (view.editable) {
         // Nothing was stored. Unlock for edits and use a fresh id for the corrected report.
         draft.locked = false;
-        draft.id = crypto.randomUUID().toLowerCase();
+        draft.id = generateUuid();
         if (error instanceof FeedbackSubmitError && error.reasons.includes('unknown-scenario')) draft.snapshot.scenarioId = null;
       }
       this.view_ = { kind: 'error', error: view };

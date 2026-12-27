@@ -41,6 +41,8 @@ export interface MinimalHudOptions {
   isHeld?: () => boolean;
   /** The watch's Pause pusher (the game menu); hidden when not given. */
   onPause?: () => void;
+  /** Set when the HUD hangs in a scene of its own: its ids get this prefix and the computer under it keeps its layout. */
+  scene?: string;
 }
 
 /**
@@ -62,6 +64,7 @@ export class MinimalHud {
   private readonly readSource_: () => ParentNode;
   private readonly isHeld_: () => boolean;
   private readonly onPause_: (() => void) | null;
+  private readonly scene_: string;
   /** Every alarm key raised on the last report, so a repeat is not news. */
   private readonly seenAlarms_ = new Set<string>();
   /** Raised warning and critical alarms, most severe first. */
@@ -84,6 +87,7 @@ export class MinimalHud {
     this.readSource_ = options.readSource ?? (() => document);
     this.isHeld_ = options.isHeld ?? objectHeld;
     this.onPause_ = options.onPause ?? null;
+    this.scene_ = options.scene ?? '';
     this.element = document.createElement('div');
     this.element.className = 'mc-hud';
     this.element.innerHTML = `
@@ -118,7 +122,10 @@ export class MinimalHud {
         </section>
       </div>
     `;
-    for (const el of this.element.querySelectorAll<HTMLElement>('[id]')) this.domCache_.set(el.id, el);
+    for (const el of this.element.querySelectorAll<HTMLElement>('[id]')) {
+      this.domCache_.set(el.id, el);
+      if (this.scene_) el.id = `${this.scene_}-${el.id}`;
+    }
     host.append(this.element);
 
     this.boundUpdate_ = this.throttledSync_.bind(this);
@@ -149,7 +156,7 @@ export class MinimalHud {
   setActive(active: boolean): void {
     if (this.active_ === active) return;
     this.active_ = active;
-    document.documentElement.classList.toggle(MINIMAL_HUD_CLASS, active);
+    if (!this.scene_) document.documentElement.classList.toggle(MINIMAL_HUD_CLASS, active);
     if (!active) {
       this.immersive_.close();
       this.queue_ = [];
@@ -252,7 +259,7 @@ export class MinimalHud {
 
   private onWatchPanelClick_(event: Event): void {
     const target = event.target as Element;
-    if (target.closest('#hud-watch-pause')) {
+    if (this.domCache_.get('hud-watch-pause')?.contains(target)) {
       this.immersive_.close();
       this.onPause_?.();
 

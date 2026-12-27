@@ -50,6 +50,11 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * unmuted, heaters off).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0721: Knowledge of environmental factors affecting communications
  *   - S0807: Skill in making operational decisions under uncertainty
@@ -57,9 +62,6 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *
  * Supporting Codes:
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity
- *   - T0129: Coordinate and manage system operations schedules
- *   - T0153: Monitor network capacity and performance
  *   - K0740: Knowledge of system performance indicators
  *   - S0478: Skill in communicating with customers
  *   - K0689: Knowledge of network systems management
@@ -88,7 +90,7 @@ const shetlandWithSky: GroundStationConfig = structuredClone(shetlandGroundStati
 export const natsEuScenario14Data: ScenarioData = {
   id: 'nats-eu-scenario14',
   url: 'nats-eu/scenarios/nats-eu-scenario14',
-  imageUrl: 'nats-eu/14/card.png',
+  imageUrl: 'nats-eu/14/card.webp',
   number: 14,
   isDisabled: false,
   difficulty: 'advanced',
@@ -294,7 +296,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'reallocate-the-collect',
-      nice: ['K0721', 'K0689', 'T0129'],
+      nice: ['K0721', 'K0689'],
       title: 'Reallocate the Collect',
       description:
         "The priority-1 SAR-2 collect can't be worked from Galway in this rain. Assign the Shetland window to SH-02, assign the remaining windows, and keep the contact plan DECONFLICTED.",
@@ -347,7 +349,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'arm-galway-to-watch-the-fade',
-      nice: ['S0421', 'K0721', 'K0740'],
+      nice: ['K0721', 'K0740', 'T1567'],
       title: 'Arm Galway to Watch the Fade',
       description:
         'Galway will still fly its own SAR-2 pass, unattended, so you can measure what the rain does to it. Set modem 1 to 1370 MHz and turn on program-track with MERIDIAN-SAR-2 as the target before you leave for Shetland.',
@@ -378,10 +380,10 @@ export const natsEuScenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'shetland-weather-sweep',
-      nice: ['T0431', 'S0421', 'K0773'],
+      nice: ['T0431', 'K0773', 'T1567'],
       title: 'SH-02 Weather Sweep',
       description:
-        'Select SH-02 and check that the reference is locked and the LNB is stable. Then retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 carrier, and centre the analyzer on 1370 MHz with a 2 MHz span. SAR-2 rises over Shetland at 11:10, from azimuth 23 degrees.',
+        'Select SH-02 and check that the reference is locked and the LNB is stable. Then retune modem 1 from 1414 MHz to the 1370 MHz SAR-2 carrier, and center the analyzer on 1370 MHz with a 2 MHz span. SAR-2 rises over Shetland at 11:10, from azimuth 23 degrees.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['arm-galway-to-watch-the-fade'],
       timeLimitSeconds: 3 * 60,
@@ -414,7 +416,7 @@ export const natsEuScenario14Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'SH-02 Analyzer Centre 1370 MHz',
+          description: 'SH-02 Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -605,7 +607,7 @@ export const natsEuScenario14Data: ScenarioData = {
     // ============================================================
     {
       id: 'log-the-collect',
-      nice: ['S0575', 'K0645', 'T1580'],
+      nice: ['S0575', 'K0645'],
       title: 'Log the Collect',
       description: 'Write the collect into the weather log with the decision behind it: which site flew it, why, and what Galway measured in the rain.',
       groundStation: 'GW-01',
@@ -641,7 +643,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'protect-the-feed',
-      nice: ['S0421', 'T0431', 'K0721'],
+      nice: ['S0421', 'K0721'],
       title: 'Protect the Feed',
       description:
         'The rain turns to sleet at 11:26. Turn the GW-01 feed heater on now, before the first flake, instead of waiting for the first fade. Every minute it stays off costs about a decibel later.',
@@ -682,7 +684,7 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'decide-the-ride-out',
-      nice: ['S0807', 'K0721', 'T0129'],
+      nice: ['S0807', 'K0721'],
       title: 'Decide the Ride-Out',
       description:
         "The priority-2 SAR-1 window at 11:45 can stay at Galway or go to Shetland too. Decide on the margin you've measured, then confirm the contact plan carries your decision.",
@@ -729,10 +731,10 @@ export const natsEuScenario14Data: ScenarioData = {
     },
     {
       id: 'retune-galway-for-sar1',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune Galway for SAR-1',
       description:
-        'Set modem 1 back to the 1414 MHz SAR-1 carrier and centre the analyzer on the 1389 MHz SAR-1 beacon. The tracker is wherever the SAR-2 pass left it, and program-track will slew it to the 11:45 rise at azimuth 142 degrees. Then use the time skip to jump to just before the rise.',
+        'Set modem 1 back to the 1414 MHz SAR-1 carrier and center the analyzer on the 1389 MHz SAR-1 beacon. The tracker is wherever the SAR-2 pass left it, and program-track will slew it to the 11:45 rise at azimuth 142 degrees. Then use the time skip to jump to just before the rise.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['decide-the-ride-out'],
       timeLimitSeconds: 3 * 60,
@@ -746,7 +748,7 @@ export const natsEuScenario14Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'GW-01 Analyzer Centre 1389 MHz',
+          description: 'GW-01 Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },

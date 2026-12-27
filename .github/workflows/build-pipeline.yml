@@ -355,6 +355,12 @@ jobs:
       - name: Build Application
         run: pnpm run build
 
+      - name: Check Bundle Size Budget
+        run: pnpm run bundle:budget
+
+      - name: Check That Test Hooks Are Absent
+        run: pnpm run bundle:hooks
+
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:

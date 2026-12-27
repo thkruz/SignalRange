@@ -18,7 +18,9 @@ import { candidateSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { createSiteEnvironment } from '@app/simulation/site-environment';
+import { isWithoutPower } from '@app/site3d/faults/fault-state';
 import { dB, dBm, Hertz, RfFrequency, RfSignal } from '@app/types';
+import { solarAntennaTemperatureK } from '@app/weather/solar-noise';
 import {
   Antenna,
   type AntennaNoiseInput,
@@ -34,6 +36,7 @@ import {
   mainLobeEdgeDeg,
   measureBeacon,
   noiseFigureToK,
+  noiseRiseDb,
   PEDESTAL_POWER_UP_MS,
   Pedestal,
   type PedestalInput,
@@ -46,8 +49,8 @@ import {
   thermalNoiseDbm,
   wirePattern,
 } from '@klgs/equipment';
-import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb } from '@klgs/rf-environment';
-import { downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
+import { type PathArrival, type PathEnvironment, type PathSource, rainLossDb, rainTiltDeg } from '@klgs/rf-environment';
+import { dbToPowerRatio, downconvertIfFrequencyHz, powerRatioToDb } from '@rftk';
 import { Degrees } from 'ootk';
 import { ANTENNA_CONFIG_KEYS } from './antenna-config-keys';
 import { AntennaConfig } from './antenna-configs';
@@ -78,6 +81,8 @@ function slantRangeKm(view: SatelliteView): number {
   return view.rangeKm ?? geoSlantRangeKm(view.el as number);
 }
 
+/** The control unit fitted when a station does not name one */
+const DEFAULT_ACU_MODEL = 'Kruczek Labs KD-3';
 /** Marks a path source as a ground emitter rather than a satellite */
 const SURFACE_SOURCE_PREFIX = 'surface:';
 
@@ -251,6 +256,8 @@ export abstract class AntennaCore extends BaseEquipment {
   state: AntennaState;
   protected lastRenderState: AntennaState;
   protected rfFrontEnd_: RFFrontEndCore | null = null;
+  /** Name of its control unit in the station's rooms */
+  roomTag?: string;
 
   /**
    * WGS-84 location of the station this antenna belongs to. Attached by
@@ -262,7 +269,7 @@ export abstract class AntennaCore extends BaseEquipment {
   private environment_: PathEnvironment = createSiteEnvironment();
   /** Same location as an orbital observer; null until the station attaches */
   protected stationObserver_: OrbitalObserver | null = null;
-  /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_) */
+  /** Phase 29 D8: the feed has been set to its target's skew once (seedPolarizationFromSlot_), or a save has set its angle */
   private isPolarizationSeeded_ = false;
 
   /**
@@ -360,7 +367,7 @@ export abstract class AntennaCore extends BaseEquipment {
       windSpeed_mps: 0,
       isAcuAutomationFaulted: false,
       // ACU Identification
-      acuModel: this.config.acuModel ?? 'Kratos NGC-2200',
+      acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL,
       acuSerialNumber: this.config.acuSerialNumber ?? 'ACU-01',
       // Target Position (for slew simulation)
       targetAzimuth: 0 as Degrees,
@@ -478,7 +485,7 @@ export abstract class AntennaCore extends BaseEquipment {
     return {
       // Real frame time when the simulation loop supplies it, else 60 Hz (tests and direct callers)
       frameMs: dtMs !== undefined && Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 1000 / 60,
-      hasSupply: plantPowers('antenna'),
+      hasSupply: this.hasSupply_,
       isAcuFaulted: antenna.state.isAcuAutomationFaulted,
       get prediction() {
         return antenna.predictedDirection_();
@@ -593,7 +600,12 @@ export abstract class AntennaCore extends BaseEquipment {
     if ((data.azimuth !== undefined && data.azimuth !== this.state.azimuth) || (data.elevation !== undefined && data.elevation !== this.state.elevation)) {
       this.pedestal_.placeAt({ azDeg: data.azimuth, elDeg: data.elevation });
     }
-    this.state = { ...this.state, ...data };
+    // A saved feed angle is where the player left it: the start angle from the satellite is for a new game only
+    if (data.polarization !== undefined) this.isPolarizationSeeded_ = true;
+    // The control unit is part of the station, not of the save: older saves carry a name the game no longer uses
+    this.state = { ...this.state, ...data, acuModel: this.config.acuModel ?? DEFAULT_ACU_MODEL };
+    // The player may have turned the feed: do not set it to the satellite's skew again
+    if (data.polarization !== undefined) this.isPolarizationSeeded_ = true;
     // Saved while the control unit was starting up: start it again, the delay is not in the save
     if (this.state.isPowered && !this.state.isOperational) {
       this.pedestal_.setPower(true);
@@ -718,7 +730,12 @@ export abstract class AntennaCore extends BaseEquipment {
 
   /** The operator's power switch AND the physical plant's supply (read time only; the switch state is never rewritten) */
   get isLivePowered(): boolean {
-    return this.state.isPowered && plantPowers('antenna');
+    return this.state.isPowered && this.hasSupply_;
+  }
+
+  /** Mains at the control unit: the plant has it, and no deliberate fault of the mission took it away */
+  private get hasSupply_(): boolean {
+    return plantPowers('antenna') && !(this.roomTag !== undefined && isWithoutPower(this.rfFrontEnd_?.groundStationId, this.roomTag));
   }
 
   handlePowerToggle(isPowered?: boolean): void {
@@ -929,6 +946,23 @@ export abstract class AntennaCore extends BaseEquipment {
   updateIceAccumulation(degradation_dB: number): void {
     this.state.iceAccumulation_dB = degradation_dB;
     this.notifyStateChange_();
+  }
+
+  /**
+   * How much the Sun raises the receive noise, dB, with its middle `separationDeg` from the beam: the solar antenna
+   * temperature through the feed, against the noise the antenna has now without it.
+   */
+  solarNoiseRiseDb(separationDeg: number): number {
+    const f = this.noiseReferenceHz as Hertz;
+    const beam = { peakGainDbi: this.antennaGain_dBi(f), beamwidthDeg: this.beamwidth3dB_deg_(f) };
+    // A wire antenna has one broad beam and no envelope
+    const beamEdgeDeg = this.config.gainModel === 'fixed' ? 180 : mainLobeEdgeDeg(this.dishConfig_, f, beam);
+    const sunK = solarAntennaTemperatureK(f, separationDeg, (theta) => this.patternGain_dBi_(theta, f), beamEdgeDeg);
+    if (sunK === 0) return 0;
+    const baseK = this.systemNoise(f, this.state.elevation, true, false).systemK;
+    const feedLossDb = this.feedLossAt_(f) + this.state.iceAccumulation_dB;
+
+    return noiseRiseDb(baseK, baseK + sunK / dbToPowerRatio(feedLossDb));
   }
 
   /**
@@ -1268,7 +1302,10 @@ export abstract class AntennaCore extends BaseEquipment {
     if (carrier.polarization !== 'H' && carrier.polarization !== 'V') {
       return this.polMismatchLoss_dB_('H', this.config.polType ?? 'linear', this.state.polarization);
     }
-    const coupling = omt.rxLinearCoupling(carrier);
+    // The receive path gets rain's share of the leakage from the site environment (rainXpdDb on the arrival); the figure takes it from there too
+    const rainXpdDb =
+      sat && carrier.rotation !== undefined ? this.siteEnvironment_().rainXpdDb(frequency, this.satView_(sat).el, rainTiltDeg(carrier.polarization, carrier.rotation)) : undefined;
+    const coupling = omt.rxLinearCoupling({ ...carrier, rainXpdDb });
     return (Number.isNaN(coupling) ? Number.NaN : -powerRatioToDb(coupling)) as dB;
   }
 

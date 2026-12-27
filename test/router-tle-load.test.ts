@@ -14,22 +14,26 @@ vi.mock('../src/campaigns/campaign-manager', () => ({
       // campaign data is mocked away here, so this returns undefined and the
       // router takes its 'standard' fallback - which is the path worth
       // exercising anyway (a campaign that declares no variant).
-      getCampaign: vi.fn(() => undefined),
+      getCampaign: vi.fn(() => ({})),
+      getCampaignForScenario: vi.fn(() => undefined),
     })),
   },
 }));
 
-vi.mock('../src/campaigns/nats/campaign-data', () => ({
-  natsCampaignData: {},
-}));
+// The mission code is here already, so a mission route builds at once
+vi.mock('../src/mission-runtime', async () => {
+  const runtime = {
+    ...(await import('../src/scenario-manager')),
+    ...(await import('../src/simulation/simulation-manager')),
+    ...(await import('../src/pages/mission-control/mission-control-page')),
+    ...(await import('../src/pages/sandbox-page')),
+    ...(await import('../src/simulation/satellite-registry')),
+    ...(await import('../src/tle-sets/tle-set-loader')),
+  };
+  return { missionRuntime: () => runtime, loadMissionRuntime: async () => runtime };
+});
 
-vi.mock('../src/campaigns/nats-eu/campaign-data', () => ({
-  natsEuCampaignData: {},
-}));
-
-vi.mock('../src/campaigns/frontline/campaign-data', () => ({
-  frontlineCampaignData: {},
-}));
+vi.mock('../src/campaigns/scenario-list', () => ({ SCENARIOS: ['first-light2', 'scenario1', 'scenario3', 'watch1'].map((id) => ({ id, title: id, imageUrl: 'x.png' })) }));
 
 vi.mock('../src/pages/campaign-selection', () => ({
   CampaignSelectionPage: {
@@ -89,6 +93,7 @@ const mocks = vi.hoisted(() => ({
   fail: vi.fn(),
   dispose: vi.fn(),
   setStatus: vi.fn(),
+  choose: vi.fn(),
   leave: vi.fn(),
   onBack: undefined as undefined | (() => void),
 }));
@@ -125,7 +130,9 @@ vi.mock('../src/pages/mission-loading-screen', () => ({
 vi.mock('../src/scenario-manager', () => ({
   ScenarioManager: {
     getInstance: vi.fn(() => ({
-      scenario: null,
+      set scenario(id: string) {
+        mocks.choose(id);
+      },
       data: { title: 'Range Watch' },
       settings: { constellations: [{ id: 'starlink' }] },
     })),
@@ -170,6 +177,19 @@ describe('Router TLE set launch', () => {
     await d.promise;
     expect(mocks.create).toHaveBeenCalledTimes(1);
     expect(mocks.show).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a message, not a mission, when the mission has a frequency conflict', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.choose.mockImplementation(() => {
+      throw Object.assign(new Error('watch1 has frequency conflicts: carrier-overlap (A, B)'), { name: 'SpectrumConflictError' });
+    });
+    Router.getInstance().navigate(SCENARIO_PATH);
+    expect(mocks.fail).toHaveBeenCalledWith(expect.stringContaining('frequency conflict'));
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('carrier-overlap (A, B)'));
+    expect(mocks.ensureTleSets).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('ignores a completed download after the player navigated away', async () => {

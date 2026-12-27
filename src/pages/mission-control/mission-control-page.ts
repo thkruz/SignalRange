@@ -1,6 +1,8 @@
 import { App } from '@app/app';
 import { GroundStation } from '@app/assets/ground-station/ground-station';
 import { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
+import { stationReading } from '@app/cctv/cctv-reading';
+import { cctvSiteFor } from '@app/cctv/cctv-sites';
 import { CommandingManager } from '@app/commanding/commanding-manager';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { ElectronicAttackManager } from '@app/electronic-attack/electronic-attack-manager';
@@ -42,10 +44,15 @@ import { SelectionService } from '@app/services/selection-service';
 import { SimClock } from '@app/simulation/sim-clock';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { homeStation } from '@app/site3d/sites';
+import { startsSeated } from '@app/site3d/station/start-seat';
+import type { StationRoom } from '@app/site3d/station/station-room';
 import { MenuMusic } from '@app/sound/menu-music';
 import { SoundEvents } from '@app/sound/sound-events';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import { syncEquipmentWithStore } from '@app/sync';
+import { restoreGroundStations } from '@app/sync/restore-ground-stations';
+import { NewerSaveError } from '@app/sync/save-schema';
 import { AppState, syncManager } from '@app/sync/storage';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
 import { TransecManager } from '@app/transec/transec-manager';
@@ -80,6 +87,7 @@ export class MissionControlPage extends BasePage {
   private loadingScreen_: MissionLoadingScreen | null = null;
   private opening_: SceneModal | null = null;
   private disposed_ = false;
+  private stationRoom_: StationRoom | null = null;
 
   private boundHamUnlock_: (() => void) | null = null;
 
@@ -184,7 +192,7 @@ export class MissionControlPage extends BasePage {
       Logger.error('Failed to prepare mission:', error);
       SimClock.pause('loading');
       this.dom_.inert = true;
-      this.loadingScreen_?.fail();
+      this.loadingScreen_?.fail(error instanceof NewerSaveError ? error.message : undefined);
     });
   }
 
@@ -254,7 +262,11 @@ export class MissionControlPage extends BasePage {
     await SimulationManager.getInstance().scheduler?.whenPrimed(getSimulatedNowMs, (text) => this.loadingScreen_?.setStatus(text));
     if (this.disposed_) return;
 
+    await this.enterStationRoom_();
+    if (this.disposed_) return;
+
     await this.loadingScreen_?.reveal();
+    this.stationRoom_?.release();
     if (this.disposed_) return;
     await this.initializeObjectivesAndDialogs_();
     if (this.disposed_) return;
@@ -265,6 +277,36 @@ export class MissionControlPage extends BasePage {
     MenuMusic.getInstance().setActive(false);
     SoundEvents.arm(ScenarioManager.getInstance().settings.groundStations);
     this.navigationOptions_.experiment?.onReady();
+    // Over the first words of the mission, which wait while it is open
+    if (this.stationRoom_?.seat === 'standing') void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().offerFirstRun());
+  }
+
+  /** A station with rooms is a place: the mission begins on the player's feet there, and the computer is one thing in it. */
+  private async enterStationRoom_(): Promise<void> {
+    const station = homeStation(this.groundStations_);
+    const [antenna] = station?.antennas ?? [];
+    const site = antenna && cctvSiteFor(station.state.id, 0, antenna.config);
+    if (!site?.rooms) return;
+    const [{ StationRoom: Room }, { needsRoom, roomControls }] = await Promise.all([import('@app/site3d/station/station-room'), import('@app/site3d/station/room-controls')]);
+    if (this.disposed_) return;
+    // The rooms are those of the first station, the player's own, whichever one the console has selected
+    const room = new Room(this.dom_, site, stationReading(station, 0), {
+      stationId: station.state.id,
+      controls: roomControls(station, () => (ObjectivesManager.hasInstance() ? ObjectivesManager.getInstance().getObjectiveStates() : [])),
+      isNeeded: needsRoom(ScenarioManager.getInstance().data.objectives ?? []),
+      onPause: () => void import('@app/game-menu/game-menu').then(({ GameMenu }) => GameMenu.getInstance().openMenu()),
+    });
+    this.stationRoom_ = room;
+    qs('.mission-heading-row', this.dom_).append(room.standButton);
+    const { experiment, continueFromCheckpoint } = this.navigationOptions_;
+    const isCheckpoint = !!continueFromCheckpoint || ReplaySession.checkpointFor(ScenarioManager.getInstance().data.id) !== null;
+    const isSeated = startsSeated({ isExperiment: !!experiment, isCheckpoint, cookies: document.cookie });
+    // Nobody starts at a computer that a fault has taken out
+    if (isSeated && !room.trouble) return;
+    this.loadingScreen_?.setStatus('Opening the operations room');
+    // The loading screen still has the keyboard; `release` follows it
+    room.hold();
+    await room.standUp(!isSeated);
   }
 
   protected override async prepareMissionOpening_(): Promise<boolean> {
@@ -335,45 +377,7 @@ export class MissionControlPage extends BasePage {
       Logger.info(`loadCheckpointIfExists_: Checkpoint result:`, checkpoint ? 'found' : 'not found');
 
       if (checkpoint?.state) {
-        // Manually sync ground station equipment states
-        // Note: GroundStation.sync() checks UUID which won't match (UUIDs are regenerated on page load)
-        // So we need to sync equipment directly by index
-        const gsStates = checkpoint.state.groundStationStates;
-        Logger.info(`loadCheckpointIfExists_: Found ${gsStates?.length ?? 0} ground station states to restore`);
-
-        if (gsStates) {
-          gsStates.forEach((gsState, gsIndex) => {
-            const gs = this.groundStations_[gsIndex];
-            if (!gs || !gsState.equipment) return;
-
-            // Sync antennas
-            gsState.equipment.antennas?.forEach((antennaState, i) => {
-              gs.antennas[i]?.sync(antennaState);
-            });
-
-            // Sync RF front ends (includes GPSDO, LNB, BUC, HPA, Filter)
-            gsState.equipment.rfFrontEnds?.forEach((rfState, i) => {
-              gs.rfFrontEnds[i]?.sync(rfState);
-            });
-
-            // Sync spectrum analyzers
-            gsState.equipment.spectrumAnalyzers?.forEach((specState, i) => {
-              gs.spectrumAnalyzers[i]?.sync(specState);
-            });
-
-            // Sync transmitters
-            gsState.equipment.transmitters?.forEach((txState, i) => {
-              gs.transmitters[i]?.sync(txState);
-            });
-
-            // Sync receivers
-            gsState.equipment.receivers?.forEach((rxState, i) => {
-              gs.receivers[i]?.sync(rxState);
-            });
-
-            Logger.info(`loadCheckpointIfExists_: Synced equipment for ground station ${gsIndex}`);
-          });
-        }
+        restoreGroundStations(this.groundStations_, checkpoint.state.groundStationStates);
 
         // Write checkpoint state to local storage for persistence
         await syncManager['provider'].write(checkpoint.state);
@@ -416,6 +420,7 @@ export class MissionControlPage extends BasePage {
       }
       MissionControlPage.instance_.opening_?.dispose();
       MissionControlPage.instance_.loadingScreen_?.dispose();
+      MissionControlPage.instance_.stationRoom_?.dispose();
       SimClock.resume('loading');
       // Clean up progress save manager
       MissionControlPage.instance_.disposeProgressSaveManager_();

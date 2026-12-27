@@ -9,6 +9,8 @@ import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForRfModule } from '@app/ops-log/station-tag';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { dbmToWatts } from '@rftk';
+import { HPA_LOCAL_REFUSAL, HpaProtectionPanel } from './hpa-protection-panel';
+import { HpaWarmupPanel } from './hpa-warmup-panel';
 
 /** True while the HPA is putting RF out: powered, enabled and driven */
 export function isHpaRadiating(hpa: HPAModuleCore, state: HPAState = hpa.state): boolean {
@@ -42,9 +44,11 @@ export class HPAAdapter {
   private lastSyncTime_: number = 0;
   private readonly domCache_: Map<string, HTMLElement> = new Map();
   private readonly boundHandlers: Map<string, EventListener> = new Map();
+  private warmupPanel_: HpaWarmupPanel | null = null;
   private readonly stateChangeHandler: (state: Partial<HPAState>) => void;
   private readonly boundUpdateHandler_: () => void;
   private readonly alarmBadge_: CardAlarmBadge;
+  private readonly protection_: HpaProtectionPanel;
 
   // Staged values - not applied until Apply button is clicked
   private stagedBackOff_: number = 6;
@@ -66,6 +70,13 @@ export class HPAAdapter {
       badgeContainer.innerHTML = this.alarmBadge_.html;
     }
 
+    this.protection_ = new HpaProtectionPanel(hpaModule, containerEl, () => {
+      // A refusal because of the trip no longer applies once it is reset
+      if (!this.hpaModule.isTripped) this.showNote_('hpaEnableStatus', null);
+      this.lastStateString = '';
+      this.syncDomWithState_(this.hpaModule.state);
+    });
+
     // Bind state change handler
     this.stateChangeHandler = (state: Partial<HPAState>) => {
       this.syncDomWithState_(state);
@@ -83,6 +94,7 @@ export class HPAAdapter {
 
     // Setup DOM event listeners for user input
     this.setupInputListeners();
+    this.warmupPanel_ = new HpaWarmupPanel(this.hpaModule, this.containerEl);
 
     // Listen to HPA state changes via EventBus
     EventBus.getInstance().on(Events.RF_FE_HPA_CHANGED, this.stateChangeHandler as any);
@@ -112,16 +124,16 @@ export class HPAAdapter {
 
     // Sync power switch in case HPA was auto-powered-off by BUC
     const powerSwitch = this.domCache_.get('powerSwitch') as HTMLInputElement;
-    if (powerSwitch && powerSwitch.checked !== isPowered) {
-      powerSwitch.checked = isPowered;
+    if (powerSwitch && powerSwitch.checked !== this.hpaModule.isPowerSwitchOn) {
+      powerSwitch.checked = this.hpaModule.isPowerSwitchOn;
       // Also update staged display since power state changed
       this.updateStagedDisplay_();
     }
 
     // Sync HPA enable switch in case it was changed externally (scenario/fault)
     const hpaEnableSwitch = this.domCache_.get('hpaEnableSwitch') as HTMLInputElement;
-    if (hpaEnableSwitch && hpaEnableSwitch.checked !== state.isHpaEnabled) {
-      hpaEnableSwitch.checked = state.isHpaEnabled;
+    if (hpaEnableSwitch && hpaEnableSwitch.checked !== this.isEnableOn_(state)) {
+      hpaEnableSwitch.checked = this.isEnableOn_(state);
     }
 
     // Applied value can change without an event (scenario/fault); keep the
@@ -129,6 +141,9 @@ export class HPAAdapter {
     this.syncStagedFromState_(state.backOff);
 
     this.syncAmplifierReadouts_();
+    this.syncControlPlace_();
+    this.protection_.sync();
+    this.warmupPanel_?.sync();
 
     // Update temperature display
     const temperatureDisplay = this.domCache_.get('temperatureDisplay');
@@ -152,6 +167,32 @@ export class HPAAdapter {
     // Update alarm badge
     const alarms = this.getAlarmsFromModule_();
     this.alarmBadge_.update(alarms, this.hpaModule.state.isPowered, this.hpaModule.state.isHpaEnabled ? undefined : 'Output disabled');
+  }
+
+  /** Who has control, the rack or the console. Back in Remote, an old refusal no longer applies. */
+  private syncControlPlace_(): void {
+    const isLocal = this.hpaModule.isLocal;
+    const place = this.domCache_.get('controlPlace');
+    if (place) {
+      place.textContent = isLocal ? 'Local' : 'Remote';
+      place.className = `status-badge ${isLocal ? 'status-badge-warning' : 'status-badge-good'}`;
+    }
+    if (!isLocal) this.showNote_('controlNote', null);
+  }
+
+  /** True when the rack has control: says so on the panel and in the log, and puts the switches back */
+  private refuseInLocal_(command: string): boolean {
+    // The only thing that takes control away is Local
+    if (!this.hpaModule.getControlBlockReason()) return false;
+    const reason = HPA_LOCAL_REFUSAL;
+
+    EventAutoLogger.getInstance().logAction(`HPA ${command} refused: ${reason}`, 'RF FE', stationTagForRfModule(this.hpaModule));
+    this.showNote_('hpaEnableStatus', null);
+    this.lastStateString = '';
+    this.syncDomWithState_(this.hpaModule.state);
+    this.showNote_('controlNote', `Refused: ${reason}`);
+
+    return true;
   }
 
   /** True while the HPA is putting RF out (powered, enabled, driven) */
@@ -226,6 +267,13 @@ export class HPAAdapter {
     this.domCache_.set('hpaEnableSwitch', qs('#hpa-enable', this.containerEl));
     const enableStatus = this.containerEl.querySelector<HTMLElement>('#hpa-enable-status');
     if (enableStatus) this.domCache_.set('hpaEnableStatus', enableStatus);
+    for (const [key, id] of [
+      ['controlPlace', '#hpa-control-place'],
+      ['controlNote', '#hpa-control-note'],
+    ] as const) {
+      const el = this.containerEl.querySelector<HTMLElement>(id);
+      if (el) this.domCache_.set(key, el);
+    }
 
     // Power displays
     this.domCache_.set('inputPowerDisplay', qs('#hpa-input-power-display', this.containerEl));
@@ -295,7 +343,12 @@ export class HPAAdapter {
   }
 
   private alcHandler_(e: Event): void {
-    const isChecked = (e.target as HTMLInputElement).checked;
+    const alcSwitch = e.target as HTMLInputElement;
+    const isChecked = alcSwitch.checked;
+    if (this.refuseInLocal_(`ALC ${isChecked ? 'on' : 'off'}`)) {
+      alcSwitch.checked = this.hpaModule.isAlcEnabled;
+      return;
+    }
     if (this.hpaModule.isAlcEnabled !== isChecked) {
       this.hpaModule.handleAlcToggle(isChecked);
     }
@@ -388,6 +441,8 @@ export class HPAAdapter {
   }
 
   private applyHandler_(): void {
+    if (this.refuseInLocal_('back-off change')) return;
+
     // Apply staged value to the core module
     this.hpaModule.handleBackOffChange(this.stagedBackOff_);
     this.hasPendingEdit_ = false;
@@ -397,7 +452,9 @@ export class HPAAdapter {
 
   private powerHandler_(e: Event) {
     const isChecked = (e.target as HTMLInputElement).checked;
-    if (isChecked) this.showEnableStatus_(null);
+    if (this.refuseInLocal_(`power ${isChecked ? 'on' : 'off'}`)) return;
+
+    if (isChecked) this.showNote_('hpaEnableStatus', null);
     this.hpaModule.handlePowerToggle(isChecked, (state: HPAState) => {
       this.syncDomWithState_(state);
     });
@@ -405,18 +462,20 @@ export class HPAAdapter {
 
   private hpaEnableHandler_(e: Event) {
     const isChecked = (e.target as HTMLInputElement).checked;
+    if (this.refuseInLocal_(isChecked ? 'enable' : 'disable')) return;
+
     // Only toggle if state doesn't match checkbox value
-    if (this.hpaModule.state.isHpaEnabled !== isChecked) {
+    if (this.isEnableOn_(this.hpaModule.state) !== isChecked) {
       const station = stationTagForRfModule(this.hpaModule);
       const reason = isChecked ? this.hpaModule.getEnableBlockReason() : null;
       if (reason) {
         // Refused: say why on the panel and in the log (nats-r3-s04-F2)
-        this.showEnableStatus_(`Enable refused: ${reason}`);
+        this.showNote_('hpaEnableStatus', `Enable refused: ${reason}`);
         EventAutoLogger.getInstance().logAction(`HPA enable refused: ${reason}`, 'RF FE', station);
       } else {
         this.hpaModule.handleHpaToggle();
-        this.showEnableStatus_(null);
-        EventAutoLogger.getInstance().logAction(this.hpaModule.state.isHpaEnabled ? 'HPA enabled' : 'HPA disabled', 'RF FE', station);
+        this.showNote_('hpaEnableStatus', null);
+        EventAutoLogger.getInstance().logAction(this.enableLogText_(isChecked), 'RF FE', station);
       }
     }
     // A refused request leaves the state as it was; force the sync so the
@@ -425,12 +484,23 @@ export class HPAAdapter {
     this.syncDomWithState_(this.hpaModule.state);
   }
 
-  /** Inline note under the HPA Enable switch; null hides it */
-  private showEnableStatus_(text: string | null): void {
-    const status = this.domCache_.get('hpaEnableStatus');
+  /** Inline note under the HPA switches; null hides it */
+  private showNote_(key: 'hpaEnableStatus' | 'controlNote', text: string | null): void {
+    const status = this.domCache_.get(key);
     if (!status) return;
     status.textContent = text ?? '';
     status.classList.toggle('d-none', text === null);
+  }
+
+  /** The switch shows what was asked for: during the warm-up the request is remembered */
+  private isEnableOn_(state: Pick<HPAState, 'isHpaEnabled'>): boolean {
+    return state.isHpaEnabled || this.hpaModule.isEnableRequested === true;
+  }
+
+  private enableLogText_(isChecked: boolean): string {
+    if (this.hpaModule.isWarming) return isChecked ? 'HPA enable requested, output waits for warm-up' : 'HPA enable request canceled';
+
+    return this.hpaModule.state.isHpaEnabled ? 'HPA enabled' : 'HPA disabled';
   }
 
   private syncDomWithState_(state: Partial<HPAState>): void {
@@ -438,6 +508,7 @@ export class HPAAdapter {
     const stateStr = JSON.stringify(state);
     if (stateStr === this.lastStateString) return;
     this.lastStateString = stateStr;
+    this.warmupPanel_?.sync();
 
     const isPowered = state.isPowered ?? this.hpaModule.state.isPowered;
     const isEnabled = isPowered && (state.isHpaEnabled ?? this.hpaModule.state.isHpaEnabled);
@@ -449,16 +520,18 @@ export class HPAAdapter {
     // Update Power switch
     if (state.isPowered !== undefined) {
       const powerSwitch = this.domCache_.get('powerSwitch') as HTMLInputElement;
-      if (powerSwitch) powerSwitch.checked = state.isPowered;
+      if (powerSwitch) powerSwitch.checked = state.isPowered || this.hpaModule.isPowerSwitchOn;
     }
 
     // Update HPA Enable switch
     if (state.isHpaEnabled !== undefined) {
       const hpaEnableSwitch = this.domCache_.get('hpaEnableSwitch') as HTMLInputElement;
-      if (hpaEnableSwitch) hpaEnableSwitch.checked = state.isHpaEnabled;
+      if (hpaEnableSwitch) hpaEnableSwitch.checked = this.isEnableOn_({ isHpaEnabled: state.isHpaEnabled });
     }
 
     this.syncAmplifierReadouts_(state);
+    this.syncControlPlace_();
+    this.protection_.sync();
 
     // Update temperature display
     const temperatureDisplay = this.domCache_.get('temperatureDisplay');
@@ -533,6 +606,8 @@ export class HPAAdapter {
   dispose(): void {
     // Dispose alarm badge
     this.alarmBadge_.dispose();
+    this.protection_.dispose();
+    this.warmupPanel_?.dispose();
 
     // Remove EventBus listeners
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);

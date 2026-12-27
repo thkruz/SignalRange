@@ -106,7 +106,7 @@
           "transponders": []
         },
         {
-          "satellite": "SES-10",
+          "satellite": "SPINDRIFT-10",
           "noradId": 42432,
           "kind": "fixed",
           "pass": null,
@@ -119,7 +119,7 @@
           },
           "carriers": [
             {
-              "signalId": "SES-10-TDMA-Composite",
+              "signalId": "SPINDRIFT-10-TDMA-Composite",
               "rfMHz": 3644,
               "ifMHz": 1605.97,
               "bandwidthMHz": 36,
@@ -136,7 +136,7 @@
               "lockedSamples": 0
             },
             {
-              "signalId": "SES-10-Beacon",
+              "signalId": "SPINDRIFT-10-Beacon",
               "rfMHz": 4178,
               "ifMHz": 1071.97,
               "bandwidthMHz": 0,
@@ -162,7 +162,7 @@
               "carrierToImDb": null,
               "carriers": [
                 {
-                  "signalId": "SES-10-TDMA-Composite",
+                  "signalId": "SPINDRIFT-10-TDMA-Composite",
                   "eirpDbw": 29.53,
                   "cnUpDbHz": 100.4,
                   "upstreamCn0DbHz": 100.4
@@ -312,7 +312,7 @@
           "transponders": []
         },
         {
-          "satellite": "SES-10",
+          "satellite": "SPINDRIFT-10",
           "noradId": 42432,
           "kind": "fixed",
           "pass": null,
@@ -325,7 +325,7 @@
           },
           "carriers": [
             {
-              "signalId": "SES-10-TDMA-Composite",
+              "signalId": "SPINDRIFT-10-TDMA-Composite",
               "rfMHz": 3644,
               "ifMHz": 1606,
               "bandwidthMHz": 36,
@@ -342,7 +342,7 @@
               "lockedSamples": 5
             },
             {
-              "signalId": "SES-10-Beacon",
+              "signalId": "SPINDRIFT-10-Beacon",
               "rfMHz": 4178,
               "ifMHz": 1072,
               "bandwidthMHz": 0,
@@ -368,7 +368,7 @@
               "carrierToImDb": null,
               "carriers": [
                 {
-                  "signalId": "SES-10-TDMA-Composite",
+                  "signalId": "SPINDRIFT-10-TDMA-Composite",
                   "eirpDbw": 29.53,
                   "cnUpDbHz": 100.4,
                   "upstreamCn0DbHz": 100.4

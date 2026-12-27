@@ -30,9 +30,15 @@ const result = (number: number, overrides: Partial<ScenarioProgress> = {}): Scen
   }) as ScenarioProgress;
 
 describe('saved-result achievements', () => {
-  it('excludes sandbox, disabled and unknown missions and ignores unfinished attempts', () => {
-    const awards = evaluateAchievements(catalog, [result(0), result(9), result(70), result(1, { completedAt: undefined })]);
+  it('excludes sandbox and unknown missions and ignores unfinished attempts', () => {
+    const awards = evaluateAchievements(catalog, [result(0), result(70), result(1, { completedAt: undefined })]);
     expect(awards.every((award) => award.current === 0 && !award.unlockedAt)).toBe(true);
+  });
+
+  it('counts a mission that is now under construction as service, not toward its campaign', () => {
+    const awards = evaluateAchievements(catalog, [result(9)]);
+    expect(awards.find((award) => award.id === 'service-1')?.unlockedAt).toBe(result(9).completedAt);
+    expect(awards.find((award) => award.id === 'campaign-nats')).toMatchObject({ current: 0, target: 8 });
   });
 
   it('deduplicates completions and uses the threshold completion date regardless of API order', () => {

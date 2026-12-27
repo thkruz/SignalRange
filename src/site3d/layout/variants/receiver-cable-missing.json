@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Receiver A without its cable",
+  "station": "VT-01",
+  "faults": [{ "kind": "missing-cable", "cable": "link-48" }]
+}

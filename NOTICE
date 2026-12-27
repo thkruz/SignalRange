@@ -1,0 +1,32 @@
+SignalRange
+Copyright (c) 2025-2026 Theodore Kruczek
+
+1. Open source part
+   Everything in this repository is under the GNU Affero General Public License, version 3.0
+   (see LICENSE.md), except the items in sections 2 and 3. This includes the simulation, the user
+   interface and the mission files in src/campaigns. The submodules lib/klgs and lib/rftk have the
+   same license and their own LICENSE files.
+
+2. Proprietary part
+   The private content is not under the AGPL. All rights are reserved. It is:
+   - the submodule src/private, which has its own license file
+   - the pictures, video clips and recorded voice lines that the official site serves and that are
+     not stored in this repository
+   You need written permission to copy or share this content.
+
+3. Third-party part
+   - Software packages in the build, with their license texts: public/third-party-licenses.txt
+   - Fonts, music, sounds, pictures, 3D scans and data: public/credits.txt
+   - KeepTrack embed (public/keeptrack, downloaded by a script): AGPL-3.0-or-later. Its SGP4 module
+     has its own terms in public/keeptrack/wasm/sgp4prop/LICENSE.txt.
+   These items keep the terms of their owners. The AGPL does not replace those terms.
+   Some pictures, video clips and sounds in public/ have no recorded source yet and are not in
+   credits.txt. This notice makes no statement about their license.
+
+4. Schools and other groups that host SignalRange themselves
+   You can build the open source part from this repository and run it on your own server, at no cost.
+   The build works without src/private. The proprietary content is then missing, so some pictures and
+   voice lines do not appear.
+   If you change the program and let people use it over a network, the AGPL asks you to offer them
+   the source code of your changed version (section 13 of the license).
+   To use the proprietary content on your own server, ask for written permission first.

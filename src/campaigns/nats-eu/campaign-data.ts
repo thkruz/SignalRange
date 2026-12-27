@@ -41,7 +41,7 @@ export const natsEuCampaignData: CampaignData = {
   title: 'North Atlantic Teleport Services EU',
   subtitle: 'Commercial Ground Station Operations',
   description: `This campaign follows the North Atlantic Teleport Services EU branch across two sites: GW-01 Galway, the company's Low Earth Orbit (LEO) downlink station on the Irish west coast, and SH-02 Shetland, the second dish that turns one station into a network. As a Campaign 1 graduate you'll run the MERIDIAN synthetic-aperture radar constellation's passes from both consoles: sweep the station before AOS, acquire and track a target that is gone in ten minutes, decode and command inside the window, safe the uplink at LOS and plan the next contact across both sites.<br><br>Through twenty-eight scenarios you'll develop essential skills in Ku-band link budgets, Doppler compensation, ephemeris management, command-link COMSEC, rain fade and reference holdover, all while supporting the operational needs of a commercial LEO constellation and its maritime customers.`,
-  imageUrl: 'nats-eu/north-atlantic-teleport-services-eu.png',
+  imageUrl: 'nats-eu/north-atlantic-teleport-services-eu.webp',
   difficulty: 'intermediate',
   // Sum of the per-scenario `duration` ranges (30-40 min each; the S24 capstone is 60).
   totalDuration: '965-1000 min',

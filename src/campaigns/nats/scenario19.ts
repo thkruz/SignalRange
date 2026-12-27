@@ -18,13 +18,15 @@ import { aurora7Satellite, tidemark1Satellite } from './satellites';
  *   card the player is producing. The deliverable is visible and reviewable.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T1411: Develop technical training curriculum and resources
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T1411: Deliver technical training to customers
- *   - T1334: Produce cybersecurity instructional materials
  *   - K0645: Knowledge of standard operating procedures (SOPs)
  *
  * Supporting Codes:
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - S0421: Skill in operating network equipment
  *   - K0773: Knowledge of telecommunications principles and practices
  *
@@ -47,7 +49,7 @@ export const scenario19Data: ScenarioData = {
   id: 'nats-scenario19',
   prerequisiteScenarioIds: ['nats-scenario18'],
   url: 'nats/scenarios/nats-scenario19',
-  imageUrl: 'nats/19/card.png',
+  imageUrl: 'nats/19/card.webp',
   number: 19,
   title: 'Train the New Hire',
   subtitle: 'Producing the Quick-Reference Card',
@@ -200,7 +202,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'card-scope-quiz',
-      nice: ['T1334', 'T1411'],
+      nice: ['T1411'],
       title: "Set the Card's Scope",
       description: 'Decide what kind of document this is before writing a line of it.',
       groundStation: 'VT-01',
@@ -384,7 +386,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'mistake-lo-quiz',
-      nice: ['T1334', 'K0645'],
+      nice: ['K0645', 'T1411'],
       title: 'Card Line: First Watch-Out',
       description: "Pick the highest-value warning for the acquisition phase from the station's actual history.",
       groundStation: 'VT-01',
@@ -516,7 +518,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'healthy-track-quiz',
-      nice: ['T1411', 'T0153'],
+      nice: ['T1411'],
       title: 'Card Line: What Healthy Looks Like',
       description: "Describe what a working step-track looks like, so the reader can recognize it and notice when it's missing.",
       groundStation: 'VT-01',
@@ -550,7 +552,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'mistake-chase-quiz',
-      nice: ['T1334', 'K0645'],
+      nice: ['K0645', 'T1411'],
       title: 'Card Line: Second Watch-Out',
       description: 'Pick the tracking warning for the mistake operators here make most often.',
       groundStation: 'VT-01',
@@ -588,7 +590,7 @@ export const scenario19Data: ScenarioData = {
     // ============================================================
     {
       id: 'key-aurora-uplink',
-      nice: ['T1567', 'S0421'],
+      nice: ['S0421'],
       title: 'Fly It: Bring the Uplink Up',
       description:
         'In the TX Chain tab, the transmit chain is already staged for AURORA-7 (BUC LO 7500 MHz, TX modem 1447 MHz at 24 MHz bandwidth) but is off the air. With the dish tracking the beacon, bring it up drive first: start the TX modem transmitting, then unmute the BUC, then enable the HPA.',
@@ -625,7 +627,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'verify-receiver',
-      nice: ['T0153', 'S0421'],
+      nice: ['T0153', 'S0421', 'T1567'],
       title: 'Fly It: Prove the Link',
       description:
         'In RX Analysis, tune receiver modem 1 to the AURORA-7 carrier (1422 MHz IF, 24 MHz bandwidth) and click Apply. Then confirm the receiver is locked with C/N of at least 8 dB. The carrier is your own uplink coming back down through AURORA-7, and this is the proof chain the card must teach.',
@@ -705,7 +707,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'mistake-span-quiz',
-      nice: ['T1334', 'K0773'],
+      nice: ['K0773', 'T1411'],
       title: 'Card Line: Third Watch-Out',
       description: 'One more warning slot. Spend it on the verification-phase trap.',
       groundStation: 'VT-01',
@@ -778,7 +780,7 @@ export const scenario19Data: ScenarioData = {
     // ============================================================
     {
       id: 'card-review-quiz',
-      nice: ['T1334', 'T1411'],
+      nice: ['T1411'],
       title: 'Editorial Review',
       description: 'Review the finished card in the Working Document panel, then explain why you left things off it.',
       groundStation: 'VT-01',
@@ -811,7 +813,7 @@ export const scenario19Data: ScenarioData = {
     },
     {
       id: 'log-handoff',
-      nice: ['K0645', 'T1411'],
+      nice: ['K0645'],
       title: 'Hand Off the Card',
       description: 'Choose the log entry that records the finished card for Dana.',
       groundStation: 'VT-01',

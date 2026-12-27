@@ -11,12 +11,13 @@
  */
 
 import type { HamCapabilityProfile, PortDef } from './ham-types';
+import { RADIO_NAMES } from './radio-names';
 
 const rf = (id: string, label: string, family: PortDef['family'], gender: PortDef['gender']): PortDef => ({ id, label, family, gender, role: 'rf' });
 
 export const SDR_PROFILE: HamCapabilityProfile = {
   id: 'usb-sdr',
-  label: 'USB SDR receiver',
+  label: RADIO_NAMES['rtlsdr-blog-v3'].name,
   referenceFamily: 'RTL-SDR Blog / Nooelec NESDR class',
   kind: 'sdr',
   rxRangesMHz: [
@@ -31,6 +32,30 @@ export const SDR_PROFILE: HamCapabilityProfile = {
   ports: [rf('ant', 'Antenna input', 'SMA', 'jack'), { id: 'usb', label: 'USB plug', family: 'USB-A', gender: 'plug', role: 'usb-device' }],
   power: { source: 'usb-bus', nominalV: 5, rxW: 1.5 },
   features: { waterfall: true, directSampling: true },
+};
+
+/** A HackRF One stand-in. Receive only here: no transmit range, no antenna power. */
+export const WIDEBAND_SDR_PROFILE: HamCapabilityProfile = {
+  id: 'wideband-sdr',
+  label: RADIO_NAMES['hackrf-one'].name,
+  referenceFamily: 'HackRF One class',
+  kind: 'sdr',
+  rxRangesMHz: [[1, 6000]],
+  rxModes: ['FM', 'AM', 'USB', 'LSB', 'CW', 'PKT', 'FT8'],
+  txRangesMHz: [],
+  txModes: [],
+  txPowerStepsW: [],
+  duplex: 'none',
+  ports: [
+    rf('ant', 'Antenna input', 'SMA', 'jack'),
+    { id: 'usb', label: 'USB socket', family: 'USB-MICRO-B', gender: 'jack', role: 'usb-device' },
+    { id: 'clk-in', label: 'Clock in (capped)', family: 'SMA', gender: 'jack', role: 'clock', covered: true },
+    { id: 'clk-out', label: 'Clock out (capped)', family: 'SMA', gender: 'jack', role: 'clock', covered: true },
+  ],
+  power: { source: 'usb-bus', nominalV: 5, rxW: 2.5 },
+  features: { waterfall: true },
+  receiverModel: 'hackrf',
+  maxInputDbm: -5,
 };
 
 export const HANDHELD_PROFILE: HamCapabilityProfile = {
@@ -136,6 +161,7 @@ export const HF_RIG_PROFILE: HamCapabilityProfile = {
 
 export const HAM_PROFILES: Readonly<Record<string, HamCapabilityProfile>> = {
   [SDR_PROFILE.id]: SDR_PROFILE,
+  [WIDEBAND_SDR_PROFILE.id]: WIDEBAND_SDR_PROFILE,
   [HANDHELD_PROFILE.id]: HANDHELD_PROFILE,
   [MOBILE_PROFILE.id]: MOBILE_PROFILE,
   [DMR_HANDHELD_PROFILE.id]: DMR_HANDHELD_PROFILE,

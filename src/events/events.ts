@@ -205,6 +205,9 @@ export interface QuizShowData extends QuizExtras {
   character?: Character;
   /** If true, options will not be randomized (use for "All of the above" questions) */
   preserveOptionOrder?: boolean;
+  /** Answers given and points lost before this showing (absent on a first showing) */
+  priorAttempts?: number;
+  priorPointsDeducted?: number;
 }
 
 export interface QuizAnsweredData {
@@ -374,7 +377,10 @@ export interface WeatherEventData {
   severity: 'minor' | 'moderate' | 'severe';
   startTime: number;
   duration: number;
+  /** dB off the link margin. Only told: rain and sun-transit losses are computed */
   linkMarginDegradation: number;
+  /** sun-transit: how near the middle of the Sun comes to the beam, degrees (default 0, straight through it) */
+  closestApproachDeg?: number;
   /** rain/storm: peak rain rate in mm/h (default from severity: 4 / 12 / 30) */
   rainRateMmPerHour?: number;
   /** wind/storm: sustained wind in m/s (default from severity: wind 8 / 14 / 22, storm 10 / 18 / 26); de-points the beam */
@@ -390,6 +396,8 @@ export interface WeatherEventData {
   heaterMeltDbPerMin?: number;
   /** When set, startTime counts from this objective's activation instead of mission start */
   startAfterObjectiveId?: string;
+  /** With startAfterObjectiveId: the event does not start before this many seconds of mission time */
+  earliestStartTime?: number;
 }
 
 export interface WeatherMissionFailureData {
@@ -427,6 +435,8 @@ export interface DualTransmissionViolationData {
   satelliteNoradId: number;
   groundStation1Id: string;
   groundStation2Id: string;
+  /** The band where the two uplinks lie on each other, Hz */
+  overlap: { lowHz: number; highHz: number };
   detectedAt: number;
 }
 
@@ -459,6 +469,8 @@ export interface TimeSkipStartedData {
   satelliteName: string;
   /** Objective wait being skipped ("rain cell"), Phase 27 Q4; absent for a pass skip */
   label?: string;
+  /** The operator may stop this skip */
+  isCancelable?: boolean;
   /** Scenario-clock timestamp the skip stops at, Unix ms */
   targetMs: number;
   /** Total scenario time the skip will cover, ms */
@@ -513,7 +525,7 @@ export enum Events {
   STORAGE_ERROR = 'STORAGE_ERROR',
 
   // Plugin events
-  /** Every enabled plugin has registered (or failed); fired once per boot */
+  /** Every plugin that loads at start has registered (or failed); fired once per boot */
   PLUGINS_READY = 'plugins:ready',
 
   // Game loop events

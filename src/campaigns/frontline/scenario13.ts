@@ -16,8 +16,10 @@ import {
   FORWARD_SKYLINK_UNIT,
 } from './forward-field-config';
 import { diagramSelection, eventFired, handoverValid, layerObserved, samplesCurrent, workloadRunFinished } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * Frontline Signals — Scenario 13: Recognize a Remote-Terminal Restriction.
@@ -276,182 +278,184 @@ if (scenarioSettings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario13Data: FrontlineScenarioData = {
-  id: 'frontline-scenario13',
-  url: 'frontline/scenarios/frontline-scenario13',
-  imageUrl: 'frontline/physical/card-forward-eurosat-scene-morning.webp',
-  number: 13,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario12'],
-  difficulty: 'intermediate',
-  title: 'Recognize a Remote-Terminal Restriction',
-  subtitle: 'Policy at the Other Endpoint',
-  duration: '25-35 min',
-  missionType: 'Field Communications',
-  description:
-    'A synthetic task includes a SkyLink terminal at the remote endpoint. Establish the path and current status, then interpret an interruption using provider evidence. Your outcome may be a justified hold rather than restored service.',
-  equipment: [
-    'Ground SkyLink and EuroSat terminals',
-    'Local router and workstation',
-    'Simulated remote SkyLink endpoint',
-    'Provider status notices',
-    'Task phase and endpoint history',
-  ],
-  settings: scenarioSettings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's13-map-endpoints',
-      title: 'Identify Both Service Endpoints',
-      description:
-        'Trace the ground endpoint, provider network, and simulated onboard terminal in the task diagram. Confirm which service and account apply to each endpoint, then file them on the Service endpoints handover form.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['K0689', 'K0792'],
-      points: 15,
-      conditions: [
-        diagramSelection(
+export const frontlineScenario13Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario13',
+    url: 'frontline/scenarios/frontline-scenario13',
+    imageUrl: 'frontline/cards/forward-eurosat-morning.webp',
+    number: 13,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario12'],
+    difficulty: 'intermediate',
+    title: 'Recognize a Remote-Terminal Restriction',
+    subtitle: 'Policy at the Other Endpoint',
+    duration: '25-35 min',
+    missionType: 'Field Communications',
+    description:
+      'A synthetic task includes a SkyLink terminal at the remote endpoint. Establish the path and current status, then interpret an interruption using provider evidence. Your outcome may be a justified hold rather than restored service.',
+    equipment: [
+      'Ground SkyLink and EuroSat terminals',
+      'Local router and workstation',
+      'Simulated remote SkyLink endpoint',
+      'Provider status notices',
+      'Task phase and endpoint history',
+    ],
+    settings: scenarioSettings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's13-map-endpoints',
+        title: 'Identify Both Service Endpoints',
+        description:
+          'Trace the ground endpoint, provider network, and simulated onboard terminal in the task diagram. Confirm which service and account apply to each endpoint, then file them on the Service endpoints handover form.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0689', 'K0792'],
+        points: 15,
+        conditions: [
+          diagramSelection(
+            {
+              include: ['skylink-dish', `account:${FORWARD_SKYLINK_ACCOUNT}`, `provider:${FORWARD_PROVIDER}`, REMOTE_NODE],
+              exclude: ['vsat-modem', `provider:${FORWARD_EUROSAT_PROVIDER}`],
+            },
+            'Ground terminal, provider network and remote endpoint marked'
+          ),
+          handoverValid('endpoints', 'Both endpoints and the provider link filed on the Service endpoints form'),
+        ],
+      },
+      {
+        id: 's13-capture-baseline',
+        title: 'Establish Current Endpoint Status',
+        description:
+          "Capture current status for both endpoints and confirm the simulated task's requirement. Record the sample times so later last-known values can be identified correctly.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s13-map-endpoints'],
+        nice: ['T0153', 'K0741'],
+        points: 15,
+        conditions: [
+          samplesCurrent(SKYLINK_SERVICE, ['registration', 'account'], 'Ground endpoint readings taken'),
+          samplesCurrent(FORWARD_REMOTE_SERVICE, ['application'], 'Remote endpoint reading taken, not a local-only sample'),
+          handoverValid('baseline', 'Baseline recorded for both endpoints'),
+        ],
+      },
+      {
+        id: 's13-record-interruption',
+        title: 'Preserve the Interruption Evidence',
+        description:
+          "Observe the task and take a fresh reading of the remote endpoint when the interruption occurs, then file the Interruption record. Classify the remote value by the age of your latest reading: a fresh reading is current, an older one is last-known and is never the terminal's present condition.",
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s13-capture-baseline'],
+        nice: ['T0081', 'K0645'],
+        points: 15,
+        conditions: [
+          eventFired(S13_EVENT_POLICY, 'Interruption has happened'),
+          handoverValid('interruption', 'Interruption filed with the remote value classified by its reading age'),
+          layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote endpoint observed down in a fresh reading'),
+        ],
+      },
+      {
+        id: 's13-review-provider-evidence',
+        title: 'Correlate the Provider Notice',
+        description:
+          'Read the provider notice and compare its scope and timing with the task history. Determine which endpoint is restricted and which conclusions remain unsupported.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s13-record-interruption'],
+        nice: ['T0081', 'K0773'],
+        points: 15,
+        conditions: [eventFired(S13_EVENT_NOTICE, 'Provider notice delivered'), handoverValid('notice-correlation', 'Notice scope compared with the event timing')],
+      },
+      {
+        id: 's13-assess-local-options',
+        title: 'Assess the Local Repair Options',
+        description:
+          'Explain what a local restart or ground-route change would affect. Record why those actions alone cannot remove the remote restriction established by the provider evidence.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s13-review-provider-evidence'],
+        nice: ['K0645', 'T0081'],
+        points: 15,
+        conditions: [
+          layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote policy still in force after the local options'),
+          handoverValid('local-limits', 'Local action limits recorded'),
           {
-            include: ['skylink-dish', `account:${FORWARD_SKYLINK_ACCOUNT}`, `provider:${FORWARD_PROVIDER}`, REMOTE_NODE],
-            exclude: ['vsat-modem', `provider:${FORWARD_EUROSAT_PROVIDER}`],
+            type: 'status-check',
+            description: 'Endpoint Policy Distinguished',
+            params: {
+              character: Character.SYSTEM,
+              question: 'The notice names the remote terminal as restricted, while the ground equipment is healthy. What would changing only the ground provider establish?',
+              options: [
+                'It would remove the restriction from both endpoints automatically.',
+                'It would change the ground path without clearing remote policy.',
+                'It would prove that the remote terminal has a damaged connector.',
+                'It would reset the remote account and authorize the task again.',
+              ],
+              correctIndex: 1,
+              explanation:
+                "The notice applies to the remote endpoint. Changing the ground path doesn't remove that endpoint's provider restriction, so local repairs alone can't establish recovered service.",
+              pointPenalty: 5,
+            },
+            mustMaintain: false,
           },
-          'Ground terminal, provider network and remote endpoint marked'
-        ),
-        handoverValid('endpoints', 'Both endpoints and the provider link filed on the Service endpoints form'),
-      ],
-    },
-    {
-      id: 's13-capture-baseline',
-      title: 'Establish Current Endpoint Status',
-      description:
-        "Capture current status for both endpoints and confirm the simulated task's requirement. Record the sample times so later last-known values can be identified correctly.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s13-map-endpoints'],
-      nice: ['T0153', 'K0741'],
-      points: 15,
-      conditions: [
-        samplesCurrent(SKYLINK_SERVICE, ['registration', 'account'], 'Ground endpoint readings taken'),
-        samplesCurrent(FORWARD_REMOTE_SERVICE, ['application'], 'Remote endpoint reading taken, not a local-only sample'),
-        handoverValid('baseline', 'Baseline recorded for both endpoints'),
-      ],
-    },
-    {
-      id: 's13-record-interruption',
-      title: 'Preserve the Interruption Evidence',
-      description:
-        "Observe the task and take a fresh reading of the remote endpoint when the interruption occurs, then file the Interruption record. Classify the remote value by the age of your latest reading: a fresh reading is current, an older one is last-known and is never the terminal's present condition.",
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s13-capture-baseline'],
-      nice: ['T0081', 'K0645'],
-      points: 15,
-      conditions: [
-        eventFired(S13_EVENT_POLICY, 'Interruption has happened'),
-        handoverValid('interruption', 'Interruption filed with the remote value classified by its reading age'),
-        layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote endpoint observed down in a fresh reading'),
-      ],
-    },
-    {
-      id: 's13-review-provider-evidence',
-      title: 'Correlate the Provider Notice',
-      description:
-        'Read the provider notice and compare its scope and timing with the task history. Determine which endpoint is restricted and which conclusions remain unsupported.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s13-record-interruption'],
-      nice: ['T0081', 'K0773'],
-      points: 15,
-      conditions: [eventFired(S13_EVENT_NOTICE, 'Provider notice delivered'), handoverValid('notice-correlation', 'Notice scope compared with the event timing')],
-    },
-    {
-      id: 's13-assess-local-options',
-      title: 'Assess the Local Repair Options',
-      description:
-        'Explain what a local restart or ground-route change would affect. Record why those actions alone cannot remove the remote restriction established by the provider evidence.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s13-review-provider-evidence'],
-      nice: ['T0531', 'K0645'],
-      points: 15,
-      conditions: [
-        layerObserved(FORWARD_REMOTE_SERVICE, 'application', { status: 'down' }, 'Remote policy still in force after the local options'),
-        handoverValid('local-limits', 'Local action limits recorded'),
-        {
-          type: 'status-check',
-          description: 'Endpoint Policy Distinguished',
-          params: {
-            character: Character.SYSTEM,
-            question: 'The notice names the remote terminal as restricted, while the ground equipment is healthy. What would changing only the ground provider establish?',
-            options: [
-              'It would remove the restriction from both endpoints automatically.',
-              'It would change the ground path without clearing remote policy.',
-              'It would prove that the remote terminal has a damaged connector.',
-              'It would reset the remote account and authorize the task again.',
-            ],
-            correctIndex: 1,
-            explanation:
-              "The notice applies to the remote endpoint. Changing the ground path doesn't remove that endpoint's provider restriction, so local repairs alone can't establish recovered service.",
-            pointPenalty: 5,
-          },
-          mustMaintain: false,
+        ],
+      },
+      {
+        id: 's13-record-hold',
+        title: 'Report the Approved Hold',
+        description:
+          'Submit the endpoint evidence and service limitation, then place the simulated task in the approved hold state. Record the unavailable service and conditions needed for a future reassessment.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s13-assess-local-options'],
+        nice: ['K0645'],
+        points: 15,
+        conditions: [
+          workloadRunFinished(
+            { card: S13_TASK_CARD.id, services: [FORWARD_REMOTE_SERVICE], statuses: ['degraded', 'unsupported'] },
+            'Task window held for its result, with no success'
+          ),
+          handoverValid('hold-report', 'Hold and limitation report saved'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.IRENA_MAZUR,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: '',
+        text: '<p>This task includes a terminal at the remote end as well as our connection here. I need both ends assessed before I accept a service report. Keep provider limits separate from faults in our own equipment.</p>',
+      },
+      objectivesOnStart: {
+        's13-record-interruption': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The test is entering its next recorded phase. I'll keep the last result available if the status stops updating, but that older result won't tell us whether the connection is still working.</p>",
         },
-      ],
-    },
-    {
-      id: 's13-record-hold',
-      title: 'Report the Approved Hold',
-      description:
-        'Submit the endpoint evidence and service limitation, then place the simulated task in the approved hold state. Record the unavailable service and conditions needed for a future reassessment.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s13-assess-local-options'],
-      nice: ['K0645'],
-      points: 15,
-      conditions: [
-        workloadRunFinished(
-          { card: S13_TASK_CARD.id, services: [FORWARD_REMOTE_SERVICE], statuses: ['degraded', 'unsupported'] },
-          'Task window held for its result, with no success'
-        ),
-        handoverValid('hold-report', 'Hold and limitation report saved'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.IRENA_MAZUR,
-      emotion: Emotion.NEUTRAL,
-      audioUrl: '',
-      text: '<p>This task includes a terminal at the remote end as well as our connection here. I need both ends assessed before I accept a service report. Keep provider limits separate from faults in our own equipment.</p>',
-    },
-    objectivesOnStart: {
-      's13-record-interruption': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The test is entering its next recorded phase. I'll keep the last result available if the status stops updating, but that older result won't tell us whether the connection is still working.</p>",
+        's13-review-provider-evidence': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The task has stopped updating at my end. I have a last successful result, but no current confirmation. There's a provider notice to compare with the interruption.</p>",
+        },
+        's13-record-hold': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>If the remote restriction prevents the task, report that limit and use the approved hold. I don't need a success claim that the evidence can't support.</p>",
+        },
       },
-      's13-review-provider-evidence': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The task has stopped updating at my end. I have a last successful result, but no current confirmation. There's a provider notice to compare with the interruption.</p>",
-      },
-      's13-record-hold': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>If the remote restriction prevents the task, report that limit and use the approved hold. I don't need a success claim that the evidence can't support.</p>",
+      objectives: {
+        's13-review-provider-evidence': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The notice identifies the remote endpoint, and you've kept it with the event history. That gives us a specific service limitation to report.</p>",
+        },
+        's13-record-hold': {
+          character: Character.IRENA_MAZUR,
+          emotion: Emotion.NEUTRAL,
+          audioUrl: '',
+          text: "<p>The task is on hold, and the report explains the remote limitation. You've preserved the evidence we'll need when the service can be reassessed.</p>",
+        },
       },
     },
-    objectives: {
-      's13-review-provider-evidence': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The notice identifies the remote endpoint, and you've kept it with the event history. That gives us a specific service limitation to report.</p>",
-      },
-      's13-record-hold': {
-        character: Character.IRENA_MAZUR,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: '',
-        text: "<p>The task is on hold, and the report explains the remote limitation. You've preserved the evidence we'll need when the service can be reassessed.</p>",
-      },
-    },
-  },
-};
+  })
+);

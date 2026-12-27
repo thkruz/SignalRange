@@ -50,6 +50,14 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * only.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1241: Document cybersecurity incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1266: Recommend risk mitigation strategies
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0684: Knowledge of cyber defense and information security policies, procedures, and regulations
  *   - K0926: Knowledge of signal jamming tools and techniques
@@ -62,9 +70,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0737: Knowledge of signal filtering techniques
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - S0421: Skill in operating network equipment
- *   - T0153: Monitor network capacity and performance
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  */
 
 /** MERIDIAN-SAR-2 (61702) at the S18 epoch: the 32 deg pass, southbound from az 023. */
@@ -92,7 +98,7 @@ galwayDay.receivers![0].modems![0] = {
 export const natsEuScenario18Data: ScenarioData = {
   id: 'nats-eu-scenario18',
   url: 'nats-eu/scenarios/nats-eu-scenario18',
-  imageUrl: 'nats-eu/18/card.png',
+  imageUrl: 'nats-eu/18/card.webp',
   number: 18,
   isDisabled: false,
   difficulty: 'advanced',
@@ -101,7 +107,7 @@ export const natsEuScenario18Data: ScenarioData = {
   subtitle: 'Persistent Interference (Gray Zone 2/8)',
   duration: '40 min',
   missionType: 'Security Operations',
-  description: `10:00, Galway, two days on. The incident record from Monday night is open, the interference report is with the regulator, and nothing has been attributed. SAR-2 at 10:18 and SAR-1 at 10:40, both receive-only. Fiona flies both from Shetland in parallel.<br><br>If the carrier comes back, it won’t be a coincidence twice. Characterise it, keep the pass, and build the package the regulator can act on. And notice what it does when the plan changes.`,
+  description: `10:00, Galway, two days on. The incident record from Monday night is open, the interference report is with the regulator, and nothing has been attributed. SAR-2 at 10:18 and SAR-1 at 10:40, both receive-only. Fiona flies both from Shetland in parallel.<br><br>If the carrier comes back, it won’t be a coincidence twice. Characterize it, keep the pass, and build the package the regulator can act on. And notice what it does when the plan changes.`,
   equipment: [
     'GW-01 Galway: 4m Ku-Band LEO Tracker',
     'Ku-Band RF Front End (13100 MHz LNB LO) with IF Notch Filter',
@@ -222,7 +228,7 @@ export const natsEuScenario18Data: ScenarioData = {
             options: [
               'The record: a repeat is evidence of persistence, so every capture is timestamped; the call still rests on what the station shows',
               'The call: a second appearance proves intent, so it is treated as an attack from the first second and commanding is held until Rotterdam answers',
-              'Nothing: each event is its own incident, characterised from scratch, and Monday night is not admissible in today’s report',
+              'Nothing: each event is its own incident, characterized from scratch, and Monday night is not admissible in today’s report',
               'The mitigation: a repeat interferer is retuned around rather than notched, so the modem moves off the frequency it knows',
             ],
             correctIndex: 0,
@@ -238,7 +244,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the board and confirm the active alarm state on GW-01 before the first pass.',
       groundStation: 'GW-01',
@@ -305,7 +311,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-2',
       description:
         'Modem 1 is still on the 1414 MHz SAR-1 carrier from the morning. Retune it to SAR-2’s 1370 MHz, then set the analyzer to 1370 MHz with a 60 MHz span. That shows the video, the 1397 MHz beacon and the Doppler, with room to see anything that isn’t yours.',
@@ -322,7 +328,7 @@ export const natsEuScenario18Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -430,7 +436,7 @@ export const natsEuScenario18Data: ScenarioData = {
       conditions: [
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1374 MHz',
+          description: 'Analyzer Center 1374 MHz',
           params: { centerFrequency: 1374e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -468,7 +474,7 @@ export const natsEuScenario18Data: ScenarioData = {
               'Intent: accidents are continuous or erratic; a clean on/off cycle is a timer or a switch - an indicator, not proof',
               'Nothing new: duty cycle depends on the receiver AGC recovering, not on the source; the timing is yours, not theirs',
               'A radar: rotating antennas sweep past on a fixed period, so a minute-scale cadence is just a slow scan rate near the station',
-              'A failing supply: a dying regulator on a neighbouring uplink cycles as it heats, which reads as a regular on/off pattern',
+              'A failing supply: a dying regulator on a neighboring uplink cycles as it heats, which reads as a regular on/off pattern',
             ],
             correctIndex: 0,
             explanation:
@@ -483,7 +489,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'call-the-cycle',
-      nice: ['S0648', 'K0926', 'K0682'],
+      nice: ['K0926', 'K0682', 'T1260'],
       title: 'Call It',
       description:
         'Fiona has SAR-2 clean from Shetland. Your C/N falls by more than ten dB and the lock goes with it every time the carrier is on. Read the key status and the carrier, then decide what the station does about it. The pass isn’t over.',
@@ -569,7 +575,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'notch-the-carrier',
-      nice: ['S0593', 'K0737'],
+      nice: ['K0737', 'T1567', 'T1260'],
       title: 'Notch the Carrier',
       description:
         'Set Notch 1 on the RX Analysis tab as a receive-side filter on the carrier: 1374 MHz IF, 2 MHz wide, 30 dB deep. The video loses a sliver of its band and keeps its lock.',
@@ -624,7 +630,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'log-the-first-event',
-      nice: ['K0946', 'T1580'],
+      nice: ['K0946', 'T1241'],
       title: 'Log Event 1',
       description:
         'The SAR-2 pass ends at LOS, loss of signal, when it drops below the 5 degree mask at 10:26:24. Once it is below the mask, check whether the carrier is still cycling, then put the first event in the report as evidence: frequency, cadence, first seen, effect, mitigation, and Shetland’s confirmation.',
@@ -667,7 +673,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready-sar1',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description: 'SAR-1 rises at 10:40:00 from azimuth 136. Retune modem 1 to 1414 MHz and set the analyzer to 1414 MHz with the 60 MHz span. Leave Notch 1 where it is.',
       groundStation: 'GW-01',
@@ -683,7 +689,7 @@ export const natsEuScenario18Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1414 MHz',
+          description: 'Analyzer Center 1414 MHz',
           params: { centerFrequency: 1414e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -722,7 +728,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'decode-sar1-under-it',
-      nice: ['S0593', 'K0737', 'T0153'],
+      nice: ['K0737', 'T0153', 'T1260'],
       title: 'Decode SAR-1 Under It',
       description:
         'From 10:41:30 the carrier is back at 1410 MHz, inside SAR-1’s band this time. It’s Monday night’s frequency, with the same cadence. Set Notch 2 on 1410 MHz, 2 MHz wide and 30 dB deep, and hold C/N above 7 dB through the high-elevation segment.',
@@ -797,7 +803,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'file-the-regulator-report',
-      nice: ['K0684', 'K0946', 'T1580'],
+      nice: ['K0684', 'K0946', 'T1241'],
       title: 'File the Regulator Package',
       description:
         'SAR-1 sets at 10:49:29. Assemble the package for ComReg, copied to Rotterdam, with the fields the regulator needs to act and nothing the regulator has to take on trust.',
@@ -834,7 +840,7 @@ export const natsEuScenario18Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'S0593'],
+      nice: ['K0645', 'T1241', 'T1266'],
       title: 'Close the Report and Debrief',
       description: 'Two events, two notches, two decodes. Close the report and write the line that changes tomorrow’s pre-pass sweep.',
       groundStation: 'GW-01',

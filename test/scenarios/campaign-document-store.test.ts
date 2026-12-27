@@ -4,6 +4,7 @@
  * destroyEvidence consequence in one scenario drops the carried-forward
  * audit entry in the next and flips the evidence-chain-intact fact.
  */
+import '../helpers/all-campaigns';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { natsEuScenario19Data } from '../../src/campaigns/nats-eu/scenario19';
 import { natsEuScenario20Data } from '../../src/campaigns/nats-eu/scenario20';

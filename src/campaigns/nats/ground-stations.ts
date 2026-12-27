@@ -9,6 +9,43 @@ import { SignalOrigin } from '@app/signal-origin';
 import type { dB, dBi, dBm, FECType, Hertz, IfFrequency, MHz, ModulationType } from '@app/types';
 import type { Degrees } from 'ootk';
 
+/**
+ * The C-band TWTA at both stations, a CPI T22CI (data sheet MKT-326 Rev 15, page 2). Five output levels at its flange,
+ * which are not the same thing:
+ * - Rated continuous output: 63.0 dBm (2 kW), the data sheet minimum. A guarantee, not saturation.
+ * - P1dB, 60 dBm: ASSUMPTION. The data sheet gives no compression point, only 59.5 dBm (890 W) of linear power, two
+ *   carriers at -25 dBc.
+ * - Saturation, 64.1 dBm: ASSUMPTION. It follows from P1dB on a Saleh curve (P1dB + 4.1 dB) and cannot be set apart
+ *   from it. The data sheet states no saturated output. The tube is rated 2250 W continuous (63.5 dBm).
+ * - Station limit, 59.0 dBm (794 W): upper stop of level control. The OMT after the amplifier is rated 1 kW (60 dBm),
+ *   and that is about 810 W into a 1.25:1 feed.
+ * - Trip, 59.5 dBm (891 W): cuts the output, whatever level control does. Between the limit and the OMT rating.
+ *
+ * The Saleh curve, and with it the IM3 and the compression, are ASSUMPTIONS too. To replace them, a source has to give
+ * output against drive to saturation at 5.9 to 6.4 GHz, two-carrier IM3 against output back-off, and AM/PM conversion.
+ */
+const HPA_RATED_OUTPUT_DBM = 63;
+const HPA_P1DB_DBM = 60 as dBm;
+const HPA_OUTPUT_LIMIT_DBM = 59;
+const HPA_TRIP_DBM = 59.5;
+
+/** Heater warm-up from cold: the longest the amplifier's operating manual gives */
+const HPA_WARMUP_S = 300;
+
+/**
+ * Drive. The converter saturates at +30.2 dBm and the amplifier input (J1) takes +15 dBm (ASSUMPTION, the data sheet
+ * states no damage level), ahead of its own attenuator, so a fixed 20 dB pad sits at J1. The gain is the data sheet
+ * minimum, 70 dB, used as the small-signal gain. A real unit may have more. The attenuator range is the documented
+ * 0 to 30 dB.
+ */
+const HPA_INPUT_PAD_DB = 20;
+const HPA_INPUT_LIMIT_DBM = 15;
+const HPA_DRIVE = {
+  smallSignalGain: 70 as dB,
+  attenuatorRangeDb: 30,
+  ratedInputDbm: -HPA_INPUT_PAD_DB as dBm, // 0 dBm at the converter
+};
+
 export const vermontGroundStation = {
   id: 'VT-01',
   name: 'Vermont Ground Station',
@@ -38,6 +75,12 @@ export const vermontGroundStation = {
   ],
   rfFrontEnds: [
     {
+      cables: { bucToHpa: HPA_INPUT_PAD_DB },
+      hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
+      hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
+      hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
+      hpaTripDbm: HPA_TRIP_DBM,
+      hpaWarmupS: HPA_WARMUP_S,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -74,10 +117,9 @@ export const vermontGroundStation = {
       },
       hpa: {
         isPowered: true,
-        // 1 kW (P1dB 60 dBm) C-band TWTA in ALC (19.6): output = P1dB - backOff,
-        // 10 dB -> 50 dBm (100 W); Saleh curve, Psat 64.1 dBm (2.6 kW)
+        // TWTA in ALC (19.6): output = P1dB - backOff, 10 dB -> 50 dBm (100 W)
         amplifierType: 'twta',
-        p1db: 60 as dBm,
+        p1db: HPA_P1DB_DBM,
         isAlcEnabled: true,
         backOff: 10,
         outputPower: 50 as dBm,
@@ -87,7 +129,8 @@ export const vermontGroundStation = {
         isHpaEnabled: true,
         isHpaSwitchEnabled: true,
         noiseFloor: -140,
-        gain: 44 as dB,
+        gain: 54 as dB, // 50 dBm out less -4 dBm in
+        ...HPA_DRIVE,
       },
       filter: {
         isPowered: true,
@@ -231,7 +274,7 @@ export const vermontGroundStation = {
         {
           modemNumber: 1,
           isPowered: true,
-          frequency: 1532 as MHz, // IF frequency for 3718 MHz RF with 5150 MHz LO
+          frequency: 1532 as MHz, // IF frequency for 3718 MHz RF with 5250 MHz LO
           bandwidth: 36 as MHz, // Match payload bandwidth
           modulation: 'QPSK',
           fec: '3/4',
@@ -254,6 +297,12 @@ export const maineGroundStation = {
   antennas: [ANTENNA_CONFIG_KEYS.C_BAND_9M_VORTEK],
   rfFrontEnds: [
     {
+      cables: { bucToHpa: HPA_INPUT_PAD_DB },
+      hpaInputLimitDbm: HPA_INPUT_LIMIT_DBM,
+      hpaRatedOutputDbm: HPA_RATED_OUTPUT_DBM,
+      hpaOutputLimitDbm: HPA_OUTPUT_LIMIT_DBM,
+      hpaTripDbm: HPA_TRIP_DBM,
+      hpaWarmupS: HPA_WARMUP_S,
       omt: {
         isPowered: true,
         txPolarization: 'H',
@@ -288,8 +337,8 @@ export const maineGroundStation = {
       },
       hpa: {
         isPowered: true,
-        amplifierType: 'twta', // same 1 kW TWTA as VT-01 (19.6)
-        p1db: 60 as dBm,
+        amplifierType: 'twta', // same TWTA as VT-01 (19.6)
+        p1db: HPA_P1DB_DBM,
         isAlcEnabled: true,
         backOff: 6,
         outputPower: 50 as dBm,
@@ -300,6 +349,7 @@ export const maineGroundStation = {
         isHpaSwitchEnabled: false,
         noiseFloor: -140,
         gain: 44 as dB,
+        ...HPA_DRIVE,
       },
       filter: {
         isPowered: true,

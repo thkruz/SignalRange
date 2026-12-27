@@ -1,43 +1,5 @@
 import { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
-import { ccsScenario1Data } from '@app/campaigns/ccs/scenario1';
-import { ccsScenario2Data } from '@app/campaigns/ccs/scenario2';
-import { ccsScenario3Data } from '@app/campaigns/ccs/scenario3';
-import { ccsScenario4Data } from '@app/campaigns/ccs/scenario4';
-import { ccsScenario5Data } from '@app/campaigns/ccs/scenario5';
-import { rangeWatchCampaignData } from '@app/campaigns/constellation-sandbox/campaign-data';
-import { hamSdrSandboxData } from '@app/campaigns/ham-sdr/sandbox';
-import { hamTechScenarios } from '@app/campaigns/ham-sdr/tech';
-import { sandboxData as natsSandboxData } from '@app/campaigns/nats/sandbox';
-import { scenario1Data } from '@app/campaigns/nats/scenario1';
-import { scenario2Data } from '@app/campaigns/nats/scenario2';
-import { scenario3Data } from '@app/campaigns/nats/scenario3';
-import { scenario4Data } from '@app/campaigns/nats/scenario4';
-import { scenario5Data } from '@app/campaigns/nats/scenario5';
-import { scenario6Data } from '@app/campaigns/nats/scenario6';
-import { scenario7Data } from '@app/campaigns/nats/scenario7';
-import { scenario8Data } from '@app/campaigns/nats/scenario8';
-import { scenario9Data } from '@app/campaigns/nats/scenario9';
-import { scenario10Data } from '@app/campaigns/nats/scenario10';
-import { scenario11Data } from '@app/campaigns/nats/scenario11';
-import { scenario12Data } from '@app/campaigns/nats/scenario12';
-import { scenario13Data } from '@app/campaigns/nats/scenario13';
-import { scenario14Data } from '@app/campaigns/nats/scenario14';
-import { scenario15Data } from '@app/campaigns/nats/scenario15';
-import { scenario16Data } from '@app/campaigns/nats/scenario16';
-import { scenario17Data } from '@app/campaigns/nats/scenario17';
-import { scenario18Data } from '@app/campaigns/nats/scenario18';
-import { scenario19Data } from '@app/campaigns/nats/scenario19';
-import { scenario20Data } from '@app/campaigns/nats/scenario20';
-import { scenario21Data } from '@app/campaigns/nats/scenario21';
-import { scenario22Data } from '@app/campaigns/nats/scenario22';
-import { scenario23Data } from '@app/campaigns/nats/scenario23';
-import { scenario24Data } from '@app/campaigns/nats/scenario24';
-import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
-import { signalHunterSandboxData } from '@app/campaigns/signal-hunter/sandbox';
-import { signalHunterScenario1Data } from '@app/campaigns/signal-hunter/scenario1';
-import { signalHunterScenario2Data } from '@app/campaigns/signal-hunter/scenario2';
-import { signalHunterScenario3Data } from '@app/campaigns/signal-hunter/scenario3';
-import { signalHunterScenario4Data } from '@app/campaigns/signal-hunter/scenario4';
+import { isScenarioLoaded, putScenario, SCENARIOS } from '@app/campaigns/scenario-list';
 import { AntennaState } from '@app/equipment/antenna';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import type { AntennaConfigId } from '@app/equipment/antenna/antenna-registry';
@@ -62,17 +24,19 @@ import { FieldTabPolicy } from '@app/physical/field-tab-policy';
 import type { PlantConfig } from '@app/physical/physical-plant-types';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { sandboxData } from '@app/scenarios/sandbox';
+import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { Rng, resolveScenarioSeed } from '@app/simulation/rng';
 import type { ConstellationRef } from '@app/simulation/satellite-registry';
+import { playVariant } from '@app/site3d/faults/play-variant';
+import { assertSpectrumIsClear, type SpectrumNote } from '@app/spectrum/spectrum-check';
 import type { Degrees } from 'ootk';
 import type { LinkBudgetConfig } from './link-budget/link-budget-manager';
 import { ScenarioData } from './ScenarioData';
 
-declare global {
-  interface Window {
-    DEVELOPER_MODE?: boolean;
-  }
-}
+export { getNextPrerequisiteScenario, getPrerequisiteScenarioNames, isScenarioLocked, SCENARIOS } from '@app/campaigns/scenario-list';
+
+// Free Play belongs to no campaign and is always here
+putScenario(sandboxData);
 
 export interface DialogClip {
   text: string;
@@ -82,6 +46,8 @@ export interface DialogClip {
 }
 
 export interface SimulationSettings {
+  /** Deliberate faults in the station: the name of a file in site3d/layout/variants. Absent = the station as it is. */
+  faultVariant?: string;
   isSync: boolean;
   groundStations: GroundStationConfig[];
   antennas?: AntennaConfigId[];
@@ -92,6 +58,11 @@ export interface SimulationSettings {
   receivers?: Partial<ReceiverState>[];
   /** Phase 38.1: opt-in physical-layer plant (C6 sandbox). Absent means nothing changes. */
   physicalPlant?: PlantConfig;
+  /**
+   * The field mission fills the screen with the 3D site: free look, one objective line, clipboard and notebook held in the
+   * scene, questions asked by people. Absent = the earlier field screen with the tray.
+   */
+  isFieldImmersive?: boolean;
   /** Campaign 3 (ham-sdr) station manager config; absent = no ham station */
   hamStation?: HamStationConfig;
   /**
@@ -102,10 +73,13 @@ export interface SimulationSettings {
   /**
    * The SDR program's simulated RTL-SDR Blog V3 (Campaign 3 sandbox): virtual stations through the rftk front-end model,
    * started by itself when no radio is running. `seed` fixes the stations' offsets and level wobble. Absent = none.
-   * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts),
-   * and a real radio's samples are attenuated by the bench's non-directional loss against the default bench. Absent = off.
+   * `antennaModel`: the bench's antenna, feed line and connections set each station's level (rf/station-antenna-term.ts).
+   * Absent = off.
+   * `scene`: a mission's own radio scene. The engine is then the station's receiver: reception, captions and objectives follow
+   * what it measures (ham/engine-reading.ts). A station that carries an authored emitter uses the same frequency. Absent = the
+   * sandbox's stations, and the station's own reception model.
    */
-  hamSimulatedRadio?: { seed: number; antennaModel?: boolean };
+  hamSimulatedRadio?: { seed: number; antennaModel?: boolean; scene?: SimRadioScene };
   /**
    * Engineering tab ids (e.g. 'rx-analysis', 'dashboard') a 'field' station may
    * show without the trainer unlock. Absent: the Site tab and plugin tabs only.
@@ -114,8 +88,12 @@ export interface SimulationSettings {
   /** Optional HTML override for complex layouts */
   layout?: string;
   missionBriefUrl?: string;
+  /** Page about this mission on the docs site, linked from the pause menu. For missions without `missionBriefUrl`. */
+  docsUrl?: string;
   isExtraSatellitesVisible?: boolean;
   satellites: Satellite[];
+  /** Frequency conflicts that are part of the lesson, and overlaps the operators have settled. Any other conflict stops the mission from loading. */
+  spectrumNotes?: SpectrumNote[];
   /** TLE-set constellations (Phase 3); members hydrate on demand, see SatelliteRegistry */
   constellations?: ConstellationRef[];
   weatherEvents?: Array<{
@@ -134,8 +112,12 @@ export interface SimulationSettings {
     startAfterObjectiveId?: string;
     /** Duration in seconds */
     duration: number;
-    /** dB degradation to link margin (sun-transit peak; informational for rain, whose loss is computed from rain rate) */
+    /** With startAfterObjectiveId: the event does not start before this many seconds of mission time (something the sky or a timetable sets) */
+    earliestStartTime?: number;
+    /** dB degradation to link margin (only told for rain and sun-transit, whose losses are computed) */
     linkMarginDegradation: number;
+    /** sun-transit: how near the middle of the Sun comes to the beam, degrees (default 0, straight through it) */
+    closestApproachDeg?: number;
     /** rain/storm: peak rain rate in mm/h. Default by severity: minor 4, moderate 12, severe 30 (storm one step heavier) */
     rainRateMmPerHour?: number;
     /** snow/ice/hail: what the feed heater melts against this storm, dB/min (default: it outmelts any buildup). See WeatherEventData */
@@ -471,14 +453,12 @@ export interface SimulationSettings {
   telemetry?: {
     groundStationId: string;
     satelliteNoradId: number;
-    /** Antenna that must be locked on the bird for frames to flow (default: any) */
+    /** Antenna whose receivers may take the stream (default: any) */
     antennaIndex?: number;
     /** Frames per second of mission time (default 1) */
     frameRateHz?: number;
     /** Seconds without a frame before the stream reads STALE (default 10) */
     staleAfterS?: number;
-    /** Pointing tolerance (deg) for a manually pointed antenna to count as linked (default 1.5) */
-    pointingToleranceDeg?: number;
     channels: Array<{
       id: string;
       label: string;
@@ -567,10 +547,14 @@ export class ScenarioManager {
 
   set scenario(scenarioId: string) {
     const scenario = SCENARIOS.find((s) => s.id === scenarioId);
+    if (scenario && !isScenarioLoaded(scenario)) throw new Error(`Scenario ${scenarioId} is not loaded: call loadCampaign first`);
     if (scenario) {
+      // The mission as written: what a player puts into a sandbox station is up to them
+      assertSpectrumIsClear(scenario.id, scenario.settings);
       // Sandboxes may override their authored equipment (station loadout);
       // every other scenario gets its settings object back untouched.
       this.settings = SandboxLoadoutService.getInstance().applyToScenario(scenario);
+      playVariant(this.settings.faultVariant);
       this.data = scenario;
       FieldTabPolicy.reset();
       Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));
@@ -584,94 +568,11 @@ export class ScenarioManager {
    * are used exactly as given: no sandbox loadout, stored or from the URL, is applied.
    */
   loadDetachedScenario(scenario: ScenarioData): void {
+    assertSpectrumIsClear(scenario.id, scenario.settings);
     this.settings = scenario.settings;
+    playVariant(this.settings.faultVariant);
     this.data = scenario;
     FieldTabPolicy.reset();
     Rng.setSeed(resolveScenarioSeed(scenario.id, scenario.seed));
   }
-}
-
-export const SCENARIOS: ScenarioData[] = [
-  sandboxData,
-  natsSandboxData,
-  scenario1Data,
-  scenario2Data,
-  scenario3Data,
-  scenario4Data,
-  scenario5Data,
-  scenario6Data,
-  scenario7Data,
-  scenario8Data,
-  scenario9Data,
-  scenario10Data,
-  scenario11Data,
-  scenario12Data,
-  scenario13Data,
-  scenario14Data,
-  scenario15Data,
-  scenario16Data,
-  scenario17Data,
-  scenario18Data,
-  scenario19Data,
-  scenario20Data,
-  scenario21Data,
-  scenario22Data,
-  scenario23Data,
-  scenario24Data,
-  ...natsEuCampaignData.scenarios,
-  hamSdrSandboxData,
-  ...hamTechScenarios,
-  signalHunterSandboxData,
-  signalHunterScenario1Data,
-  signalHunterScenario2Data,
-  signalHunterScenario3Data,
-  signalHunterScenario4Data,
-  ccsScenario1Data,
-  ccsScenario2Data,
-  ccsScenario3Data,
-  ccsScenario4Data,
-  ccsScenario5Data,
-  // Campaign 6 (Frontline Signals, public alpha): campaigns/frontline/frontline-gate.ts appends its scenarios when the viewer may see them
-  ...rangeWatchCampaignData.scenarios,
-];
-
-export function isScenarioLocked(scenario: ScenarioData, completedScenarioIds: string[]): boolean {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return false;
-  }
-
-  if (window.DEVELOPER_MODE) {
-    return false;
-  }
-
-  return !scenario.prerequisiteScenarioIds.every((prereqId) => completedScenarioIds.includes(prereqId));
-}
-
-/** Function finds the next scenario the user needs to complete in order to unlock the provided scenario */
-export function getNextPrerequisiteScenario(scenario: ScenarioData, completedScenarioIds: string[]): ScenarioData | null {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return null;
-  }
-
-  for (const prereqId of scenario.prerequisiteScenarioIds) {
-    if (!completedScenarioIds.includes(prereqId)) {
-      const prereqScenario = SCENARIOS.find((s) => s.id === prereqId);
-      return prereqScenario || null;
-    }
-  }
-
-  return null;
-}
-
-export function getPrerequisiteScenarioNames(scenario: ScenarioData): string[] {
-  if (!scenario.prerequisiteScenarioIds || scenario.prerequisiteScenarioIds.length === 0) {
-    return [];
-  }
-
-  return scenario.prerequisiteScenarioIds
-    .map((prereqId) => {
-      const prereqScenario = SCENARIOS.find((s) => s.id === prereqId);
-      return prereqScenario ? prereqScenario.title : prereqId;
-    })
-    .filter(Boolean);
 }

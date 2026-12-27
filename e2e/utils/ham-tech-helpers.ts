@@ -4,7 +4,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { isMinimalHud, openLogbookMission, putDownHeld, waitForObjectiveComplete } from './ham-sdr-helpers';
 import { dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from './simulation-helpers';
-import { advanceUntil, nextPaint, simAdvance } from './test-clock';
+import { advanceUntil, simAdvance } from './test-clock';
 
 /**
  * Shared helpers for the Campaign 3 Technician (ham-tech-sNN) full-completion specs.
@@ -27,7 +27,14 @@ interface QuizItem {
 let quizItems: QuizItem[] | null = null;
 
 function items(): QuizItem[] {
-  quizItems ??= (JSON.parse(readFileSync(join(process.cwd(), 'src/campaigns/ham-sdr/quiz/c3-quiz-items.json'), 'utf8')) as { items: QuizItem[] }).items;
+  if (quizItems) return quizItems;
+  const read = <T>(name: string): T => JSON.parse(readFileSync(join(process.cwd(), 'src/campaigns/ham-sdr/quiz', name), 'utf8')) as T;
+  // O2 and O3 keep their own items; their official rows take the wording from the pool
+  const pool = read<{ questions: { id: string; stem: string; options: string[]; correctIndex: number }[] }>('technician-pool.json').questions;
+  const opening = read<{ items: (Partial<QuizItem> & { localId: string; officialId?: string; question?: string })[] }>('c3-opening-items.json').items.map(
+    (i) => (i.officialId ? { ...pool.find((q) => q.id === i.officialId), localId: i.localId } : { ...i, stem: i.question }) as QuizItem
+  );
+  quizItems = [...read<{ items: QuizItem[] }>('c3-quiz-items.json').items, ...opening];
 
   return quizItems;
 }
@@ -102,12 +109,141 @@ async function putDownAll(page: Page): Promise<void> {
     await held.last().click();
 }
 
+// ---- The 3D bench: every action is in the menu of the part (right click), by its action id ----
+
+/** Whether the bench is the 3D one, once its room has loaded: a control asked for straight away finds no bench yet */
+const is3d = async (page: Page): Promise<boolean> => {
+  const scene = page.locator('[data-testid="ham-bench-scene"][data-bench="3d"]');
+  if (await page.locator('.ham-bench-host').count()) await scene.waitFor({ state: 'attached', timeout: 30000 }).catch(() => undefined);
+
+  return (await scene.count()) > 0;
+};
+
+const still3d = async (page: Page): Promise<void> => {
+  await page.waitForFunction(() => (window as unknown as { __bench3d?: { walking(): boolean } }).__bench3d?.walking() === false, null, { timeout: 30000 });
+};
+
+/** Everything put down and back at the bench, with no menu open */
+async function clear3d(page: Page): Promise<void> {
+  await dismissDialogIfPresent(page);
+  await ensureBench(page);
+  await putDownAll(page);
+  const side = page.getByTestId('ham-closeup-close');
+  if (await side.isVisible().catch(() => false)) await side.dispatchEvent('click');
+  const back = page.locator('.pv-panel [data-back]');
+  if (await back.isVisible().catch(() => false)) await back.click();
+  await still3d(page);
+}
+
+/** Places beside an antenna that stands away from the bench */
+const AWAY_SPOTS = ['dipole', 'yagi', 'mast'];
+
+/** The shape of a part, from a place in the room where it can be reached */
+async function shape3d(page: Page, testId: string): Promise<Locator | null> {
+  const el = page.getByTestId(testId).first();
+  for (const spot of ['', 'work', 'under-bench', 'wall-plate', 'wall-antenna', ...AWAY_SPOTS]) {
+    if (spot) {
+      const button = page.getByTestId(`ham-bench-spot-${spot}`);
+      if (!(await button.isVisible().catch(() => false))) continue;
+      await button.click();
+      await still3d(page);
+    }
+    if (await el.count()) return el;
+  }
+
+  return null;
+}
+
+/** Choose an action of a part; false when the part or the action is not there */
+async function choose3d(page: Page, id: string, action: string): Promise<boolean> {
+  await clear3d(page);
+  for (const kind of ['dev', 'conn']) {
+    const el = await shape3d(page, tid(`ham-bench-${kind}`, id));
+    if (!el) continue;
+    await el.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    const name = action === 'look' ? action : `do:${action}`;
+    const item = page.locator(`.pp-menu-item[data-item="${name}"]`).first();
+    if (await item.isVisible().catch(() => false)) {
+      await item.click();
+      if (action === 'look') await still3d(page);
+
+      return true;
+    }
+    await page.keyboard.press('Escape');
+  }
+
+  return false;
+}
+
+const ids3d = (page: Page): Promise<string[]> =>
+  page
+    .locator('[data-testid^="ham-bench-dev-"], [data-testid^="ham-bench-conn-"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-dev') ?? e.getAttribute('data-conn') ?? ''));
+
+/** `ham-conn-<id>-<verb>` as an action of the 3D bench */
+async function verb3d(page: Page, testId: string, hints: string[]): Promise<void> {
+  const [, name, verb] = /^ham-conn-(.+)-(inspect|seat|disconnect|power|dctest|repair)$/u.exec(testId) ?? [];
+  if (!verb) throw new Error(`verb3d: ${testId} has no action on the 3D bench`);
+  const action = { inspect: 'look', repair: `repair:${name}` }[verb] ?? verb;
+  await clear3d(page);
+  for (const id of new Set([...hints, ...(verb === 'repair' ? await ids3d(page) : [])])) if (await choose3d(page, id, action)) return;
+  throw new Error(`verb3d: nothing on the 3D bench offers ${testId}`);
+}
+
+/** Open the instrument of a part that has this control */
+async function tool3d(page: Page, testId: string, hints: string[]): Promise<boolean> {
+  await clear3d(page);
+  const prefix = Object.keys(INSTRUMENT_PREFIXES).find((p) => testId.startsWith(p)) ?? '';
+  const action = testId.startsWith('ham-packet-')
+    ? 'program:packet'
+    : testId.startsWith('ham-sat-')
+      ? 'program:satellite'
+      : testId.startsWith('ham-radio-')
+        ? 'tool:radio'
+        : `tool:${INSTRUMENT_PREFIXES[prefix] ?? 'radio'}`;
+  // The control of an antenna names it: go straight there
+  const named = /^ham-antenna-(.+)-[a-z]+$/u.exec(testId)?.[1];
+  const ids = new Set([...hints, ...(named ? [named] : []), ...(await ids3d(page))]);
+  const seen = new Set<string>();
+  const tryAll = async (): Promise<boolean> => {
+    for (const id of ids) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if ((await choose3d(page, id, action)) && ((await appears(page, testId)) || (await pickUpInstrument(page, testId)))) return true;
+    }
+
+    return false;
+  };
+  if (await tryAll()) return true;
+  // An antenna in the yard is out of sight from the table
+  for (const spot of AWAY_SPOTS) {
+    const button = page.getByTestId(`ham-bench-spot-${spot}`);
+    if (!(await button.isVisible().catch(() => false))) continue;
+    await button.click();
+    await still3d(page);
+    for (const id of await ids3d(page)) ids.add(id);
+  }
+
+  return await tryAll();
+}
+
+const appears = (page: Page, testId: string): Promise<boolean> =>
+  page
+    .getByTestId(testId)
+    .first()
+    .waitFor({ state: 'visible', timeout: 1500 })
+    .then(
+      () => true,
+      () => false
+    );
+
 /**
  * Inspect a device or cable on the bench drawing (a click only selects it; a double-click opens the close-up
  * over the bench); false when it is not drawn at this location
  */
 export async function benchSelect(page: Page, id: string): Promise<boolean> {
   await ensureBench(page);
+  if (await is3d(page)) return await choose3d(page, id, 'look');
   for (const kind of ['dev', 'conn']) {
     const el = page.getByTestId(tid(`ham-bench-${kind}`, id));
     if ((await el.count()) === 0) continue;
@@ -149,6 +285,10 @@ export async function reveal(page: Page, testId: string, hints: string[] = []): 
 
     return target;
   }
+  if (await is3d(page)) {
+    if (await tool3d(page, testId, hints)) return target;
+    throw new Error(`reveal: nothing on the 3D bench shows ${testId}`);
+  }
   const tryHere = async (): Promise<boolean> => {
     for (const h of hints) if ((await benchSelect(page, h)) && ((await isShown(page, testId)) || (await pickUpInstrument(page, testId)))) return true;
     if ((await isShown(page, testId)) || (await pickUpInstrument(page, testId))) return true;
@@ -172,7 +312,13 @@ export async function reveal(page: Page, testId: string, hints: string[] = []): 
 }
 
 /** Click a control after revealing it */
-const press = async (page: Page, testId: string, hints: string[] = []): Promise<void> => (await reveal(page, testId, hints)).click();
+const press = async (page: Page, testId: string, hints: string[] = []): Promise<void> => {
+  if (testId.startsWith('ham-conn-') && !(await onHeldInstrument(page, testId))) {
+    await ensureBench(page);
+    if (await is3d(page)) return await verb3d(page, testId, hints);
+  }
+  await (await reveal(page, testId, hints)).click();
+};
 
 /** SDR receivers have no front panel: their controls are the SDR program on the laptop */
 async function ensureBench(page: Page): Promise<void> {
@@ -198,6 +344,14 @@ async function ensureBench(page: Page): Promise<void> {
  */
 async function openLaptopProgram(page: Page, button: 'ham-open-sdr' | 'ham-open-observations'): Promise<void> {
   await ensureBench(page);
+  if (await is3d(page)) {
+    await clear3d(page);
+    const id = await page.locator('[data-testid^="ham-bench-dev-"][data-kind="laptop"]').first().getAttribute('data-dev');
+    if (!id || !(await choose3d(page, id, button === 'ham-open-sdr' ? 'program:signalbench' : 'program:observations*')))
+      throw new Error(`openLaptopProgram: no ${button} on the 3D bench`);
+
+    return;
+  }
   const laptopHere = async (): Promise<boolean> => {
     const dev = page.locator('[data-testid^="ham-bench-dev-"][data-kind="laptop"]').first();
     if ((await dev.count()) === 0) return false;
@@ -224,6 +378,10 @@ async function openLaptopProgram(page: Page, button: 'ham-open-sdr' | 'ham-open-
 const isSdr = async (page: Page, dev: string): Promise<boolean> => {
   if (await isShown(page, tid('ham-sdr', dev, 'freq'))) return true;
   await ensureBench(page);
+  if (await is3d(page)) {
+    await clear3d(page);
+    await shape3d(page, tid('ham-bench-dev', dev));
+  }
   return (await benchKind(page, dev)) === 'sdr';
 };
 
@@ -272,14 +430,28 @@ export async function reviewMissionBrief(page: Page, missionControl: MissionCont
   await waitForObjectiveComplete(missionControl, title);
 }
 
+/** The quiz item on the screen, and what the label of its correct option ends with */
+export async function quizAnswer(page: Page): Promise<{ item: QuizItem; answer: RegExp }> {
+  const question = norm((await page.locator('#quiz-question').textContent()) ?? '');
+  const item = items().find((i) => norm(i.stem) === question);
+  if (!item) throw new Error(`No quiz item for question: ${question}`);
+  // Case counts ("mHz" and "MHz" can stand side by side), and no option may match as a part of another ("3525 kHz" in "0.003525 kHz")
+  const text = item.options[item.correctIndex]
+    .trim()
+    .replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+    // Playwright cannot read a pattern with a quote mark in it
+    .replace(/['"]/gu, '.')
+    .replace(/\s+/gu, '\\s+');
+
+  return { item, answer: new RegExp(`(?<![\\d.])${text}\\s*$`, 'u') };
+}
+
 /** Answer the next pending status-check quiz with the correct option from c3-quiz-items.json. Returns the localId. */
 export async function answerTechQuiz(page: Page): Promise<string> {
   await putDownAll(page);
   await waitForQuizToAppear(page);
-  const question = norm((await page.locator('#quiz-question').textContent()) ?? '');
-  const item = items().find((i) => norm(i.stem) === question);
-  if (!item) throw new Error(`No quiz item for question: ${question}`);
-  const option = page.locator('.quiz-option-btn', { hasText: item.options[item.correctIndex] });
+  const { item, answer } = await quizAnswer(page);
+  const option = page.locator('.quiz-option-btn', { hasText: answer });
   await expect(option.first()).toBeVisible({ timeout: 10000 });
   await option.first().click();
   const next = page.locator('#quiz-continue-btn');
@@ -305,8 +477,21 @@ async function tagOnBench(page: Page, part: string, job: string): Promise<void> 
   const btn = page.getByRole('button', { name: `${part}: ${job}`, exact: true });
   const shown = async (): Promise<boolean> => (await btn.count()) > 0 && (await btn.first().isVisible());
   if (!(await shown())) {
+    // A close look at one part leaves the others out of the picture: list them from the bench
+    if (await is3d(page)) await clear3d(page);
     const owners = await page.locator('[data-testid^="ham-bench-dev-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-dev') ?? ''));
     for (const dev of owners) if ((await benchSelect(page, dev)) && (await shown())) break;
+  }
+  if (!(await shown()) && (await is3d(page))) {
+    // A click on the laptop opens its program, so its jobs stand in its menu
+    await clear3d(page);
+    const shape = await shape3d(page, 'ham-bench-dev-laptop');
+    await shape?.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    await page.getByRole('menuitem', { name: 'More' }).click();
+    const name = `${part}: ${job}`;
+    await page.getByRole('menuitem', { name }).or(page.getByRole('menuitemradio', { name })).click();
+
+    return;
   }
   if (!(await shown())) throw new Error(`tagOnBench: no bench device offers the job "${job}" for ${part}`);
   await btn.first().click();
@@ -333,53 +518,23 @@ export async function submitWorksheet(page: Page, id: string, values: Record<str
 
 /** Bench close-up: look closely, seat, repair */
 export async function connectPorts(page: Page, a: { device: string; port: string }, b: { device: string; port: string }): Promise<void> {
+  await ensureBench(page);
+  if (await is3d(page)) {
+    await clear3d(page);
+    for (const [i, p] of [a, b].entries()) {
+      const el = await shape3d(page, tid('ham-port', p.device, p.port));
+      if (!el) throw new Error(`connectPorts: ${p.device}.${p.port} is not on the 3D bench`);
+      await el.focus();
+      await page.keyboard.press('Enter');
+      if (i === 0) await expect(el).toHaveAttribute('data-held', '');
+    }
+    await expect(page.locator('[data-held]')).toHaveCount(0);
+
+    return;
+  }
   // Pick up one connector, then click the one it plugs into
   await (await reveal(page, tid('ham-port', a.device, a.port), [a.device])).dispatchEvent('click');
   await (await reveal(page, tid('ham-port', b.device, b.port), [b.device])).dispatchEvent('click');
-}
-/** Wait until the bench drawing has stopped moving (a docked window opening or closing shifts it) */
-export async function settleBench(page: Page): Promise<void> {
-  let last = '';
-  for (let i = 0; i < 40; i++) {
-    const now = await page.evaluate(() => {
-      const r = document.querySelector('.ham-bench-svg')?.getBoundingClientRect();
-
-      return r ? [r.x, r.y, r.width, r.height].map(Math.round).join(',') : '';
-    });
-    if (now !== '' && now === last) return;
-    last = now;
-    await nextPaint(page);
-  }
-  throw new Error(`settleBench: the bench kept moving after 40 polls (last box ${last || 'none'})`);
-}
-/**
- * The centre of a connector's dot once a press there would reach it. An objective or Riley dialog can open a moment after the
- * last one was dismissed and sit over the bench, swallowing the press; this clears it and measures again until the dot is on top.
- */
-export async function pressablePortCentre(page: Page, p: { device: string; port: string }): Promise<{ x: number; y: number }> {
-  const dot = page
-    .getByTestId(tid('ham-port', p.device, p.port))
-    .first()
-    .locator('.bench-port-dot');
-  for (let i = 0; i < 20; i++) {
-    await dismissDialogIfPresent(page);
-    await settleBench(page);
-    const box = await dot.boundingBox();
-    if (box) {
-      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      const hit = await page.evaluate(
-        ([x, y, dev, port]) =>
-          document
-            .elementFromPoint(x as number, y as number)
-            ?.closest('[data-port]')
-            ?.matches(`[data-dev="${dev}"][data-port="${port}"]`) ?? false,
-        [at.x, at.y, p.device, p.port]
-      );
-      if (hit) return at;
-    }
-    await nextPaint(page);
-  }
-  throw new Error(`pressablePortCentre: ${p.device} ${p.port} stays covered or undrawn`);
 }
 export const inspectItem = (page: Page, id: string) => press(page, tid('ham-conn', id, 'inspect'), [id]);
 export const seatConnection = (page: Page, id: string) => press(page, tid('ham-conn', id, 'seat'), [id]);
@@ -423,6 +578,10 @@ export async function onRadio(page: Page, dev: string, control: string): Promise
   const target = page.getByTestId(testId).first();
   if (await isShown(page, testId)) return target;
   // Another radio's front panel may be up: reveal puts it down on the way to the bench
+  if (await is3d(page)) {
+    if (!(await tool3d(page, `ham-radio-${dev}-operate`, [dev])) && !(await isShown(page, testId))) throw new Error(`onRadio: ${testId} does not open from the 3D bench`);
+    if (await isShown(page, testId)) return target;
+  }
   await (await reveal(page, `ham-radio-${dev}-operate`, [dev])).click();
   await expect(target).toBeVisible();
 
@@ -481,7 +640,7 @@ export { waitForObjectiveComplete };
 export async function expectMissionComplete(page: Page): Promise<void> {
   await putDownAll(page);
   const modal = page.locator('#level-complete-modal');
-  await advanceUntil(page, () => modal.isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });
+  await advanceUntil(page, () => modal.isVisible(), { maxMs: 45000, realMs: 15000, message: 'Mission Complete modal' });
   await expect(modal).toBeVisible({ timeout: 45000 });
   await expect(modal.locator('.complete-modal__title')).toContainText('Mission Complete');
 }
@@ -601,6 +760,12 @@ export async function keyAndReadSwr(page: Page, dev: string, swr = 'swr'): Promi
 /** Centre/shield ohmmeter test on a disconnected coax cable (Inspect row button) */
 export const dcTestCoax = (page: Page, coaxId: string) => press(page, tid('ham-conn', coaxId, 'dctest'), [coaxId]);
 export const installSpare = async (page: Page, spareId: string, replaces: string): Promise<void> => {
+  await ensureBench(page);
+  if (await is3d(page)) {
+    if (!(await choose3d(page, replaces, `install:${spareId}`))) throw new Error(`installSpare: ${replaces} offers no ${spareId}`);
+
+    return;
+  }
   // Select the part being replaced; the spares shelf in its Close-up offers the swap
   await benchSelect(page, replaces);
   await press(page, tid('ham-conn', spareId, 'install'), [replaces]);
@@ -618,6 +783,17 @@ export async function meterReadDcv(page: Page, red: string, black: string, dmm =
 }
 /** Idempotent power: only clicks the bench close-up power switch when the device is not already in the wanted state */
 export async function setDevicePower(page: Page, id: string, on: boolean): Promise<void> {
+  await ensureBench(page);
+  if (await is3d(page)) {
+    await clear3d(page);
+    const el = await shape3d(page, tid('ham-bench-dev', id));
+    await el?.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    const item = page.locator('.pp-menu-item[data-item="do:power"]');
+    if ((await item.innerText()).includes(on ? 'Switch on' : 'Switch off')) await item.click();
+    else await page.keyboard.press('Escape');
+
+    return;
+  }
   const btn = await reveal(page, tid('ham-conn', id, 'power'), [id]);
   if ((await btn.getAttribute('aria-pressed')) !== String(on)) await btn.click();
 }

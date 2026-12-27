@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerQuizByText, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
@@ -82,7 +82,7 @@ const SCENARIO_20_OBJECTIVES: Scenario20Objective[] = [
     id: 'me-read-board',
     title: 'Read the Maine Board',
     type: 'quiz',
-    correctAnswer: 'One fault: 1 dB back-off pushes the HPA near saturation, raising IMD (overdrive) and heat dissipation (thermal)',
+    correctAnswer: 'One fault: 1 dB back-off pushes the HPA near compression (P1dB), raising IMD (overdrive) and heat dissipation (thermal)',
   },
   {
     id: 'coincidence-quiz',
@@ -291,10 +291,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'click-tab':
       await missionControlPage.selectTab(objective.tabId!);
-      // Observation-gated conditions latch only after the default dwell on
-      // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
-      // reset the read and strand the objective.
-      await simAdvance(page, 3000);
+      await finishReading(page, objective.id);
       break;
 
     case 'toggle-switch':

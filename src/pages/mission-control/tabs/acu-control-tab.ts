@@ -1,4 +1,7 @@
 import { GroundStation } from '@app/assets/ground-station/ground-station';
+import { CctvMonitor } from '@app/cctv/cctv-monitor';
+import { stationReading } from '@app/cctv/cctv-reading';
+import { type CctvSite, cctvSiteFor } from '@app/cctv/cctv-sites';
 import { BaseElement } from '@app/components/base-element';
 import { FineAdjustControl } from '@app/components/fine-adjust-control/fine-adjust-control';
 import { PolarPlot } from '@app/components/polar-plot/polar-plot';
@@ -45,6 +48,8 @@ export class ACUControlTab extends BaseElement {
   private antennaAdapter: AntennaAdapter | null = null;
   private omtAdapter: OMTAdapter | null = null;
   private polarPlot_: PolarPlot | null = null;
+  private readonly cctvSite_: CctvSite | null;
+  private cctv_: CctvMonitor | null = null;
   private antennaStateHandler_: (() => void) | null = null;
   private drawHandler_: (() => void) | null = null;
   private updateHandler_: (() => void) | null = null;
@@ -115,6 +120,7 @@ export class ACUControlTab extends BaseElement {
     this.groundStation = groundStation;
     this.antennaIndex_ = antennaIndex;
     this.uniquePrefix_ = `acu-${groundStation.uuid}-ant${antennaIndex}-`;
+    this.cctvSite_ = cctvSiteFor(groundStation.state.id, antennaIndex, groundStation.antennas[antennaIndex]?.config);
 
     // Generate HTML with unique prefixed IDs
     this.html_ = this.generateHtml_();
@@ -128,6 +134,32 @@ export class ACUControlTab extends BaseElement {
     }
 
     this.addEventListenersLate_();
+  }
+
+  private generatePolarCard_(): string {
+    return html`
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title">Antenna Position</h3>
+        </div>
+        <div class="card-body d-flex justify-content-center align-items-center">
+          <div id="${this.uniquePrefix_}polar-plot-container"></div>
+        </div>
+      </div>`;
+  }
+
+  /** Where a camera watches the dish: the monitor, with a smaller polar plot under it */
+  private generateCameraColumn_(): string {
+    return html`
+      <div class="acu-camera-column">
+        <div id="${this.uniquePrefix_}cctv"></div>
+        <div class="card">
+          <div class="card-body">
+            <h3 class="card-title">Antenna Position</h3>
+            <div id="${this.uniquePrefix_}polar-plot-container"></div>
+          </div>
+        </div>
+      </div>`;
   }
 
   /**
@@ -147,7 +179,7 @@ export class ACUControlTab extends BaseElement {
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <!-- ACU Identification -->
             <div class="acu-identification">
-              <span id="${p}model" class="acu-model">Kratos NGC-2200</span>
+              <span id="${p}model" class="acu-model"></span>
               <span id="${p}serial" class="acu-serial">(ACU-01)</span>
               <span id="${p}antenna-info" class="acu-antenna-info text-muted ms-2">| ${antennaInfo}</span>
               <span id="${p}status-led" class="card-alarm-led success ms-2"></span>
@@ -180,14 +212,7 @@ export class ACUControlTab extends BaseElement {
       <div class="row g-2 pb-6">
         <!-- Antenna Position Polar Plot -->
         <div class="col-xl-3">
-          <div class="card h-100">
-            <div class="card-header">
-              <h3 class="card-title">Antenna Position</h3>
-            </div>
-            <div class="card-body d-flex justify-content-center align-items-center">
-              <div id="${p}polar-plot-container"></div>
-            </div>
-          </div>
+          ${this.cctvSite_ ? this.generateCameraColumn_() : this.generatePolarCard_()}
         </div>
 
         <!-- Antenna Positioning Controls -->
@@ -219,7 +244,7 @@ export class ACUControlTab extends BaseElement {
               <!-- Program Track: Satellite Selection + Step-Track Optimization -->
               <div id="${p}program-track-section" class="tracking-section" style="display: none;">
                 <div class="mb-3">
-                  <label class="form-label">Current Target</label>
+                  <label class="form-label" for="${p}current-target-display">Current Target</label>
                   <input type="text" id="${p}current-target-display" class="form-control font-monospace" value="No Target" readonly style="cursor: default;">
                 </div>
                 <div class="mb-3">
@@ -253,7 +278,7 @@ export class ACUControlTab extends BaseElement {
                   <!-- Beacon Controls (shown when step-track enabled) -->
                   <div id="${p}beacon-controls" style="display: none;">
                     <div class="mb-2">
-                      <label class="form-label small mb-1">Beacon Frequency (RF)</label>
+                      <label class="form-label small mb-1" for="${p}beacon-freq">Beacon Frequency (RF)</label>
                       <div class="input-group input-group-sm">
                         <input type="number" class="form-control font-monospace" id="${p}beacon-freq"
                                value="3948" step="0.1" min="1000" max="50000">
@@ -262,7 +287,7 @@ export class ACUControlTab extends BaseElement {
                       <div class="form-text small font-monospace" id="${p}beacon-if" title="Where the beacon lands at the LNB output: |LNB LO - RF| (what the spectrum analyzer tunes to)">IF: -- MHz</div>
                     </div>
                     <div class="mb-2">
-                      <label class="form-label small mb-1">Search Bandwidth</label>
+                      <label class="form-label small mb-1" for="${p}beacon-search-bw">Search Bandwidth</label>
                       <div class="input-group input-group-sm">
                         <input type="number" class="form-control font-monospace" id="${p}beacon-search-bw"
                                value="500" step="50" min="100" max="2000">
@@ -533,8 +558,11 @@ export class ACUControlTab extends BaseElement {
     // Initialize power and loopback controls
     this.initPowerControls_(antenna);
 
+    this.initCamera_();
+
     // Create and initialize polar plot with unique ID
-    this.polarPlot_ = PolarPlot.create(`polar-plot-${this.groundStation.uuid}-ant${this.antennaIndex_}`, { width: 300, height: 300, showGrid: true, showLabels: true });
+    const plotSize = this.cctvSite_ ? 210 : 300;
+    this.polarPlot_ = PolarPlot.create(`polar-plot-${this.groundStation.uuid}-ant${this.antennaIndex_}`, { width: plotSize, height: plotSize, showGrid: true, showLabels: true });
 
     // Inject polar plot HTML into container
     const polarPlotContainer = this.qs_('polar-plot-container');
@@ -585,6 +613,12 @@ export class ACUControlTab extends BaseElement {
     this.polarPlot_.draw(antenna.state.azimuth, antenna.state.elevation);
     this.syncUiWithState_(antenna);
     this.syncAlarmReadouts_(antenna, true);
+  }
+
+  private initCamera_(): void {
+    if (!this.cctvSite_) return;
+    this.cctv_ = new CctvMonitor(this.cctvSite_, this.groundStation.state.id, stationReading(this.groundStation, this.antennaIndex_));
+    this.qs_('cctv')?.append(this.cctv_.el);
   }
 
   /**
@@ -1327,6 +1361,8 @@ export class ACUControlTab extends BaseElement {
 
     // Clean up polar plot
     this.polarPlot_ = null;
+    this.cctv_?.dispose();
+    this.cctv_ = null;
 
     // Remove DOM
     this.dom_?.remove();

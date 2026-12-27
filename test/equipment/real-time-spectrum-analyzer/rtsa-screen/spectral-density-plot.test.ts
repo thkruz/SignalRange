@@ -509,11 +509,10 @@ describe('SpectralDensityPlot', () => {
         expect(mockSpecA.state.isMarkerOn).toBe(false);
         expect(mockSpecA.state.isUpdateMarkers).toBe(false);
         // No diamond drawn on the new traces
-        const fill = vi.spyOn(canvas.getContext('2d')!, 'fill');
-        fill.mockClear();
+        const diamond = vi.spyOn(plot as unknown as { drawMarker: () => void }, 'drawMarker');
         sweep(-82, { 250: -50 });
         sweep(-82, { 250: -50 });
-        expect(fill).not.toHaveBeenCalled();
+        expect(diamond).not.toHaveBeenCalled();
       });
 
       it('an amplitude-only change keeps the marker on its bin', () => {
@@ -581,16 +580,34 @@ describe('SpectralDensityPlot', () => {
         expect(plot.selectedTraceData![600]).toBe(-82);
       });
 
+      it('puts no marker on a trace this plot has not drawn yet', () => {
+        plot.selectedTraceData!.fill(-Infinity);
+        mockSpecA.state.isMarkerOn = true;
+        mockSpecA.state.isUpdateMarkers = true;
+        mockSpecA.state.peakMarkerBin = 400;
+        plot.redrawFrozen();
+        expect(mockSpecA.state.topMarkers).toEqual([]);
+      });
+
+      it('measures a label once, however often it is drawn', () => {
+        plot.redrawFrozen();
+        const measure = vi.spyOn(canvas.getContext('2d')!, 'measureText');
+        measure.mockClear();
+        plot.redrawFrozen();
+        plot.redrawFrozen();
+        expect(measure).not.toHaveBeenCalled();
+      });
+
       it('repaints without the marker once it is turned off', () => {
-        const ctx = canvas.getContext('2d')!;
+        const diamond = vi.spyOn(plot as unknown as { drawMarker: () => void }, 'drawMarker');
         mockSpecA.state.isMarkerOn = true;
         mockSpecA.state.peakMarkerBin = 400;
         plot.redrawFrozen();
-        const fill = vi.spyOn(ctx, 'fill');
-        fill.mockClear();
+        expect(diamond).toHaveBeenCalled();
+        diamond.mockClear();
         mockSpecA.state.isMarkerOn = false;
         plot.redrawFrozen();
-        expect(fill).not.toHaveBeenCalled();
+        expect(diamond).not.toHaveBeenCalled();
       });
     });
   });

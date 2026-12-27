@@ -19,7 +19,7 @@ const FAULT_REPAIRED = `repair:${S07_FAULT_ID}`;
 export const hamTechS07Data: ScenarioData = {
   id: 'ham-tech-s07',
   url: 'ham-sdr/scenarios/ham-tech-s07',
-  imageUrl: 'home-sdr/7/card.png',
+  imageUrl: 'home-sdr/cards/s07.webp',
   number: 7,
   title: 'It Only Fails When I Transmit',
   subtitle: 'Measure the voltage under load, repair the lead and verify',
@@ -37,6 +37,7 @@ export const hamTechS07Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'reproduce-reset',
+        nice: ['T0237', 'K0761'],
         title: 'Reproduce the Reset Safely',
         description:
           'With the dummy load connected, key the radio for a short test and watch it reset. The station log records the supply and radio voltages at the moment of the reset.',
@@ -51,6 +52,7 @@ export const hamTechS07Data: ScenarioData = {
       },
       {
         id: 'compare-probe-points',
+        nice: ['T1588', 'S0842'],
         title: 'Compare the Two Probe Points',
         description:
           'Read the voltage at the supply terminals and at the radio terminals while the radio is receiving. Then compare both with the voltages the log recorded at the reset.',
@@ -73,6 +75,7 @@ export const hamTechS07Data: ScenarioData = {
       },
       {
         id: 'explain-missing-voltage',
+        nice: ['S0672'],
         title: 'Explain the Missing Voltage',
         description: 'Use the current drawn while transmitting and the resistance of the lead to work out how much voltage the lead is using up.',
         points: 10,
@@ -80,6 +83,7 @@ export const hamTechS07Data: ScenarioData = {
       },
       {
         id: 'repair-lead',
+        nice: ['T1589', 'S0594'],
         title: 'Repair the Isolated Lead',
         description: 'Inspect the lead, power the supply off, replace the lead and keep the fuse. Then power the supply and the radio back on.',
         points: 20,
@@ -94,6 +98,7 @@ export const hamTechS07Data: ScenarioData = {
       },
       {
         id: 'verify-transmit-load',
+        nice: ['T1092', 'T0513'],
         title: 'Verify the Transmit Load',
         description:
           'Key the radio and read the radio terminals while it transmits. Then connect the feed line to the radio, call Riley on 146.550, hold a transmission without a reset and finish a short exchange.',
@@ -117,6 +122,7 @@ export const hamTechS07Data: ScenarioData = {
       },
       {
         id: 'estimate-endurance',
+        nice: ['K0773'],
         title: 'Estimate Portable Endurance',
         description:
           'A portable battery is rated 10 Ah. Work out the average current from the receive and transmit currents, the battery life, and why DC power exceeds RF output.',

@@ -54,7 +54,7 @@ describe('Analytics consent', () => {
 
     EventBus.getInstance().emit(Events.ROUTE_CHANGED, { path: '/' });
     expect(banner()).not.toBeNull();
-    expect(banner()?.getAttribute('aria-label')).toBe('Analytics choice');
+    expect(banner()?.getAttribute('aria-label')).toBe('Privacy choice');
 
     EventBus.getInstance().emit(Events.ROUTE_CHANGED, { path: '/campaigns/nats/scenarios/two' });
     expect(banner()).toBeNull();

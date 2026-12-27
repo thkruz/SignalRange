@@ -20,6 +20,7 @@ import {
 } from '@app/events/events';
 import { ImmersiveView } from '@app/presentation/immersive-view';
 import { DecisionManager } from './decision-manager';
+import { isFieldTalk } from './field-talk';
 import './pending-quiz-indicator.css';
 import { QuizManager } from './quiz-manager';
 
@@ -33,7 +34,7 @@ export class PendingQuizIndicator {
   private static readonly INITIAL_DELAY_MS = 5000;
 
   /** Delay before the indicator shows; e2e specs set `window.SR_E2E_FAST_UI` to skip the player-pacing wait */
-  private static getInitialDelayMs_(): number {
+  static getInitialDelayMs(): number {
     // Development builds only (the e2e builds), like the test hook: the branch is removed from production bundles
     const fastUi = process.env.NODE_ENV === 'development' && (window as unknown as { SR_E2E_FAST_UI?: boolean }).SR_E2E_FAST_UI === true;
     return fastUi ? 0 : PendingQuizIndicator.INITIAL_DELAY_MS;
@@ -136,6 +137,7 @@ export class PendingQuizIndicator {
    * When quiz is dismissed without completing, show the indicator
    */
   private handleQuizDismissed_(_data: QuizDismissedData): void {
+    if (isFieldTalk()) return;
     this.updateMessage_('Complete the quiz to continue');
     this.show_();
   }
@@ -174,6 +176,8 @@ export class PendingQuizIndicator {
    * This happens instead of showing the quiz immediately
    */
   private handleQuizPending_(data: QuizPendingData): void {
+    // The field view has somebody call on the radio instead (RadioCall)
+    if (isFieldTalk()) return;
     this.cancelPendingTimeout_();
     this.pendingTimeoutKey_ = `${data.objectiveId}:${data.conditionIndex}`;
 
@@ -183,7 +187,7 @@ export class PendingQuizIndicator {
       this.show_();
       this.pendingShowTimeout_ = null;
       this.pendingTimeoutKey_ = null;
-    }, PendingQuizIndicator.getInitialDelayMs_());
+    }, PendingQuizIndicator.getInitialDelayMs());
   }
 
   /**
@@ -223,7 +227,7 @@ export class PendingQuizIndicator {
       this.show_();
       this.pendingShowTimeout_ = null;
       this.pendingTimeoutKey_ = null;
-    }, PendingQuizIndicator.getInitialDelayMs_());
+    }, PendingQuizIndicator.getInitialDelayMs());
   }
 
   /** A correct answer hides the indicator before Continue is pressed */

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { START_STATE } from './scripts/e2e/start-state.mjs';
 
 // SR_DEV_PORT lets a second worktree run its own dev server and specs beside the main tree's :3000.
 const BASE_URL = `http://127.0.0.1:${process.env.SR_DEV_PORT || '3000'}`;
@@ -13,6 +14,9 @@ if (!/^dist-e2e(?:-[\w.-]+)?$/u.test(DIST)) throw new Error(`E2E_DIST must be di
 const STATIC_COMMAND = `node -e "const fs=require('fs');if(process.env.E2E_REBUILD==='1'||!fs.existsSync('${DIST}/index.html'))process.exit(require('child_process').spawnSync('pnpm run build:e2e',{stdio:'inherit',shell:true}).status||0)" && node scripts/e2e/serve-dist.mjs --port ${PORT} --dir ${DIST}`;
 
 const REALTIME_SPEC = /sdr-engine\.spec\.ts$/u;
+
+// `pnpm run test:engines`: Firefox and WebKit, which only a machine with these browsers of Playwright has (docs/browser-support.md)
+const ENGINES = process.env.SR_ENGINES === '1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -42,6 +46,7 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    storageState: START_STATE,
   },
   // 2026-12-19: sdr-engine.spec.ts measures real-time continuity (audio underruns, level reads) and reports "loss" when the
   // machine is saturated. Measured: each simulated-radio page uses about 0.75 core, and at page start the branch builds
@@ -49,11 +54,13 @@ export default defineConfig({
   // passes alone, at 1 worker and as six copies of itself. So it is the teardown of the `chromium` project: Playwright runs a
   // teardown project after all its dependent's tests finish, even when some failed, and with one worker (serial). The
   // continuity check itself is not loosened.
-  projects: [
+  projects: ENGINES
+    ? (['firefox', 'webkit'] as const).map((browserName) => ({ name: browserName, testMatch: /engines\/.*\.spec\.ts$/u, use: { browserName } }))
+    : [
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: [/gallery\//u, REALTIME_SPEC],
+      testIgnore: [/gallery\//u, /engines\//u, REALTIME_SPEC],
       teardown: 'realtime',
     },
     // Real-time measurement specs: run alone, one page at a time, after the `chromium` project.

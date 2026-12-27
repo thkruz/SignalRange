@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { aurora7Satellite, spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 24: "Constellation Crisis"
@@ -21,17 +21,21 @@ import { aurora7Satellite, ses10Satellite, tidemark1Satellite, tidemark2Satellit
  *   Working Document is the incident-command log / after-action report.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1314: Maintain network infrastructure, including software and hardware devices
+ *   - T1538: Resolve customer-reported system incidents and events
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1606: Prepare impact reports
+ *
  * Primary Codes:
  *   - S0807: Skill in solving problems
- *   - T1606: Prepare impact reports
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *
  * Supporting Codes:
- *   - T1538: Resolve customer-reported system incidents
  *   - S0593: Skill in handling incidents
  *   - S0677: Skill in recovering failed systems
- *   - T1429: Prepare trend analysis reports
- *   - T1144: Implement network backup and recovery procedures
  *
  * Premise: A compound emergency. A storm front is inbound on VT-01 (S14
  * playbook: heater before the front). ME-02's BUC is running hot, same
@@ -70,14 +74,14 @@ export const scenario24Data: ScenarioData = {
   id: 'nats-scenario24',
   prerequisiteScenarioIds: ['nats-scenario23'],
   url: 'nats/scenarios/nats-scenario24',
-  imageUrl: 'nats/24/card.png',
+  imageUrl: 'nats/24/card.webp',
   number: 24,
   title: 'Constellation Crisis',
   subtitle: 'Campaign Capstone',
   duration: '40-50 min',
   difficulty: 'advanced',
   missionType: 'Incident Command',
-  description: `Everything at once. A storm front is minutes from Vermont. Maine's BUC is running hot again, the same unit with the same signature as the thermal trend you caught months ago, and its replacement never cleared procurement. AURORA-7 has a SeaLink sync pass booked at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning.<br><br>That makes five tracks. Three are clocks you don't control: the storm, the pass window and the board deadline. Two are trends you can bend: the BUC heat and the customer's confidence.<br><br>You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours, and Dana is your resource, not your safety net. This is the exam, so fly it like any other shift.`,
+  description: `Everything at once. A storm front is minutes from Vermont. Maine's BUC is running hot, with the same signature you caught on Vermont's BUC in February, and its replacement never cleared procurement. AURORA-7 has a SeaLink sync pass booked at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning.<br><br>That makes five tracks. Three are clocks you don't control: the storm, the pass window and the board deadline. Two are trends you can bend: the BUC heat and the customer's confidence.<br><br>You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours, and Dana is your resource, not your safety net. This is the exam, so fly it like any other shift.`,
   equipment: ['9-meter C-band Antennas (VT-01 + ME-02)', 'RF Front Ends (both)', 'Spectrum Analyzers', 'RX/TX Modems', 'Incident-command log (Working Document)'],
   timeLimitSeconds: 50 * 60,
   settings: {
@@ -192,7 +196,7 @@ export const scenario24Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, tidemark2Satellite, aurora7Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, tidemark2Satellite, aurora7Satellite, spindrift10Satellite],
     weatherEvents: [
       {
         id: 'vermont-front-inbound',
@@ -414,9 +418,9 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'recognize-buc-signature',
-      nice: ['T0531', 'S0807'],
+      nice: ['S0807', 'T0237'],
       title: 'Recognize the Signature',
-      description: "Open ME-02's TX Chain tab and read the BUC panel: gain, temperature, trend and current. You've seen this BUC before, so name the problem and the fix.",
+      description: "Open ME-02's TX Chain tab and read the BUC panel: gain, temperature, trend and current. You've seen this signature before, so name the problem and the fix.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['select-maine'],
       timeLimitSeconds: 2 * 60,
@@ -438,16 +442,16 @@ export const scenario24Data: ScenarioData = {
               "The ME-02 BUC gain is 10 dB over its operating value, the temperature is climbing, the current is high, and it's not yet in alarm. What is this, and what is the fix?",
             options: [
               'The same over-gain trend as before, swap still pending. De-rate the gain back to the 23 dB operating value',
-              "A new BUC hardware failure, not the earlier trend. Swap it at once, accepting a TM-2 outage while it's done",
+              "A BUC hardware failure, not an over-gain trend. Swap it at once, accepting a TM-2 outage while it's done",
               'The HPA overdriving the BUC through a shared chassis. Back the HPA off by up to 10 dB and leave the BUC gain alone',
               'Ambient heat in the Maine equipment room. Call facilities and leave the BUC gain at 33 dB until the room cools',
             ],
             correctIndex: 0,
             explanation:
-              "Pattern recognition is the payoff of experience. You've diagnosed this exact signature before: 4.0 A at 33 dB against 3.1 A at 23 dB, on a unit with a degraded fan, and the swap never cleared procurement. The de-rate cuts the heat at the source without taking the customer down, whereas an immediate swap would cause the outage you're trying to avoid. Log that the swap is still pending.",
+              "Pattern recognition is the payoff of experience. You diagnosed this exact signature on Vermont's BUC in February: 4.0 A at 33 dB against 3.1 A at 23 dB, on a unit with a degraded fan, and the swap never cleared procurement. The de-rate cuts the heat at the source without taking the customer down, whereas an immediate swap would cause the outage you're trying to avoid. Log that the swap is still pending.",
             pointPenalty: 5,
             documentSection: 'ME-02 / TM-2',
-            documentLine: 'BUC over-gain thermal trend (recurrence - swap still pending procurement). Action: de-rate to 23 dB operating.',
+            documentLine: 'BUC over-gain thermal trend (same signature as VT-01 in February - swap still pending procurement). Action: de-rate to 23 dB operating.',
           },
           mustMaintain: false,
         },
@@ -457,7 +461,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'derate-buc',
-      nice: ['T0531', 'S0421'],
+      nice: ['S0421', 'T1314', 'T1567'],
       title: 'De-Rate the BUC',
       description: 'On TX Chain, set the BUC gain back to its 23 dB operating value.',
       groundStation: 'ME-02',
@@ -484,7 +488,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'verify-buc-trending-down',
-      nice: ['T0153', 'T0531'],
+      nice: ['T0153', 'T0431'],
       title: 'Confirm the Trend Bends',
       description:
         'On TX Chain, read the BUC and HPA panels after the de-rate. Check the current draw, the temperature and its Trend, the P1dB Margin, that the HPA is still linear, and that the TM-2 carrier is still locked.',
@@ -585,7 +589,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'inhibit-tm1-tx',
-      nice: ['S0593', 'T1567'],
+      nice: ['S0593'],
       title: 'Take TM-1 Off the Air',
       description:
         "Before the dish leaves TIDEMARK-1, take VT-01's TM-1 carrier off the air on TX Chain. Disable the HPA output first, then mute the BUC. A carrier left on while the dish slews sweeps across every satellite on the arc. SeaLink's backup hub carries the TM-1 trunk for the AURORA-7 window, which was booked with the pass. Once the carrier is off, VT-01's Dashboard will show two alarms, 'AGC on noise only' and 'Carrier lock lost' (Modem 1 has no carrier to lock to). Both are expected, and they stay up while SeaLink's backup hub carries TM-1.",
@@ -684,7 +688,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'pass-go-nogo-quiz',
-      nice: ['K0721', 'T1538'],
+      nice: ['K0721'],
       title: 'Pass Go/No-Go',
       description: 'Decide whether the booked pass goes ahead, and tell Marcus at the right time.',
       groundStation: 'VT-01',
@@ -804,7 +808,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'board-note-quiz',
-      nice: ['T1606', 'T1429'],
+      nice: ['T1606'],
       title: 'The Board Note',
       description: 'Francis wants one paragraph for the board. Choose the summary that belongs in the command log.',
       groundStation: 'VT-01',
@@ -844,7 +848,7 @@ export const scenario24Data: ScenarioData = {
     // ============================================================
     {
       id: 'review-command-log',
-      nice: ['T1606', 'S0807'],
+      nice: ['S0807'],
       title: 'Review the Command Log',
       description: 'Review the incident-command log in the Working Document and decide what makes it the after-action record, the review of what happened.',
       groundStation: 'VT-01',
@@ -877,7 +881,7 @@ export const scenario24Data: ScenarioData = {
     },
     {
       id: 'log-crisis-closed',
-      nice: ['K0645', 'T1606'],
+      nice: ['K0645'],
       title: 'Close the Incident',
       description:
         'Pick the entry that closes the incident, then type it into the Ops Log in the sidebar. The entry should say the incident is closed and name the residual ME-02 BUC swap.',
@@ -920,10 +924,10 @@ export const scenario24Data: ScenarioData = {
     intro: {
       text: `
       <p>
-        <em>[Dana, at the door, 06:58]</em>
+        <em>[Call from Dana, 06:58]</em>
       </p>
       <p>
-        "Everything at once this morning. There's a storm front about to hit Vermont, and Maine's BUC is running hot again. It's the same unit with the same signature you caught before, because the replacement never got through procurement. AURORA-7 has a SeaLink pass at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning. You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours. I'm your resource, not your safety net."
+        "Everything at once this morning. There's a storm front about to hit Vermont, and Maine's BUC is running hot. It's the same signature you caught on Vermont's BUC in February, and Maine's replacement never got through procurement. AURORA-7 has a SeaLink pass at 0800 on a beacon about six dB under its reference level. James is already calling, and Francis wants a board note by the end of the morning. You've done every piece of this before. Today you do all of it, in the right order, while everyone watches. Incident command is yours. I'm your resource, not your safety net."
       </p>
       `,
       character: Character.DANA_TORRES,

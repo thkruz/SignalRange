@@ -1,7 +1,8 @@
-// The simulated RTL-SDR Blog V3: interface conformance with the WebUSB source, determinism, and stations seen through
+// The simulated RTL-SDR Blog V3: its interface, determinism, and stations seen through
 // the engine's own DSP (committed rftk WebAssembly build and DspCore) at the frequency and level the front end predicts.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { MessageChannel } from 'node:worker_threads';
 import { openBenchAntennas } from '@app/experiments/open-bench-antennas';
 import { HamStationManager } from '@app/ham/ham-station-manager';
 import { antennaLevels } from '@app/ham/station-antenna-levels';
@@ -10,10 +11,10 @@ import type { BlockMessage, DspEvent } from '@app/sdr/engine/protocol';
 import { BULLETIN_PERIOD_S, SANDBOX_SCENE } from '@app/sdr/engine/sim/sandbox-scene';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { tellsFor, type VirtualTransmitter, wobbleDb } from '@app/sdr/engine/sim/sim-scene';
-import { type RtlSourceSurface, SIM_RADIO_LABEL, SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
+import { SIM_RADIO_LABEL, SimulatedRtlsdrSource } from '@app/sdr/engine/sim/simulated-rtlsdr';
+import { RTLSDR_V3_GAIN_STEPS_DB } from '@klgs/equipment/receivers/rtlsdr-blog-v3';
 import { WasmBackend } from '@rftk/dsp-wasm';
-import { RTLSDR_V3_GAIN_STEPS_DB } from '@rftk/rx-frontend';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * The sandbox stores isotropic levels and the bench's antenna term is added per station. These tests are about the radio, so
@@ -21,7 +22,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
  */
 const PORT_SCENE: readonly VirtualTransmitter[] = (() => {
   const m = HamStationManager.createForTest(structuredClone(openBenchAntennas.stationFactory(openBenchAntennas.defaultParams)), { nowS: 0 });
-  const t = antennaLevels(m, 'sdr', SANDBOX_SCENE, 146_550_000, null).stationTermsDb;
+  const t = antennaLevels(m, 'sdr', SANDBOX_SCENE).stationTermsDb;
   HamStationManager.destroy();
 
   return SANDBOX_SCENE.map((s) => ({ ...s, levelDbm: s.levelDbm + (t[s.id] as number) }));
@@ -120,20 +121,16 @@ const station = (id: string) => {
 
 // Several blocks through the scene, the front end and the wasm DSP: slow when the whole suite runs in parallel
 describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
-  it('offers every member of the WebUSB RTL-SDR source the engine uses, and says it is simulated', () => {
-    const src: RtlSourceSurface = radio(97.5e6);
-    for (const k of ['start', 'stop', 'dispose', 'retune', 'setGain', 'setSampleRate'] as const) {
-      expect(typeof src[k]).toBe('function');
-    }
+  it('delivers blocks in cu8, and says it is simulated', () => {
+    const src = radio(97.5e6);
     expect(src.info).toMatchObject({ format: 'cu8', sampleRateHz: FS, centerFrequencyHz: 97.5e6, label: SIM_RADIO_LABEL, provenance: { kind: 'synthetic' } });
-    expect(src.continuity).toMatchObject({ transportFailures: 0, shortTransfers: 0 });
     // A cu8 block of transferBytes, as the dongle delivers
-    const f = (src as SimulatedRtlsdrSource).renderBlock();
+    const f = src.renderBlock();
     expect(f.data).toBeInstanceOf(Uint8Array);
     expect((f.data as Uint8Array).length).toBe(2 * SAMPLES);
     expect(f.count).toBe(SAMPLES);
     expect(f.startSample).toBe(0n);
-    expect((src as SimulatedRtlsdrSource).renderBlock().startSample).toBe(BigInt(SAMPLES));
+    expect(src.renderBlock().startSample).toBe(BigInt(SAMPLES));
   });
 
   it('pushes blocks to a sink on its clock and stops cleanly', async () => {
@@ -151,8 +148,6 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     const got: bigint[] = [];
     await src.start({
       pressure: 'ok',
-      whenReady: async () => undefined,
-      fail: () => undefined,
       push: (f) => {
         got.push(f.startSample);
 
@@ -162,6 +157,40 @@ describe('simulated RTL-SDR Blog V3', { timeout: 60_000 }, () => {
     expect(got).toEqual([0n]);
     await src.stop();
     expect(src.stats.samplesOut).toBe(4096n);
+  });
+
+  it('lets the worker hear its answers between two blocks when it catches up', async () => {
+    let t = 0;
+    const src = new SimulatedRtlsdrSource({
+      centerFrequencyHz: 97.5e6,
+      sampleRateHz: FS,
+      tunerGainDb: 19.7,
+      transferBytes: 2 * 4096,
+      seed: SEED,
+      scene: PORT_SCENE,
+      tracks,
+      now: () => t,
+    });
+    const order: string[] = [];
+    const wire = new MessageChannel();
+    wire.port2.on('message', () => order.push('answer'));
+    await src.start({
+      pressure: 'ok',
+      push: (f) => {
+        order.push('block');
+        wire.port1.postMessage(0);
+        // After the first block the clock is four blocks on: a burst to catch up
+        if (f.startSample === 0n) t = 3.5 * (4096 / FS) * 1000;
+
+        return { accepted: f.count, droppedSamples: 0n };
+      },
+    });
+    await vi.waitFor(() => expect(order.filter((x) => x === 'answer').length).toBe(4));
+    await src.stop();
+    wire.port1.close();
+    expect(order.filter((x) => x === 'block').length).toBe(4);
+    expect(order.join(' ')).not.toMatch(/block block block/u);
+    expect(src.stats.samplesLost).toBe(0n);
   });
 
   it('gives identical bytes for the same seed, tuning and gain sequence', async () => {

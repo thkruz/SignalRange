@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSite3d } from './fake-site3d';
 
 vi.mock('draggabilly', () => ({
   default: class {
@@ -40,6 +41,7 @@ import { SimClock } from '@app/simulation/sim-clock';
 const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 beforeEach(() => {
+  fakeSite3d();
   EventBus.destroy();
   SimClock.reset();
   Rng.setSeed(7);
@@ -168,7 +170,7 @@ describe('close-up selection and actions', () => {
     PartCloseupModal.getInstance().showCloseup('generator');
     const pts = [...document.querySelectorAll<SVGElement>('#pcu-overlay .pp-point')];
     expect(pts.length).toBeGreaterThan(0);
-    expect(pts.every((p) => p.getAttribute('tabindex') === '0' && p.getAttribute('role') === 'button' && p.querySelector('.pp-marker'))).toBe(true);
+    expect(pts.every((p) => p.getAttribute('tabindex') === '0' && p.getAttribute('role') === 'button')).toBe(true);
     expect(document.querySelector('.pp-show-points')).toBeNull();
     const toggle = document.querySelector<HTMLElement>('#pcu-points')!;
     toggle.click();

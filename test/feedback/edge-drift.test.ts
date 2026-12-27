@@ -1,3 +1,4 @@
+import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { SCENARIOS } from '@app/scenario-manager';
 

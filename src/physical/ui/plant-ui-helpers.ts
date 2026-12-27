@@ -5,10 +5,12 @@
  * No DOM here: the adapters own rendering.
  */
 
+export { escapeHtml } from '@app/site3d/interaction/overlay-svg';
+
 import { FRONTLINE_STATION_ID } from '@app/campaigns/frontline/plant-config';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import type { PlantFaultKind, PlantVerb, SkylinkStatus } from '@app/physical/physical-plant-types';
-import { OFFERED_VERBS } from '@app/physical/plant-verb-rules';
+import { OFFERED_VERBS, offeredForSeat } from '@app/physical/plant-verb-rules';
 
 export type PipStatus = 'ok' | 'warn' | 'bad';
 export type PlantTargetType = 'connector' | 'cable' | 'part';
@@ -22,6 +24,8 @@ export const VERB_LABELS: Record<UiVerb, string> = {
   wiggle: 'Wiggle',
   feel: 'Feel',
   reseat: 'Reseat',
+  unplug: 'Unplug',
+  plugIn: 'Plug in',
   tighten: 'Tighten',
   seal: 'Seal',
   swap: 'Swap',
@@ -53,9 +57,16 @@ export function targetType(plant: PhysicalPlantManager, id: string): PlantTarget
   return null;
 }
 
+/** Snow and nets are in plain view, so taking them off is offered only while they are there */
+const nothingToClear = (plant: PhysicalPlantManager, verb: string, id: string): boolean =>
+  (verb === 'clearSnow' && !plant.isFaultActive(id, 'snow')) || (verb === 'removeNet' && !plant.isFaultActive(id, 'net'));
+
 /** Verbs that apply to the target, per the rules table (the plant still decides what they do) */
 export function verbsFor(plant: PhysicalPlantManager, id: string): UiVerb[] {
-  const verbs = OFFERED_VERBS.filter((verb) => plant.verbApplies(verb, id)) as UiVerb[];
+  const seat = plant.getConnectorState(id)?.seated;
+  const verbs = OFFERED_VERBS.filter(
+    (verb) => plant.verbApplies(verb, id) && (seat === undefined || offeredForSeat(verb, seat === 'out')) && !nothingToClear(plant, verb, id)
+  ) as UiVerb[];
   // A generator with authored modes also offers its start/stop switch
   if (plant.verbApplies('setMode', id)) {
     verbs.push('setMode');
@@ -79,6 +90,10 @@ export function runVerb(plant: PhysicalPlantManager, verb: UiVerb, id: string) {
       return plant.feel(id);
     case 'reseat':
       return plant.reseat(id);
+    case 'unplug':
+      return plant.unplug(id);
+    case 'plugIn':
+      return plant.plugIn(id);
     case 'tighten':
       return plant.tighten(id);
     case 'seal':
@@ -170,10 +185,6 @@ export function formatCost(seconds: number): string {
   }
 
   return `${Math.round(seconds)} s`;
-}
-
-export function escapeHtml(text: string): string {
-  return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;').replace(/"/gu, '&quot;');
 }
 
 /** Fault kinds with the target type each applies to */

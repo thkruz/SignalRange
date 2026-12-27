@@ -1,3 +1,4 @@
+import '../helpers/all-campaigns';
 import { OrbitalSatellite } from '@app/equipment/satellite/orbital-satellite';
 import { PassPlannerService } from '@app/services/pass-planner-service';
 import { dB, dBm, FECType, Hertz, IfSignal, MHz, ModulationType, RfFrequency, RfSignal } from '@app/types';
@@ -460,7 +461,7 @@ describe('Campaign 3: LNB direct sampling', () => {
 describe('Campaign 3: scenario registration', () => {
   it('registers the sandbox as free play on the open receive bench', async () => {
     const { hamSdrSandboxData } = await import('../../src/campaigns/ham-sdr/sandbox');
-    const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
+    const { hamSdrCampaignData } = await import('../../src/campaigns/ham-sdr/campaign-data');
 
     expect(hamSdrSandboxData.id).toBe('ham-sdr-sandbox');
     expect(hamSdrSandboxData.missionType).toBe('Sandbox');
@@ -479,15 +480,19 @@ describe('Campaign 3: scenario registration', () => {
     expect(station?.connections.some((c) => c.id === 'sdr.usb~laptop.usb1')).toBe(true);
   });
 
-  it('registers the twelve Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {
-    const { hamSdrCampaignData } = await import('../../src/campaigns/nats/campaign-data');
+  it('registers the Technician scenarios in the campaign, the flat list, and a prerequisite chain', async () => {
+    const { hamSdrCampaignData } = await import('../../src/campaigns/ham-sdr/campaign-data');
     const { SCENARIOS } = await import('../../src/scenario-manager');
 
     const ids = Array.from({ length: 12 }, (_, i) => `ham-tech-s${String(i + 1).padStart(2, '0')}`);
+    const [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12] = ids;
+    const playOrder = [s01, 'ham-sdr-o02', 'ham-sdr-o03', 'ham-sdr-o04', 'ham-sdr-o05', 'ham-sdr-o06', s05, s02, s03, s04, s06, s07, s08, s09, s11, s10, s12];
+    // Less than the mission before, so that saves of the older order keep what they had open (see play-order.test.ts)
+    const asks: Record<string, string> = { [s05]: s01, [s02]: s01, [s10]: s09 };
     const campaignIds = hamSdrCampaignData.scenarios.map((s) => s.id);
     const flatIds = SCENARIOS.map((s) => s.id);
 
-    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...ids]);
+    expect(campaignIds).toEqual(['ham-sdr-sandbox', ...playOrder]);
     for (const id of ids) {
       expect(flatIds).toContain(id);
     }
@@ -497,12 +502,13 @@ describe('Campaign 3: scenario registration', () => {
     expect(new Set(flatIds).size).toBe(flatIds.length);
 
     const byId = new Map(hamSdrCampaignData.scenarios.map((s) => [s.id, s]));
-    ids.forEach((id, i) => {
+    playOrder.forEach((id, i) => {
       const s = byId.get(id)!;
       expect(s.number).toBe(i + 1);
-      expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [ids[i - 1]]);
-      // Without missionBriefUrl the objectives checklist never renders
-      expect(s.settings.missionBriefUrl).toContain(`campaign-3/scenario-${i + 1}`);
+      const before = asks[id] ?? playOrder[i - 1];
+      expect(s.prerequisiteScenarioIds ?? []).toEqual(i === 0 ? [] : [before]);
+      // Without missionBriefUrl the objectives checklist never renders. Each S page keeps its S number; O2 to O6 have pages named by play order.
+      expect(s.settings.missionBriefUrl).toContain(ids.includes(id) ? `campaign-3/scenario-${ids.indexOf(id) + 1}?` : `campaign-3/opening-${i + 1}?`);
       expect(s.settings.hamStation?.schema).toBe('c3-tech-v1');
       expect(s.objectives[0].id).toBe('review-mission-brief');
       for (const obj of s.objectives) {

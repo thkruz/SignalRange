@@ -30,7 +30,7 @@ describe('HfPropagation', () => {
   it('marginal needs power; local ground wave works when the band is closed', () => {
     const m = mk('marginal');
     expect(m.evaluate(tx(37), m_station(m), 0).decoded).toBe(false);
-    expect(m.evaluate(tx(50), m_station(m), 0).decoded).toBe(true);
+    expect(m.evaluate(tx(55), m_station(m), 0).decoded).toBe(true);
     const c = mk('closed');
     c.onPlayerEmission(tx(37, 28.46e6), { kind: 'cq' }, 0);
     expect(c.tick(5)).toHaveLength(1);

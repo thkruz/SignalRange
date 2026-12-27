@@ -84,7 +84,7 @@ export class ConstellationTreeView {
     EventBus.getInstance().on(Events.SELECTION_CHANGED, this.boundSelection_);
     this.rebuild_();
     // Dev-only handle for the perf harness (the perf scenario defines __srPerf).
-    if ((globalThis as { __srPerf?: unknown }).__srPerf !== undefined) {
+    if (__DEV_HOOKS__ && (globalThis as { __srPerf?: unknown }).__srPerf !== undefined) {
       (globalThis as { __srTree?: ConstellationTreeView }).__srTree = this;
     }
   }

@@ -1,15 +1,24 @@
+import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { isFrontlineAllowed, isTrainerVisible } from '@app/campaigns/frontline/frontline-gate';
-import { closeupFor, FORWARD_SITE_ASPECT, FORWARD_SITE_IMAGE, forwardSceneLayers, SITE_ASPECT, SITE_IMAGES, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
-import { sceneLayerImageFor, siteImageFor } from '@app/campaigns/frontline/site-layers';
+import { closeupFor, visibleHotspots } from '@app/campaigns/frontline/site-hotspots';
+import { FieldView } from '@app/campaigns/frontline/site3d/field-view';
+import { type KitAction, kitSpots, spareName, verbOf, whereIsKit } from '@app/campaigns/frontline/site3d/kit-things';
+import { modeOf, placeSpots, viewPose } from '@app/campaigns/frontline/site3d/overlay';
+import { partsOf, type SceneView, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
+import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
+import { siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
+import { syncSite3dStatus } from '@app/campaigns/frontline/site3d/site3d-status';
+import { neededThing } from '@app/campaigns/frontline/step-places';
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { FIELD_OPEN } from '@app/modal/field-talk';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { ClipboardView, clipboardPages } from '@app/pages/mission-control/tabs/clipboard/clipboard-view';
 import { FieldHandoverPanel } from '@app/pages/mission-control/tabs/field-handover-panel';
-import { FIELD_KIT, type KitSheet, kitSheetsNav, type MissionItem, missionItemBridge, offeredSheets } from '@app/pages/mission-control/tabs/field-kit';
+import { FIELD_KIT, type FieldKitId, type KitSheet, kitSheetsNav, type MissionItem, missionItemBridge, offeredSheets } from '@app/pages/mission-control/tabs/field-kit';
 import { FieldNotebookPanel, type HypothesisScope, type NotebookTarget } from '@app/pages/mission-control/tabs/field-notebook-panel';
 import { FieldPathDiagramPanel } from '@app/pages/mission-control/tabs/field-path-diagram-panel';
 import { FieldPowerPanel, powerPanelRelevant } from '@app/pages/mission-control/tabs/field-power-panel';
@@ -24,12 +33,18 @@ import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import type { SampleProvenance } from '@app/physical/service-types';
 import { GLOW_FILTERS_SVG } from '@app/physical/ui/glow-filters';
 import { PartCloseupModal } from '@app/physical/ui/part-closeup-modal';
-import { shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/physical/ui/plant-svg';
+import { buildSiteMenu, goItem, type MenuCommand } from '@app/physical/ui/part-menu-model';
+import { runPlantAction } from '@app/physical/ui/plant-actions';
 import { PlantTrainerBox } from '@app/physical/ui/plant-trainer-box';
 import { entryDisplayText, escapeHtml, hotspotPip, internetPaths, skylinkPathLabel } from '@app/physical/ui/plant-ui-helpers';
-import type { SceneLayer, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
+import { hideResultNote, prepareResultNote, showResultNote } from '@app/physical/ui/result-note';
+import type { SiteHotspot, SiteView } from '@app/physical/ui/site-types';
 import { ScenarioManager } from '@app/scenario-manager';
-import { getAssetUrl } from '@app/utils/asset-url';
+import { bindParts } from '@app/site3d/interaction/bind';
+import { dragToLook } from '@app/site3d/interaction/drag';
+import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
+import { morphInto, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
+import type { StageClient } from '@app/site3d/interaction/stage';
 import '@app/physical/ui/plant-ui.css';
 import './site-workspace.css';
 
@@ -47,7 +62,7 @@ const SITE_WORKSPACES = [
 /**
  * SiteTab - The Frontline site view (Phase 38.1 physical-layer sandbox)
  *
- * The painted site master with a hotspot per part. Hover shows the label,
+ * The 3D site with a hotspot per part. Hover shows the label,
  * the pip shows what the player can observe (powered, rebooting, dark), a
  * click opens the close-up. The header strip carries the spares count and
  * path status; location, trips and the spotted flag live in the global TentControl.
@@ -134,15 +149,16 @@ export class SiteTab extends BaseElement {
   private pathPanel_: FieldPathDiagramPanel | null = null;
   /** Fallback view when no plant exists; with a plant the manager's outside flag is the only truth */
   private fallbackView_: SiteView = 'inside';
-  /** The view whose image and hotspots are currently painted */
+  /** The view the 3D camera was last sent to */
   private renderedView_: SiteView = 'inside';
-  /** The painting currently shown (changes with the weather) */
-  private renderedImage_ = '';
-  private renderedAspect_ = 0;
   private workspace_ = 'scene';
-  /** Url of the painted scene image, for the letterbox backdrop */
-  private backdropUrl_ = '';
   private active_ = false;
+  /** This tab's place in the shared 3D view, while it shows the site in 3D */
+  private client3d_: StageClient | null = null;
+  private aspect3d_ = 1.6;
+  /** The full-screen field view, in missions that ask for it */
+  private field_: FieldView | null = null;
+  private stop3dStatus_: (() => void) | null = null;
 
   constructor(containerId: string, onNotebookPutDown: () => void = () => EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'site' })) {
     super();
@@ -203,7 +219,168 @@ export class SiteTab extends BaseElement {
 
     this.boundUpdateHandler_ = this.throttledSync_.bind(this);
     EventBus.getInstance().on(Events.UPDATE, this.boundUpdateHandler_);
+    this.stop3dStatus_ = Site3dStage.getInstance().onStatus(() => {
+      this.renderStage_();
+      this.syncDomWithState_();
+    });
+    Site3dStage.getInstance().restoreLost = () => {
+      const plant = PhysicalPlantService.plantOrNull();
+      if (plant) Site3dStage.getInstance().load(modeOf(this.sceneView_()), siteStateOf(plant));
+    };
     this.syncDomWithState_();
+  }
+
+  private sceneView_(): SceneView {
+    return this.isForward_() ? 'forward' : this.view;
+  }
+
+  /** True when the site is drawn in 3D; false while it loads or when it cannot */
+  private is3d_(): boolean {
+    return Site3dStage.getInstance().isReady(modeOf(this.sceneView_()));
+  }
+
+  /** Start the 3D site, or pass it what changed on the plant */
+  private sync3d_(): void {
+    const plant = PhysicalPlantService.plantOrNull();
+    if (!plant) {
+      return;
+    }
+    const stage = Site3dStage.getInstance();
+    const mode = modeOf(this.sceneView_());
+    if (Site3dStage.supported()) {
+      // Asked on every update: a failure is not retried from here
+      if (!stage.failedOn(mode)) stage.load(mode, siteStateOf(plant));
+      stage.setState(siteStateOf(plant));
+    }
+    this.syncStatus_();
+  }
+
+  private syncStatus_(): void {
+    const panel = this.cache_('site-scene-panel');
+    if (panel) {
+      syncSite3dStatus(panel, modeOf(this.sceneView_()), () => {
+        const plant = PhysicalPlantService.plantOrNull();
+
+        return plant ? siteStateOf(plant) : null;
+      });
+    }
+  }
+
+  /** Put the 3D view on the stage; walk to the other side of the flap when the view changed */
+  private render3d_(stage: HTMLElement): void {
+    const view = this.sceneView_();
+    const shared = Site3dStage.getInstance();
+    const fresh = !this.client3d_;
+    const label = this.stageLabel_();
+    if (!this.client3d_) {
+      this.cache_('site-scene-panel')?.classList.add('is-3d');
+      stage.innerHTML = '<div class="site3d-host" role="img"></div><svg class="site-overlay" xmlns="http://www.w3.org/2000/svg"></svg>';
+      this.client3d_ = {
+        host: stage.querySelector<HTMLElement>('.site3d-host')!,
+        moved: () => this.place3d_(),
+        returned: () => {
+          this.lit3d_ = null;
+          const pose = viewPose(this.sceneView_(), this.aspect3d_);
+          if (this.field_ && this.client3d_) shared.returnTo(this.client3d_, pose);
+          else shared.goTo(pose);
+        },
+      };
+      if (ScenarioManager.getInstance().settings?.isFieldImmersive) this.field_ = this.openField_(stage);
+      this.measure3d_();
+      shared.attach(this.client3d_);
+    }
+    this.client3d_.host.setAttribute('aria-label', label);
+    if (fresh || this.renderedView_ !== this.view) {
+      this.renderedView_ = this.view;
+      if (shared.isFront(this.client3d_)) shared.goTo(viewPose(view, this.aspect3d_), fresh);
+    }
+    this.place3d_();
+  }
+
+  private sheetsOf_(id: FieldKitId): KitSheet[] {
+    const offered = new Set(SiteTab.availableWorkspaces().map((item) => item.id));
+
+    return FIELD_KIT.filter((item) => item.id === id).flatMap((item) => offeredSheets(item, offered, SiteTab.missionAvailable));
+  }
+
+  /** The hotspots of the view; the field view adds the things of the kit, which other views have on a tray */
+  private offeredSpots_(): SiteHotspot[] {
+    const view = this.isForward_() ? 'forward' : this.view;
+    const spots = visibleHotspots(view, this.hasTarget_);
+
+    return this.client3d_ && this.field_
+      ? [...spots, ...kitSpots(modeOf(this.sceneView_()), this.isForward_() ? 'inside' : this.view, this.sheetsOf_('documents').length > 0)]
+      : spots;
+  }
+
+  private openField_(stage: HTMLElement): FieldView {
+    return new FieldView({
+      panel: this.cache_('site-scene-panel')!,
+      stage,
+      scene: Site3dStage.getInstance(),
+      isShown: () => this.active_ && this.workspace_ === 'scene',
+      keys: () => this.fieldKeys_,
+      callOut: () => SiteTab.openSource('pilot-report'),
+      papers: () =>
+        FIELD_KIT.filter((item) => item.id !== 'radio').flatMap((item) =>
+          this.sheetsOf_(item.id).map((sheet) => ({ label: sheet.label, where: whereIsKit(item.id, this.isForward_()), open: () => SiteTab.openSheet(sheet) }))
+        ),
+      needed: () => neededThing(ObjectivesManager.getInstance().getObjectiveStates()),
+    });
+  }
+
+  /** Take the 3D view off the stage (the graphics driver gave up, or another site is loading) */
+  private leave3d_(): void {
+    this.field_?.dispose();
+    this.field_ = null;
+    if (this.client3d_) {
+      Site3dStage.getInstance().detach(this.client3d_);
+      this.client3d_ = null;
+      this.cache_('site-scene-panel')?.classList.remove('is-3d');
+      this.cache_('site-stage')?.replaceChildren();
+    }
+  }
+
+  private measure3d_(): boolean {
+    const host = this.client3d_?.host;
+    if (!host || host.clientWidth < 8 || host.clientHeight < 8) {
+      return false;
+    }
+    const aspect = host.clientWidth / host.clientHeight;
+    const changed = Math.abs(aspect - this.aspect3d_) > 0.004;
+    this.aspect3d_ = aspect;
+
+    return changed;
+  }
+
+  /** Hotspots, dots and tags where their objects are on screen now */
+  private place3d_(): void {
+    const svg = this.client3d_?.host.parentElement?.querySelector('svg.site-overlay');
+    const shared = Site3dStage.getInstance();
+    if (!svg || !this.client3d_ || !shared.isFront(this.client3d_)) {
+      return;
+    }
+    if (this.measure3d_()) {
+      shared.goTo(viewPose(this.sceneView_(), this.aspect3d_), true);
+
+      return;
+    }
+    morphInto(svg, this.overlaySvg_());
+    svg.classList.toggle('is-walking', shared.isWalking());
+    this.showTag_(this.pointedId_);
+    if (this.field_) {
+      const spots = this.offeredSpots_();
+      this.fieldKeys_ = new Map(spots.map((spot) => [spot.id, targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])]));
+      this.field_.placed(shared.parts.sight?.() !== null);
+    }
+  }
+
+  /** A hotspot reached with the keyboard while the player looks elsewhere: look back at the site */
+  private bringIntoView_(id: string | null): void {
+    const spot = id && this.client3d_ ? this.spots_().find((s) => s.id === id) : null;
+    if (spot && [spot.anchor[0], spot.anchor[1]].some((v) => v < 0.02 || v > 0.98)) {
+      Site3dStage.getInstance().recenter();
+    }
   }
 
   /** Hypothesis targets the player can pick for a scope (labels only, no fault truth) */
@@ -211,36 +388,30 @@ export class SiteTab extends BaseElement {
     return buildNotebookTargets(scope, { plant: PhysicalPlantService.plantOrNull(), services: PhysicalPlantService.servicesOrNull() });
   }
 
-  /** The image and hotspot overlay of the current view */
-  private stageHtml_(): string {
-    const view = this.view;
-    this.renderedView_ = view;
-    this.renderedAspect_ = this.aspect_();
+  private stageLabel_(): string {
+    if (this.isForward_()) {
+      return 'The forward post';
+    }
+
+    return this.view === 'inside' ? 'Inside the tent' : 'The compound outside the tent';
+  }
+
+  /** The hotspots and tags of the current view */
+  private overlaySvg_(): string {
     const overlay = [svgOpen(this.aspect_(), 'site-overlay')];
     overlay.push(GLOW_FILTERS_SVG);
-    overlay.push(this.sceneLayersSvg_());
     for (const spot of this.spots_()) {
       overlay.push(this.hotspotHtml_(spot));
     }
     overlay.push(this.labelLayerHtml_());
     overlay.push('</svg>');
-    const alt = this.isForward_() ? 'The forward post' : view === 'inside' ? 'Inside the tent' : 'The compound outside the tent';
 
-    const image = siteImageFor(view, this.baseImage_(), PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear');
-    this.renderedImage_ = this.imageKey_(image);
-    this.backdropUrl_ = getAssetUrl(image);
-
-    return `<img src="${getAssetUrl(image)}" alt="${alt}" draggable="false" />${overlay.join('')}`;
+    return overlay.join('');
   }
 
   /** Forward site: one outdoor view, no tent, no trips */
   private isForward_(): boolean {
     return PhysicalPlantService.plantOrNull()?.getSiteMode() === 'forward';
-  }
-
-  /** Forward scene layers (EuroSat gear) whose plant ids are on the site; inventory-driven, never weather or fault */
-  private sceneLayers_(): SceneLayer[] {
-    return this.isForward_() ? forwardSceneLayers(this.hasTarget_) : [];
   }
 
   private readonly hasTarget_ = (id: string): boolean => {
@@ -249,45 +420,30 @@ export class SiteTab extends BaseElement {
     return !plant || plant.getTargetTraits(id) !== null;
   };
 
-  /** Image plus the layer set: a change in either re-renders the stage */
-  private imageKey_(image: string): string {
-    return [image, ...this.sceneLayers_().map((l) => l.id)].join('|');
-  }
-
-  private sceneLayersSvg_(): string {
-    const h = viewHeight(this.aspect_());
-    const weather = PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear';
-
-    return this.sceneLayers_()
-      .map(
-        (l) =>
-          `<image class="site-scene-layer" data-scene-layer="${l.id}" href="${getAssetUrl(sceneLayerImageFor(l, weather))}" x="${(l.bbox[0] * VIEW_W).toFixed(2)}" y="${(l.bbox[1] * h).toFixed(2)}" width="${(l.bbox[2] * VIEW_W).toFixed(2)}" height="${(l.bbox[3] * h).toFixed(2)}" preserveAspectRatio="none" pointer-events="none"/>`
-      )
-      .join('');
-  }
-
   private aspect_(): number {
-    return this.isForward_() ? FORWARD_SITE_ASPECT : SITE_ASPECT[this.view];
-  }
-
-  private baseImage_(): string {
-    return this.isForward_() ? FORWARD_SITE_IMAGE : SITE_IMAGES[this.view];
+    return this.aspect3d_;
   }
 
   /** Hotspots of the current scene; those for equipment missing from the site inventory are hidden */
   private spots_(): SiteHotspot[] {
-    return visibleHotspots(this.isForward_() ? 'forward' : this.view, this.hasTarget_);
+    const spots = this.offeredSpots_();
+    const shared = Site3dStage.getInstance();
+    const pose = this.client3d_ ? shared.pose() : null;
+    if (!pose) {
+      return [];
+    }
+    const view = this.sceneView_();
+
+    return placeSpots(spots, { mode: modeOf(view), pose, aspect: this.aspect3d_, parts: shared.parts }, viewPose(view, this.aspect3d_));
   }
 
-  /** Hover glow: the silhouette matte through the shared glow filter, or (no matte) a soft blurred copy of the shapes */
+  /** Hover glow: a soft blurred copy of the shapes */
   private glowSvg_(spot: SiteHotspot, aspect: number): string {
-    if (!spot.mask) {
-      return spot.shapes.map((s) => shapeSvg(s, aspect, 'pp-glow-fb', 'pp-glow-fb-path')).join('');
+    // In 3D the object itself is outlined; only things with no object of their own (the door) glow as a shape
+    if (this.client3d_ && partsOf(targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])).length > 0) {
+      return '';
     }
-    const h = viewHeight(aspect);
-    const [x, y, w, hh] = spot.mask.bbox;
-
-    return `<image class="pp-glow" href="${getAssetUrl(spot.mask.file)}" x="${(x * VIEW_W).toFixed(2)}" y="${(y * h).toFixed(2)}" width="${(w * VIEW_W).toFixed(2)}" height="${(hh * h).toFixed(2)}" preserveAspectRatio="none" filter="url(#pp-glow)" pointer-events="none"/>`;
+    return spot.shapes.map((s) => shapeSvg(s, aspect, 'pp-glow-fb', 'pp-glow-fb-path')).join('');
   }
 
   private hotspotHtml_(spot: SiteHotspot): string {
@@ -296,9 +452,11 @@ export class SiteTab extends BaseElement {
     const shapes = this.glowSvg_(spot, aspect) + hit;
     const ax = spot.anchor[0] * VIEW_W;
     const ay = spot.anchor[1] * viewHeight(aspect);
-    const target = spot.action ? `data-action="${spot.action}"` : spot.pendingArt ? 'data-pending="1" aria-disabled="true"' : `data-closeup="${spot.closeup}"`;
+    const plant = PhysicalPlantService.plantOrNull();
+    const pip = this.client3d_ && plant && spot.partIds.length > 0 ? hotspotPip(plant, spot.partIds) : 'ok';
+    const target = spot.action ? `data-action="${spot.action}"` : `data-closeup="${spot.closeup}"`;
 
-    return `<g class="pp-hotspot" data-hotspot="${spot.id}" ${target} tabindex="0" role="button" aria-label="${escapeHtml(spot.label)}">${shapes}<circle class="pp-pip-svg ok" id="${spot.id}-pip" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="6"/></g>`;
+    return `<g class="pp-hotspot" data-hotspot="${spot.id}" ${target} tabindex="0" role="button" aria-label="${escapeHtml(spot.label)}">${shapes}<circle class="pp-pip-svg ${pip}" id="${spot.id}-pip" cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="6"/></g>`;
   }
 
   /** Every hover tag, in one group painted after all hotspots so no dot or glow ever covers a tag */
@@ -311,13 +469,23 @@ export class SiteTab extends BaseElement {
     return `<g class="pp-label-layer" pointer-events="none">${tags}</g>`;
   }
 
-  private hoverTagId_: string | null = null;
-  private focusTagId_: string | null = null;
+  /** The hotspot under the pointer, or the one with keyboard focus */
+  private pointedId_: string | null = null;
+  /** The hotspot whose object is outlined in the 3D scene */
+  private lit3d_: string | null = null;
+  /** The things in the scene of the hotspots, for the field view */
+  private fieldKeys_: ReadonlyMap<string, string | null> = new Map();
 
   /** Show the tag of the hovered or focused hotspot (null hides all) */
   private showTag_(id: string | null): void {
     for (const tag of this.dom_?.querySelectorAll<SVGElement>('.pp-label-tag') ?? []) {
       tag.classList.toggle('on', id !== null && tag.dataset.for === id);
+    }
+    // The field view decides itself what lights up
+    if (this.client3d_ && !this.field_ && this.lit3d_ !== id) {
+      this.lit3d_ = id;
+      const spot = this.spots_().find((s) => s.id === id);
+      Site3dStage.getInstance().highlight(spot ? partsOf(targetKey(spot.id, spot.partIds[0] ?? spot.requires?.[0])) : []);
     }
   }
 
@@ -342,78 +510,12 @@ export class SiteTab extends BaseElement {
     if (!stage) {
       return;
     }
-    if (this.patchStage_(stage)) {
-      return;
+    if (this.is3d_()) {
+      this.render3d_(stage);
+    } else {
+      this.leave3d_();
     }
-    stage.style.setProperty('--pp-ar', String(this.aspect_()));
-    this.renderedAspect_ = this.aspect_();
-    stage.innerHTML = this.stageHtml_();
-    this.syncBackdrop_();
-  }
-
-  /** The letterbox around the scene is the scene itself, blurred and dimmed, so the picture fills the screen at any window shape */
-  private syncBackdrop_(): void {
-    const el = this.dom_?.querySelector<HTMLElement>('#site-backdrop');
-    if (el) el.style.backgroundImage = `url("${this.backdropUrl_}")`;
-  }
-
-  /**
-   * A weather or inventory change touches the picture and a few hotspots, not the whole stage. Replacing every
-   * hotspot would swap the node under the pointer and swallow a click, so change only what differs.
-   * Returns false when the view itself changed and the stage needs a full repaint.
-   */
-  private patchStage_(stage: HTMLElement): boolean {
-    const svg = stage.querySelector<SVGSVGElement>('svg.site-overlay');
-    const img = stage.querySelector<HTMLImageElement>('img');
-    if (!svg || !img || this.renderedView_ !== this.view || this.renderedAspect_ !== this.aspect_()) {
-      return false;
-    }
-    const image = siteImageFor(this.view, this.baseImage_(), PhysicalPlantService.plantOrNull()?.getWeather() ?? 'clear');
-    const nextSrc = getAssetUrl(image);
-    if (img.getAttribute('src') !== nextSrc) {
-      img.setAttribute('src', nextSrc);
-    }
-    this.renderedImage_ = this.imageKey_(image);
-    this.backdropUrl_ = nextSrc;
-    this.syncBackdrop_();
-    const parse = (markup: string): Element[] => {
-      const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      tmp.innerHTML = markup;
-
-      return [...tmp.children];
-    };
-    for (const old of svg.querySelectorAll('.site-scene-layer')) {
-      old.remove();
-    }
-    const firstSpot = svg.querySelector('.pp-hotspot');
-    for (const layer of parse(this.sceneLayersSvg_())) {
-      svg.insertBefore(layer, firstSpot);
-    }
-    const wanted = this.spots_();
-    const wantedIds = new Set(wanted.map((spot) => spot.id));
-    const present = new Set<string>();
-    for (const g of svg.querySelectorAll<SVGElement>('.pp-hotspot')) {
-      const id = g.dataset.hotspot ?? '';
-      if (wantedIds.has(id)) {
-        present.add(id);
-      } else {
-        g.remove();
-      }
-    }
-    for (const spot of wanted) {
-      if (!present.has(spot.id)) {
-        for (const node of parse(this.hotspotHtml_(spot))) {
-          svg.appendChild(node);
-        }
-      }
-    }
-    svg.querySelector('.pp-label-layer')?.remove();
-    for (const node of parse(this.labelLayerHtml_())) {
-      svg.appendChild(node);
-    }
-    this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
-
-    return true;
+    this.syncStatus_();
   }
 
   /** Show a view. Going outside opens a trip in the plant; going inside closes it. */
@@ -434,9 +536,88 @@ export class SiteTab extends BaseElement {
       this.useFlap_('outside', spot);
     } else if (spot.dataset.action === 'go-inside') {
       this.useFlap_('inside', spot);
+    } else if (spot.dataset.action) {
+      this.takeKit_(spot.dataset.action as KitAction, spot);
     } else {
       PartCloseupModal.getInstance().showCloseup(spot.dataset.closeup as never);
     }
+  }
+
+  private takeKit_(action: KitAction, spot: SVGElement): void {
+    if (action === 'take-radio' || action === 'take-clipboard') {
+      document.dispatchEvent(new CustomEvent(FIELD_OPEN, { detail: { item: action === 'take-radio' ? 'radio' : 'clipboard' } }));
+
+      return;
+    }
+    const papers = this.sheetsOf_('documents');
+    if (action === 'take-documents' && papers.length === 1) {
+      SiteTab.openSheet(papers[0]);
+
+      return;
+    }
+    const { x, y, width, height } = (spot.querySelector('.pp-hit-path') ?? spot).getBoundingClientRect();
+    PartMenu.open(this.kitMenu_(action, spot), x + width / 2, y + height / 2);
+  }
+
+  /** What is in the folder or in the crate; for the other things, the same as a click */
+  private kitMenu_(action: KitAction, anchor: SVGElement): MenuRequest<() => void> {
+    const title = anchor.getAttribute('aria-label') ?? '';
+    const run = (command: () => void): void => command();
+    if (action === 'take-documents') {
+      return {
+        anchor,
+        model: { title, items: this.sheetsOf_('documents').map((sheet) => ({ id: sheet.label, label: sheet.label, command: () => SiteTab.openSheet(sheet) })) },
+        run,
+      };
+    }
+    if (action === 'open-crate') {
+      const spares = Object.entries(PhysicalPlantService.plantOrNull()?.getSpares() ?? {}).filter(([, count]) => count > 0);
+      const items = spares.map(([id, count]) => ({ id, label: `${spareName(id)}: ${count}`, command: () => undefined }));
+
+      return { anchor, model: { title, items: items.length > 0 ? items : [{ id: 'empty', label: 'The crate is empty', command: () => undefined }] }, run };
+    }
+
+    return { anchor, model: { title, items: [{ id: action, label: verbOf(action) ?? title, command: () => this.takeKit_(action, anchor) }] }, run };
+  }
+
+  /** The right-click menu of a hotspot: the same things its close-up offers, done from where the player stands */
+  private menuFor_(spot: SVGElement): MenuRequest | null {
+    if (spot.dataset.action?.match(/^(?:take|open)-/u)) return this.kitMenu_(spot.dataset.action as KitAction, spot) as MenuRequest;
+    return this.partMenuFor_(spot) as MenuRequest | null;
+  }
+
+  private partMenuFor_(spot: SVGElement): MenuRequest<MenuCommand> | null {
+    const plant = PhysicalPlantService.plantOrNull();
+    const data = this.spots_().find((item) => item.id === spot.dataset.hotspot);
+    if (!plant || !data) return null;
+    if (data.action) {
+      const view = data.action === 'go-outside' ? 'outside' : 'inside';
+
+      return { anchor: spot, model: { title: data.label, items: [goItem(view)] }, run: () => this.useFlap_(view, spot) };
+    }
+    const menu = buildSiteMenu(plant, data);
+    if (!menu) return null;
+    const { model, viewParts, scope } = menu;
+
+    return {
+      anchor: spot,
+      model,
+      run: (command, at) => {
+        if (command.type === 'look') {
+          PartCloseupModal.getInstance().showCloseup(data.closeup!);
+        } else if (command.type === 'laptop') {
+          SiteTab.openLaptop();
+        } else if (command.type === 'go') {
+          this.useFlap_(command.view, spot);
+        } else {
+          const line = runPlantAction(plant, command.action, { target: command.target, label: command.label, scope, viewParts });
+          this.renderStage_();
+          this.syncDomWithState_();
+          this.dom_?.querySelector<SVGElement>(`#site-stage [data-hotspot="${data.id}"]`)?.focus({ preventScroll: true });
+          if (line && !showConnectorView(plant, line, at)) showResultNote(line, at);
+        }
+      },
+    };
   }
 
   private visitPart_(partId: string): void {
@@ -490,8 +671,6 @@ export class SiteTab extends BaseElement {
   }
 
   protected get html_(): string {
-    const stageMarkup = this.stageHtml_();
-
     return html`
       <div class="site-tab">
         <div class="site-tab-col">
@@ -504,7 +683,7 @@ export class SiteTab extends BaseElement {
           <span class="site-strip-spacer"></span>
           <button type="button" class="btn btn-sm btn-outline-warning" id="site-open-trainer" style="display:none">Trainer</button>
         </div>
-        <div class="site-stage-box" id="site-scene-panel"><div class="site-backdrop" id="site-backdrop" aria-hidden="true" style="background-image:url('${this.backdropUrl_}')"></div><div class="pp-stage" id="site-stage" style="--pp-ar:${this.aspect_()}">${stageMarkup}</div></div>
+        <div class="site-stage-box" id="site-scene-panel"><div class="pp-stage" id="site-stage"></div></div>
         <nav class="site-field-kit fk-tray" aria-label="Field kit">${SiteTab.trayHtml_()}</nav>
         <div id="site-power-panel" style="display:none"></div>
         <div id="site-service-panel" style="display:none"></div>
@@ -581,6 +760,21 @@ export class SiteTab extends BaseElement {
 
   protected addEventListeners_(): void {
     const root = qs<HTMLElement>('.site-tab');
+    dragToLook(qs<HTMLElement>('#site-stage'), Site3dStage.getInstance(), () => this.client3d_ !== null && !this.field_?.ownsMouse);
+    bindParts(root, {
+      selector: '.pp-hotspot',
+      point: (spot, by) => {
+        this.pointedId_ = spot?.getAttribute('data-hotspot') ?? null;
+        this.field_?.point(this.pointedId_, by);
+        this.showTag_(this.pointedId_);
+      },
+      choose: (spot) => {
+        if (!spot.hasAttribute('data-pending')) this.activateSpot_(spot as SVGElement);
+      },
+      reached: (spot) => this.bringIntoView_(spot.getAttribute('data-hotspot')),
+      menu: (spot) => this.menuFor_(spot as SVGElement),
+    });
+    prepareResultNote();
     root.addEventListener('click', (ev) => {
       const target = ev.target as Element;
       const mission = target.closest<HTMLElement>('[data-field-mission]');
@@ -607,45 +801,9 @@ export class SiteTab extends BaseElement {
         ev.preventDefault();
         return;
       }
-      const spot = target.closest<SVGElement>('[data-closeup], [data-action]');
-      if (spot) {
-        this.activateSpot_(spot);
-
-        return;
-      }
       const btn = target.closest<HTMLElement>('button');
       if (btn?.id === 'site-open-trainer') {
         PlantTrainerBox.getInstance().show();
-      }
-    });
-    const tagFor = (ev: Event): string | null => (ev.target as Element).closest?.('.pp-hotspot')?.getAttribute('data-hotspot') ?? null;
-    // Hover and keyboard focus are tracked apart: leaving one hotspot with the mouse must not hide another hotspot's focused tag.
-    root.addEventListener('pointerover', (ev) => {
-      this.hoverTagId_ = tagFor(ev);
-      this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
-    });
-    root.addEventListener('pointerout', (ev) => {
-      if (tagFor(ev)) {
-        this.hoverTagId_ = null;
-        this.showTag_(this.focusTagId_);
-      }
-    });
-    root.addEventListener('focusin', (ev) => {
-      this.focusTagId_ = tagFor(ev);
-      this.showTag_(this.hoverTagId_ ?? this.focusTagId_);
-    });
-    root.addEventListener('focusout', () => {
-      this.focusTagId_ = null;
-      this.showTag_(this.hoverTagId_);
-    });
-    root.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Enter' && ev.key !== ' ') {
-        return;
-      }
-      const spot = (ev.target as Element).closest<SVGElement>('[data-closeup], [data-action]');
-      if (spot) {
-        ev.preventDefault();
-        this.activateSpot_(spot);
       }
     });
   }
@@ -677,9 +835,9 @@ export class SiteTab extends BaseElement {
     if (!plant) {
       return;
     }
+    this.sync3d_();
     const outside = plant.isOutside();
-    const image = siteImageFor(this.view, this.baseImage_(), plant.getWeather());
-    if (this.dom_ && (this.renderedView_ !== this.view || this.renderedImage_ !== this.imageKey_(image))) {
+    if (this.dom_ && (this.client3d_ || this.is3d_())) {
       this.renderStage_();
     }
     const forward = this.isForward_();
@@ -704,6 +862,9 @@ export class SiteTab extends BaseElement {
     const trainer = this.cache_('site-open-trainer');
     if (trainer) trainer.style.display = isTrainerVisible(isFrontlineAllowed(), ScenarioManager.getInstance().data?.missionType) ? '' : 'none';
 
+    if (this.client3d_) {
+      return;
+    }
     for (const spot of this.spots_()) {
       const pip = this.dom_.querySelector(`#${spot.id}-pip`);
       if (pip) {
@@ -778,6 +939,8 @@ export class SiteTab extends BaseElement {
 
   public deactivate(): void {
     this.active_ = false;
+    PartMenu.close(false);
+    hideResultNote();
     this.notebookPanel_?.setImmersive(false);
     PhysicalPlantService.setSiteTabShown(false);
     if (this.dom_) {
@@ -786,8 +949,13 @@ export class SiteTab extends BaseElement {
   }
 
   public dispose(): void {
+    PartMenu.close(false);
+    hideResultNote();
     PhysicalPlantService.setSiteTabShown(false);
     EventBus.getInstance().off(Events.UPDATE, this.boundUpdateHandler_);
+    this.stop3dStatus_?.();
+    Site3dStage.getInstance().restoreLost = null;
+    this.leave3d_();
     this.powerPanel_ = null;
     this.servicePanel_ = null;
     this.workloadPanel_?.destroy();

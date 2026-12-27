@@ -166,10 +166,9 @@ export class ArrayControlPage implements AntennaPage {
   }
 
   dispose(): void {
-    const hook = window as unknown as { __arrayControl?: ArrayControlPage };
-
-    if (hook.__arrayControl === this) {
-      delete hook.__arrayControl;
+    if (__DEV_HOOKS__) {
+      const hook = window as unknown as { __arrayControl?: ArrayControlPage };
+      if (hook.__arrayControl === this) delete hook.__arrayControl;
     }
     this.stopFeeds_();
     for (const { el, type, fn } of this.boundHandlers_) {

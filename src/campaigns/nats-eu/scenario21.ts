@@ -54,6 +54,15 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * staged in the COMSEC store since S19's debrief.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1084: Identify anomalous network activity
+ *   - T1092: Conduct functional and connectivity testing
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1254: Determine the effectiveness of an observed attack
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0729: Knowledge of cryptographic key management concepts
  *   - S0648: Skill in detecting anomalies
@@ -64,14 +73,11 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  *   - K0875: Knowledge of key management systems
  *   - S0593: Skill in handling incidents
  *   - K0946: Knowledge of logging and audit practices
- *   - T1567: Configure system hardware, software, peripheral equipment
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K1032: Knowledge of satellite-based communication systems
  *   - S0421: Skill in operating communications equipment
  *   - K0645: Knowledge of standard operating procedures
- *   - T1580: Report service status to stakeholders
  *   - K0741: Knowledge of alarm states and their meaning
- *   - T0153: Monitor network capacity and performance
  */
 
 /** MERIDIAN-SAR-2 (61702) at the S21 epoch: the 31 deg commanding pass, southbound from az 008. */
@@ -100,7 +106,7 @@ galwayKnock.rfFrontEnds[0].buc = { ...galwayKnock.rfFrontEnds[0].buc, isMuted: t
 export const natsEuScenario21Data: ScenarioData = {
   id: 'nats-eu-scenario21',
   url: 'nats-eu/scenarios/nats-eu-scenario21',
-  imageUrl: 'nats-eu/21/card.png',
+  imageUrl: 'nats-eu/21/card.webp',
   number: 21,
   isDisabled: false,
   difficulty: 'advanced',
@@ -268,7 +274,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Read the board and confirm the active alarm state on GW-01 before the uplink goes anywhere near the air.',
       groundStation: 'GW-01',
@@ -408,7 +414,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-2',
       description: 'Retune RX modem 1 to 1370 MHz and center the analyzer on 1370 MHz with a 60 MHz span. The return is where the bird tells you what it heard.',
       groundStation: 'GW-01',
@@ -424,7 +430,7 @@ export const natsEuScenario21Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1370 MHz',
+          description: 'Analyzer Center 1370 MHz',
           params: { centerFrequency: 1370e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -531,7 +537,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'first-command',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032', 'T1092'],
       title: 'Housekeeping Dump',
       description: 'Send HK-DUMP and wait for the acknowledgement. Note the time you send it, because that frame is about to come back.',
       groundStation: 'GW-01',
@@ -568,7 +574,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'spot-the-knock',
-      nice: ['S0648', 'K0946'],
+      nice: ['S0648', 'T1084', 'T1254'],
       title: 'Spot the Knock',
       description:
         "Within the next minute, watch the Security console log for two new lines, one from Rotterdam's monitoring service and one from KG-01. Flag the monitoring entry first and read what the bird did.",
@@ -606,7 +612,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'call-the-knock',
-      nice: ['S0648', 'K0751', 'K0729'],
+      nice: ['K0751', 'K0729', 'T1250'],
       title: 'Call the Knock',
       description:
         'Read the command key on the TX chain, then flag the KG-01 unit log on the Security console, because the unit saw the same three frames and knows they were yours. Then call it: what is this, and what does the key need?',
@@ -726,7 +732,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'second-command',
-      nice: ['T1567', 'K1032'],
+      nice: ['K1032', 'T1092'],
       title: 'Payload Status Under the New Key',
       description: 'Send PLD-STATUS under KEY-2027-Q2b and confirm the ACK before the window closes at 09:33:07.',
       groundStation: 'GW-01',
@@ -861,7 +867,7 @@ export const natsEuScenario21Data: ScenarioData = {
     },
     {
       id: 'close-and-debrief',
-      nice: ['T1580', 'K0645', 'K0729'],
+      nice: ['K0645', 'K0729', 'T1241'],
       title: 'Report the COMSEC Incident',
       description:
         'File the communications security (COMSEC) incident report: what was replayed, what the key did, what was rotated and what was kept. Then give the line that changes the next commanding pass.',

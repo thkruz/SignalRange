@@ -103,6 +103,10 @@ describe('SyncManager', () => {
       state: { equipment: { spectrumAnalyzers: [analyzer.state] } },
       spectrumAnalyzers: [analyzer],
       rfFrontEnds: [],
+      // As GroundStation does: read from the instruments, not from the last tick
+      get saveState() {
+        return { equipment: { spectrumAnalyzers: [analyzer.state] } };
+      },
       sync: vi.fn((s) => {
         analyzer.state = { ...s.equipment.spectrumAnalyzers[0] };
       }),

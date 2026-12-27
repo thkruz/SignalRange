@@ -9,14 +9,18 @@ import { Events } from '@app/events/events';
 import { plantPowers } from '@app/physical/plant-bridge';
 import { Rng } from '@app/simulation/rng';
 import { SimClock } from '@app/simulation/sim-clock';
+import { isCableLost, isWithoutPower } from '@app/site3d/faults/fault-state';
 import { FECType, IfSignal, MHz, ModulationType } from '@app/types';
 import {
   CARRIER_DETECT_CN_DB,
   type DemodulatorReading,
   type EquipmentContext,
+  openLine,
   ReceiveModem,
+  type ReceiveModemConnections,
   type ReceiveModemEvent,
   type ReceiveModemInput,
+  type ReceiveModemMemory,
   TUNER_AGC_RANGE_DB,
 } from '@klgs/equipment';
 import type { DemodEqualizer } from '@rftk';
@@ -71,7 +75,12 @@ export interface ReceiverState {
    * equalizer (the default); hobbyist SDR software on backyard stations does not ('none')
    */
   equalizer?: DemodEqualizer;
+  /** Lock memory of each modem that was read, by modem number. Present in saves only (see `saveState`). */
+  deviceMemory?: { runMs: number; modems: Record<string, ReceiveModemMemory> };
 }
+
+/** Simulation steps from a restore until a signal sent through a satellite is back at the station */
+const LOCK_RESTORE_STEPS = 4;
 
 /**
  * Signal information for IQ constellation display.
@@ -151,6 +160,8 @@ export class Receiver extends BaseEquipment {
   private videoPlayTime: { [url: string]: number } = {};
   powerSwitch: PowerSwitch;
   rfFrontEnd_: RFFrontEndCore | null = null;
+  /** The A or B of its unit in the station's rooms */
+  roomTag?: string;
   /** The placeholder uuid getDefaultState() carries, never a real receiver's */
   private static readonly DEFAULT_UUID_ = 'default';
 
@@ -213,8 +224,17 @@ export class Receiver extends BaseEquipment {
     return requiredCnForModcod(modcod, 1, rs);
   }
 
+  /** Added to run time: after a restore, the times in the saved lock memory go on from the save */
+  private clockOffsetMs_ = 0;
+  /** Lock memory from a save, until `lockRestoreSteps_` is 0 */
+  private savedLocks_: ReceiverState['deviceMemory'];
+  /**
+   * The station's own signal needs some steps to come back from the satellite: transmitter, antenna, satellite. The
+   * modems get their lock memory again in each of them, so none loses a carrier that is still on its way.
+   */
+  private lockRestoreSteps_ = 0;
   private readonly klgsContext_: EquipmentContext = {
-    clock: { runMs: () => SimClock.runMs(), nowMs: () => SimClock.nowMs() },
+    clock: { runMs: () => SimClock.runMs() + this.clockOffsetMs_, nowMs: () => SimClock.nowMs() },
     // One draw per name, not a stream: an attempt draws the same acquisition time in every run of a seed
     random: (name) => {
       const next = () => Rng.hashUniform(`${Rng.getSeed()}:${name}`);
@@ -231,7 +251,7 @@ export class Receiver extends BaseEquipment {
   private readonly receiveModems_ = new Map<number, { device: ReceiveModem; modem: ReceiverModemState }>();
 
   /** The klgs modem working on this state object. Apply and sync replace the object; the lock carries on. */
-  private receiveModem_(modem: ReceiverModemState): ReceiveModem {
+  private receiveModem_(modem: ReceiverModemState, memory?: ReceiveModemMemory): ReceiveModem {
     const known = this.receiveModems_.get(modem.modemNumber);
     if (known) {
       known.modem = modem;
@@ -248,22 +268,27 @@ export class Receiver extends BaseEquipment {
       },
     };
     const entry = { modem } as { device: ReceiveModem; modem: ReceiverModemState };
-    entry.device = new ReceiveModem(this.klgsContext_, config, {
-      get isPowered() {
-        return entry.modem.isPowered;
+    entry.device = new ReceiveModem(
+      this.klgsContext_,
+      config,
+      {
+        get isPowered() {
+          return entry.modem.isPowered;
+        },
+        get isAfcEnabled() {
+          return entry.modem.isAfcEnabled ?? false;
+        },
+        get tuning() {
+          const { frequency, bandwidth, modulation, fec } = entry.modem;
+          return { centerHz: frequency * 1e6, bandwidthHz: bandwidth * 1e6, modulation, fec };
+        },
+        // Only automatic frequency control writes here, and it moves the frequency alone
+        set tuning({ centerHz }) {
+          entry.modem.frequency = (centerHz / 1e6) as MHz;
+        },
       },
-      get isAfcEnabled() {
-        return entry.modem.isAfcEnabled ?? false;
-      },
-      get tuning() {
-        const { frequency, bandwidth, modulation, fec } = entry.modem;
-        return { centerHz: frequency * 1e6, bandwidthHz: bandwidth * 1e6, modulation, fec };
-      },
-      // Only automatic frequency control writes here, and it moves the frequency alone
-      set tuning({ centerHz }) {
-        entry.modem.frequency = (centerHz / 1e6) as MHz;
-      },
-    });
+      memory
+    );
     this.receiveModems_.set(modem.modemNumber, entry);
     return entry.device;
   }
@@ -295,21 +320,50 @@ export class Receiver extends BaseEquipment {
 
   /** The modem's power switch AND the physical plant's supply (read time only; the switch state is never rewritten) */
   private modemLive_(modem: { isPowered: boolean }): boolean {
-    return modem.isPowered && plantPowers('modem');
+    return modem.isPowered && this.hasSupply_();
   }
 
   update(): void {
     // Run every modem each step, so acquisition time accrues whether or not anything is looking at it
-    const input = this.modemInput_();
-    this.receiveModems.forEach((modem, index) => {
-      const event = modem.update(input);
-      if (event) this.onReceiveModemEvent(index, event);
-    });
+    this.receiveModems.forEach((modem, index) => this.stepModem_(modem, index));
     this.afterStep();
+  }
+
+  private stepModem_(modem: ReceiveModem, index: number): void {
+    const event = modem.update(this.modemInput_(index));
+    if (event) this.onReceiveModemEvent(index, event);
+  }
+
+  private hasOwnPower_(): boolean {
+    return !isWithoutPower(this.rfFrontEnd_?.groundStationId, `rx-modem.${this.roomTag}`);
+  }
+
+  private hasSupply_(): boolean {
+    return plantPowers('modem') && this.hasOwnPower_();
+  }
+
+  private hasCable_(index: number): boolean {
+    return !isCableLost(this.rfFrontEnd_?.groundStationId, `rx-modem.${this.roomTag}:Receiver ${'ABCD'[index]} input`);
+  }
+
+  /** What each modem lost, in the order of `receiveModems`. No entry for one that has everything. */
+  connections(): (ReceiveModemConnections | undefined)[] {
+    if (!this.hasOwnPower_()) return this.state.modems.map(() => ({ hasSupply: false }));
+
+    return this.state.modems.map((_, index) => (this.hasCable_(index) ? undefined : { isIfConnected: false }));
   }
 
   /** The klgs receive modems, in the order of `state.modems` */
   get receiveModems(): ReceiveModem[] {
+    if (this.savedLocks_) {
+      this.receiveModems_.clear();
+      for (const modem of this.state.modems) {
+        const memory = this.savedLocks_.modems[modem.modemNumber];
+        // Null: a carrier that is not back yet is not reported as lost
+        this.receiveModem_(modem, memory && { ...memory, wasLocked: null });
+      }
+      if (--this.lockRestoreSteps_ === 0) this.savedLocks_ = undefined;
+    }
     return this.state.modems.map((modem) => this.receiveModem_(modem));
   }
 
@@ -601,9 +655,20 @@ export class Receiver extends BaseEquipment {
     });
   }
 
+  /** The state plus the modems' lock memory, so a restored receiver does not lose its carrier */
+  get saveState(): ReceiverState {
+    const modems = Object.fromEntries([...this.receiveModems_].map(([number, { device }]) => [number, device.snapshot().memory]));
+    return { ...this.state, deviceMemory: this.savedLocks_ ?? { runMs: this.klgsContext_.clock.runMs(), modems } };
+  }
+
   public sync(data: Partial<ReceiverState>): void {
     if (data.modems) {
       this.state.modems = data.modems;
+    }
+    if (data.deviceMemory) {
+      this.clockOffsetMs_ = data.deviceMemory.runMs - SimClock.runMs();
+      this.savedLocks_ = data.deviceMemory;
+      this.lockRestoreSteps_ = LOCK_RESTORE_STEPS;
     }
     this.state.activeModem = data.activeModem ?? this.state.activeModem;
     this.syncDomWithState();
@@ -764,14 +829,16 @@ export class Receiver extends BaseEquipment {
     };
   }
 
-  /** What reaches every modem now. No line without a front end. */
-  private modemInput_(): ReceiveModemInput {
-    return { hasSupply: plantPowers('modem'), line: this.rfFrontEnd_?.receiveLine() ?? null };
+  /** What reaches a modem now. No line without a front end. */
+  private modemInput_(index: number): ReceiveModemInput {
+    const line = this.hasCable_(index) ? this.rfFrontEnd_?.receiveLine() : openLine();
+
+    return { hasSupply: this.hasSupply_(), line: line ?? null };
   }
 
   /** The klgs modem's reading, or null without a front end */
   private readModem_(modem: ReceiverModemState): DemodulatorReading | null {
-    return this.receiveModem_(modem).read(this.modemInput_());
+    return this.receiveModem_(modem).read(this.modemInput_(this.state.modems.indexOf(modem)));
   }
 
   /** A carrier below this C/N in its own bandwidth is not a carrier to the modem (dB; the antenna's carriage floor too, 19.4) */
@@ -787,7 +854,7 @@ export class Receiver extends BaseEquipment {
    * first to advance the tracker to now.
    */
   public getLockTransition(modem: ReceiverModemState): ModemLockTransition | null {
-    const history = this.receiveModem_(modem).lockHistory(plantPowers('modem'));
+    const history = this.receiveModem_(modem).lockHistory(this.hasSupply_());
 
     return history ? { hadLock: true, lockLostAtMs: history.lostAtMs, lastSignalId: history.signalId } : null;
   }

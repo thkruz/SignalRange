@@ -8,6 +8,26 @@
   height: 100%;
 }
 
+/* The yard camera over a compact polar plot, together as tall as the card beside them */
+.acu-camera-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+}
+
+.acu-camera-column > .card {
+  flex: 1;
+}
+
+.acu-camera-column > .card > .card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
 /* LED Indicator - Custom Component */
 .led {
   display: inline-block;
@@ -24,7 +44,7 @@
 }
 
 .led-red {
-  background-color: #dc3545;
+  background-color: #b02a37;
   box-shadow: 0 0 6px #dc3545;
 }
 
@@ -116,7 +136,7 @@
   top: 0;
   height: 100%;
   width: 0%;
-  background-color: #dc3545; /* Default red */
+  background-color: #b02a37; /* Default red. The fills are dark enough for the white value on them */
   transition: width 0.3s ease, background-color 0.3s ease;
 }
 
@@ -127,12 +147,12 @@
 
 /* 5 <= C/N < 10 dB: Amber (marginal) */
 .beacon-strength-fill.cn-amber {
-  background-color: #ffc107;
+  background-color: #8a6100;
 }
 
 /* C/N >= 10 dB: Green (healthy) */
 .beacon-strength-fill.cn-green {
-  background-color: #22c55e;
+  background-color: #15803d;
 }
 
 .beacon-strength-value {
@@ -174,7 +194,7 @@
   font-family: 'JetBrains Mono', 'Consolas', monospace;
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--mc-accent-red-bright, #ff2827);
+  color: var(--mc-accent-red-text, #ff7c7b);
   text-shadow: 0 0 8px rgba(255, 40, 39, 0.4);
   letter-spacing: 0.5px;
 }

@@ -7,13 +7,12 @@ vi.mock('../../src/utils/asset-url', () => ({
 import { Character, Emotion } from '../../src/modal/character-enum';
 import { getCharacterInitials, renderCharacterPortrait } from '../../src/modal/character-portrait';
 
-const UNCAST = [Character.ALEKSANDRA_WYSOCKA, Character.MAREK_DOMANSKI, Character.IRENA_MAZUR, Character.TOMASZ_WRONA];
+const NOT_A_PERSON = [Character.NOTICE, Character.SYSTEM];
 
 describe('character portraits', () => {
-  it('never renders the developer placeholder image for uncast speakers', () => {
-    for (const character of UNCAST) {
+  it('draws no picture for a speaker who is not a person', () => {
+    for (const character of NOT_A_PERSON) {
       const markup = renderCharacterPortrait(character, Emotion.HAPPY);
-      expect(markup).not.toContain('placeholder-avatar');
       expect(markup).not.toContain('<img');
       expect(markup).toContain('character-portrait-plate');
     }
@@ -30,9 +29,8 @@ describe('character portraits', () => {
     expect(markup).toContain('<img id="x"');
     expect(markup).toContain('charlie-brooks-happy.png');
     expect(markup).not.toContain('placeholder-avatar');
-    expect(markup).toMatch(/onerror="[^"]*hidden=true/u);
-    expect(markup).not.toContain('this.onerror=null');
-    expect(markup).toMatch(/onload="this\.hidden=false;this\.nextElementSibling\.hidden=true/u);
+    expect(markup).toContain('data-portrait');
+    expect(markup).not.toMatch(/ on[a-z]+=/u);
     expect(markup).toContain('alt="Charlie Brooks"');
     expect(markup).toContain('hidden>CB<');
   });
@@ -52,16 +50,6 @@ describe('non-person and decorative plates', () => {
     expect(renderCharacterPortrait(Character.MAREK_DOMANSKI, undefined, { alt: '' })).toContain('aria-hidden="true"');
     expect(renderCharacterPortrait(Character.MAREK_DOMANSKI, undefined)).toContain('role="img" aria-label="Marek');
   });
-
-  it('the dev hint warns once per missing asset', () => {
-    const hook = (window as unknown as Record<string, (s: string) => void>).__srPortraitMissing;
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    hook('/a.png');
-    hook('/a.png');
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain('r2:pull');
-    warn.mockRestore();
-  });
 });
 
 describe('dialog-manager call site', () => {
@@ -73,7 +61,7 @@ describe('dialog-manager call site', () => {
     expect(src).not.toMatch(/<img\b/u);
   });
 
-  it('uncast plates carry the requested id', () => {
-    expect(renderCharacterPortrait(Character.MAREK_DOMANSKI, Emotion.HAPPY, { id: 'quiz-avatar' })).toContain('id="quiz-avatar"');
+  it('plates without a picture carry the requested id', () => {
+    expect(renderCharacterPortrait(Character.NOTICE, Emotion.HAPPY, { id: 'quiz-avatar' })).toContain('id="quiz-avatar"');
   });
 });

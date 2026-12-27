@@ -115,8 +115,10 @@ export abstract class GPSDOModuleCore extends RFFrontEndModule<GPSDOState> {
   }
 }
 
-function alarmText(condition: GpsdoCondition): string {
+export function alarmText(condition: GpsdoCondition): string {
   switch (condition.code) {
+    case 'gpsdo.no-supply':
+      return 'GPSDO has no power';
     case 'gpsdo.not-locked':
       return 'GPSDO not locked';
     case 'gpsdo.gnss-lost':

@@ -1,10 +1,10 @@
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
 import { Character } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
-import type { Hertz, IfFrequency, MHz } from '@app/types';
+import type { Hertz, IfFrequency } from '@app/types';
 import type { Degrees } from 'ootk';
 import { sandstormGroundStation } from './ground-stations';
-import { cobalt4Satellite, TALON2_TLE, talon2Satellite } from './satellites';
+import { cobalt4Satellite, TALON2_TELEMETRY_MODEM, TALON2_TLE, talon2Satellite } from './satellites';
 
 /**
  * Campaign 4 (9th EWS / Counter Communications) - Scenario 5 "Ranging Pass"
@@ -52,7 +52,7 @@ sandstormRanging.antennasState![1] = {
   targetElevation: 49.6 as Degrees,
   beaconFrequencyHz: 7300e6 as Hertz,
 };
-sandstormRanging.receivers![2].modems![0] = { ...sandstormRanging.receivers![2].modems![0], frequency: 1625 as MHz };
+sandstormRanging.receivers![2].modems![0] = { ...sandstormRanging.receivers![2].modems![0], ...TALON2_TELEMETRY_MODEM };
 sandstormRanging.transmitters![0].modems[0] = {
   ...sandstormRanging.transmitters![0].modems[0],
   ifSignal: { ...sandstormRanging.transmitters![0].modems[0].ifSignal, frequency: 1200e6 as IfFrequency },
@@ -267,7 +267,7 @@ export const ccsScenario5Data: ScenarioData = {
       nice: ['S0648', 'K1032'],
       title: 'Watch the Burn',
       description:
-        'After 02:14Z take one more tone. The range steps by about a kilometre and a half with the bird still in the beam and the telemetry still LIVE. Say what that is.',
+        'After 02:14Z take one more tone. The range steps by about a kilometer and a half with the bird still in the beam and the telemetry still LIVE. Say what that is.',
       groundStation: 'SS-01',
       prerequisiteObjectiveIds: ['pre-burn-arc'],
       conditions: [
@@ -290,7 +290,7 @@ export const ccsScenario5Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Range that steps while pointing and telemetry hold steady is the spacecraft moving, not the station. At GEO distance a tenth of a degree of longitude is a kilometre and a half of slant range from here - and the element set you had is now a description of where the bird used to be.',
+              'Range that steps while pointing and telemetry hold steady is the spacecraft moving, not the station. At GEO distance a tenth of a degree of longitude is a kilometer and a half of slant range from here - and the element set you had is now a description of where the bird used to be.',
             character: Character.SYSTEM,
             pointPenalty: 2,
           },

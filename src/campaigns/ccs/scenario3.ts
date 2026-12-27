@@ -1,9 +1,9 @@
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
 import { Character } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
-import type { Hertz, MHz } from '@app/types';
+import type { Hertz } from '@app/types';
 import { sandstormGroundStation } from './ground-stations';
-import { cobalt4Satellite, talon2Satellite } from './satellites';
+import { cobalt4Satellite, TALON2_TELEMETRY_MODEM, talon2Satellite } from './satellites';
 
 /**
  * Campaign 4 (9th EWS / Counter Communications) - Scenario 3 "First Shift"
@@ -48,7 +48,7 @@ import { cobalt4Satellite, talon2Satellite } from './satellites';
 /** SS-01 as the day crew staged it for TALON-2: monitor beacon on 7300, monitor receiver on 1625. Deep clone, never spread. */
 const sandstormTalon: GroundStationConfig = structuredClone(sandstormGroundStation) as unknown as GroundStationConfig;
 sandstormTalon.antennasState![1] = { ...sandstormTalon.antennasState![1], beaconFrequencyHz: 7300e6 as Hertz };
-sandstormTalon.receivers![2].modems![0] = { ...sandstormTalon.receivers![2].modems![0], frequency: 1625 as MHz };
+sandstormTalon.receivers![2].modems![0] = { ...sandstormTalon.receivers![2].modems![0], ...TALON2_TELEMETRY_MODEM };
 
 /** TALON-2 state-of-health channels: ten channels across five subsystems, all nominal tonight. */
 const TALON2_CHANNELS = [

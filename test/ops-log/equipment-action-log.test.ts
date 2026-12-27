@@ -78,11 +78,14 @@ describe('equipment action log lines (nats-r4-s07-F1, s12-F2)', () => {
     rf.hpaModule.handlePowerToggle(false, () => {});
     const before = messages().length;
 
+    // The amplifier learns about the BUC at the next step of the simulation
     rf.bucModule.handlePowerToggle(false);
+    rf.update();
     rf.hpaModule.handlePowerToggle(true, () => {});
     expect(messages().slice(before)).not.toContain('HPA Power ON');
 
     rf.bucModule.handlePowerToggle(true);
+    rf.update();
     rf.hpaModule.handlePowerToggle(true, () => {});
     expect(messages().slice(before)).toContain('HPA Power ON');
   });

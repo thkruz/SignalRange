@@ -1,11 +1,11 @@
 /**
- * @file gains - the two receive gains: snapping, the engine command, and the USB requests the radio driver can issue.
- * Receive only: the RF amplifier request is only ever "off", antenna power and transmit requests never exist.
+ * @file gains - the two receive gains: snapping, the engine command, and what the I/O worker sets on the simulated receiver.
+ * Receive only: no command for the RF amplifier, antenna power or transmit exists.
  */
 import { type EngineDeps, SdrEngine } from '@app/sdr/engine/engine-client';
 import { DEFAULT_RECEIVE_GAINS, LNA_GAIN, snapGain, snapGains, VGA_GAIN } from '@app/sdr/engine/gains';
 import { clampRxCentreHz, type IoCommand, type IoContinuity, type IoEvent, NO_BREAKS, RX_CENTRE_MAX_HZ, RX_CENTRE_MIN_HZ } from '@app/sdr/engine/protocol';
-import { HackrfWebusbSource, type UsbControlSetup, type UsbDeviceLike } from '@rftk/iq-hackrf';
+import type { SimulatedHackrfSource } from '@app/sdr/engine/sim/simulated-hackrf';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const HOSTILE: unknown[] = [
@@ -79,160 +79,6 @@ describe('snapGain', () => {
   });
 });
 
-// ---- the driver, against a fake radio that records every control request ----------------------------------------------
-interface Ctl {
-  dir: 'out' | 'in';
-  request: number;
-  value: number;
-  index: number;
-}
-class FakeRadio implements UsbDeviceLike {
-  vendorId = 0x1d50;
-  productId = 0x6089;
-  productName = 'HackRF One';
-  serialNumber = '0000abcd';
-  configuration: unknown = null;
-  opened = false;
-  ctl: Ctl[] = [];
-  private cancels: Array<(e: Error) => void> = [];
-  async open(): Promise<void> {
-    this.opened = true;
-  }
-  async close(): Promise<void> {
-    this.opened = false;
-  }
-  async selectConfiguration(): Promise<void> {}
-  async claimInterface(): Promise<void> {}
-  async releaseInterface(): Promise<void> {
-    for (const c of this.cancels.splice(0)) {
-      c(new Error('cancelled'));
-    }
-  }
-  async controlTransferOut(s: UsbControlSetup, data?: BufferSource): Promise<{ status: string; bytesWritten?: number }> {
-    this.ctl.push({ dir: 'out', request: s.request, value: s.value, index: s.index });
-
-    return { status: 'ok', bytesWritten: data ? (data as ArrayBuffer).byteLength : 0 };
-  }
-  async controlTransferIn(s: UsbControlSetup): Promise<{ status: string; data?: DataView | undefined }> {
-    this.ctl.push({ dir: 'in', request: s.request, value: s.value, index: s.index });
-    if (s.request === 14) {
-      return { status: 'ok', data: new DataView(Uint8Array.of(2).buffer) };
-    }
-    if (s.request === 15) {
-      return { status: 'ok', data: new DataView(new TextEncoder().encode('2024.02.1\0').buffer) };
-    }
-
-    return { status: 'ok', data: new DataView(Uint8Array.of(1).buffer) };
-  }
-  async transferIn(): Promise<{ status: string; data?: DataView | undefined }> {
-    return new Promise((_r, reject) => {
-      this.cancels.push(reject);
-    });
-  }
-}
-const sink = () => ({
-  pressure: 'ok' as const,
-  whenReady: async () => {},
-  fail: () => {},
-  push: (f: { count: number }) => ({ accepted: f.count, droppedSamples: 0n }),
-});
-
-const REQ_MODE = 1;
-const REQ_AMP = 17;
-const REQ_LNA = 19;
-const REQ_VGA = 20;
-/** Requests the driver may use while a radio is held; nothing here transmits and nothing sets antenna power. */
-const RECEIVE_REQUESTS = new Set([1, 6, 7, 14, 15, 16, 17, 19, 20, 41]);
-/** libhackrf: 23 antenna enable (bias tee), 21 TX VGA gain, 1 with value 2 is transmit mode. */
-const REQ_ANTENNA_ENABLE = 23;
-const REQ_TX_VGA = 21;
-
-async function runDriver(hostile: unknown[]): Promise<Ctl[]> {
-  const radio = new FakeRadio();
-  const src = new HackrfWebusbSource(radio, { centerFrequencyHz: 100e6, sampleRateHz: 8e6, transferBytes: 512, transfersInFlight: 1, counterPollMs: 0 });
-  await src.start(sink());
-  for (const a of hostile) {
-    for (const b of hostile) {
-      const g = snapGains({ lnaDb: a, vgaDb: b });
-      await src.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
-    }
-  }
-  await src.stop();
-  await src.dispose();
-
-  return radio.ctl;
-}
-
-describe('radio requests under any gain message', () => {
-  it('after start, every hostile gain pair issues only the LNA and VGA requests, with legal values', async () => {
-    const radio = new FakeRadio();
-    const src = new HackrfWebusbSource(radio, { centerFrequencyHz: 100e6, sampleRateHz: 8e6, transferBytes: 512, transfersInFlight: 1, counterPollMs: 0 });
-    await src.start(sink());
-    const before = radio.ctl.length;
-    for (const a of HOSTILE) {
-      for (const b of HOSTILE) {
-        const g = snapGains({ lnaDb: a, vgaDb: b });
-        const from = radio.ctl.length;
-        await src.setGain({ lnaGainDb: g.lnaDb, vgaGainDb: g.vgaDb });
-        const sent = radio.ctl.slice(from);
-        expect(sent.map((c) => c.request)).toEqual([REQ_LNA, REQ_VGA]);
-        expect(sent[0]?.index).toBe(g.lnaDb);
-        expect(sent[1]?.index).toBe(g.vgaDb);
-        expect(sent[0]?.index ?? -1).toBeLessThanOrEqual(40);
-        expect((sent[0]?.index ?? 1) % 8).toBe(0);
-        expect(sent[1]?.index ?? -1).toBeLessThanOrEqual(62);
-        expect((sent[1]?.index ?? 1) % 2).toBe(0);
-      }
-    }
-    expect(radio.ctl.length).toBeGreaterThan(before);
-    await src.stop();
-    await src.dispose();
-  });
-
-  it('over a whole session the amplifier is only ever switched off, and no antenna power or transmit request exists', async () => {
-    const ctl = await runDriver([Number.NaN, -1, 1e9, 12, 40, 62, 'x']);
-    for (const c of ctl) {
-      expect(RECEIVE_REQUESTS.has(c.request)).toBe(true);
-      expect(c.request).not.toBe(REQ_ANTENNA_ENABLE);
-      expect(c.request).not.toBe(REQ_TX_VGA);
-      if (c.request === REQ_AMP) {
-        expect(c.value).toBe(0);
-        expect(c.dir).toBe('out');
-      }
-      if (c.request === REQ_MODE) {
-        // 0 = off, 1 = receive. 2 would be transmit.
-        expect([0, 1]).toContain(c.value);
-      }
-    }
-    expect(ctl.some((c) => c.request === REQ_AMP)).toBe(true);
-  });
-
-  it('the driver itself refuses an illegal gain before any request is sent', async () => {
-    const radio = new FakeRadio();
-    const src = new HackrfWebusbSource(radio, { centerFrequencyHz: 100e6, sampleRateHz: 8e6, transferBytes: 512, transfersInFlight: 1, counterPollMs: 0 });
-    await src.start(sink());
-    const from = radio.ctl.length;
-    await expect(src.setGain({ lnaGainDb: 9 })).rejects.toThrow();
-    await expect(src.setGain({ vgaGainDb: Number.NaN })).rejects.toThrow();
-    expect(radio.ctl.length).toBe(from);
-    await src.stop();
-    await src.dispose();
-  });
-
-  it('a gain change while running sends no mode request, so the stream is not stopped', async () => {
-    const radio = new FakeRadio();
-    const src = new HackrfWebusbSource(radio, { centerFrequencyHz: 100e6, sampleRateHz: 8e6, transferBytes: 512, transfersInFlight: 1, counterPollMs: 0 });
-    await src.start(sink());
-    const from = radio.ctl.length;
-    await src.setGain({ lnaGainDb: 32, vgaGainDb: 40 });
-    const sent = radio.ctl.slice(from);
-    expect(sent.map((c) => c.request)).toEqual([REQ_LNA, REQ_VGA]);
-    expect(sent.some((c) => c.request === REQ_MODE)).toBe(false);
-    await src.stop();
-    await src.dispose();
-  });
-});
-
 // ---- the engine ------------------------------------------------------------------------------------------------------
 class FakeWorker {
   sent: unknown[] = [];
@@ -250,6 +96,8 @@ class FakeWorker {
   }
 }
 
+const PROGRAMME = { samples: new Float32Array(480), audioRateHz: 48_000 };
+
 function rig() {
   const ioW = new FakeWorker();
   const dspW = new FakeWorker();
@@ -257,7 +105,6 @@ function rig() {
     createIoWorker: () => ioW,
     createDspWorker: () => dspW,
     wasmBaseUrl: 'http://x/sdr/',
-    requestHackrf: async () => true,
     now: () => 0,
   };
   const engine = new SdrEngine(deps);
@@ -267,7 +114,8 @@ function rig() {
     }
   };
   const run = async (source: 'hackrf' | 'test-signal' = 'hackrf'): Promise<void> => {
-    const p = engine.start(source, { centerFrequencyHz: 100e6 });
+    const over = { centerFrequencyHz: 100e6 };
+    const p = source === 'hackrf' ? engine.startSimulated(1, PROGRAMME, over, undefined, true, undefined, 'hackrf') : engine.start(source, over);
     await settle();
     dspW.emit({ type: 'ready', variant: 'wasm-simd' });
     await p;
@@ -287,15 +135,6 @@ const IO_BASE: IoContinuity = {
   maxBlocksWaiting: 1,
   elapsedMs: 10_000,
   samplesSinceFirst: 80_000_000,
-  transfers: 610,
-  transportFailures: 0,
-  shortTransfers: 0,
-  countersSupported: true,
-  deviceOverrunEvents: 0,
-  deviceLongestOverrunBytes: 0,
-  deviceSentMinusHostBytes: null,
-  deviceError: 0,
-  counterReadFailures: 0,
   breaks: { ...NO_BREAKS },
 };
 
@@ -383,22 +222,37 @@ describe('SdrEngine.setGains', () => {
 
 // ---- the I/O worker's own handlers, fed hostile messages ---------------------------------------------------------------
 describe('the I/O worker under hostile start, gain and retune messages', () => {
-  const START = { source: 'hackrf', sampleRateHz: 8e6, centerFrequencyHz: 100e6, lnaGainDb: 16, vgaGainDb: 16, transferBytes: 512, transfersInFlight: 1 };
+  const START = {
+    source: 'hackrf',
+    sampleRateHz: 8e6,
+    centerFrequencyHz: 100e6,
+    lnaGainDb: 16,
+    vgaGainDb: 16,
+    transferBytes: 512,
+    simulated: { seed: 1, scene: { stations: [], ambient: false } },
+  };
 
-  /** Loads the worker module against a fake radio, and sends it commands the way the page does. */
-  async function workerRig(): Promise<{ radio: FakeRadio; events: IoEvent[]; send: (m: IoCommand) => void; stopped: () => Promise<void> }> {
-    const radio = new FakeRadio();
+  /** Loads the worker module and sends it commands the way the page does. `gains` lists what reaches the receiver. */
+  async function workerRig(): Promise<{ gains: { lnaGainDb?: number; vgaGainDb?: number }[]; events: IoEvent[]; send: (m: IoCommand) => void; stopped: () => Promise<void> }> {
+    const gains: { lnaGainDb?: number; vgaGainDb?: number }[] = [];
     const events: IoEvent[] = [];
     vi.spyOn(self, 'postMessage').mockImplementation(((m: IoEvent) => {
       events.push(m);
     }) as never);
-    Object.defineProperty(navigator, 'usb', { value: { getDevices: async () => [radio] }, configurable: true });
     vi.resetModules();
+    const sim = await import('@app/sdr/engine/sim/simulated-hackrf');
+    const real = sim.SimulatedHackrfSource.prototype.setGain;
+    vi.spyOn(sim.SimulatedHackrfSource.prototype, 'setGain').mockImplementation(function (this: SimulatedHackrfSource, g) {
+      gains.push(g);
+
+      return real.call(this, g);
+    });
     await import('@app/sdr/engine/io.worker');
     const handler = (self as unknown as { onmessage: (e: { data: IoCommand }) => void }).onmessage;
+    handler({ data: { type: 'sim-programme', ...PROGRAMME } });
 
     return {
-      radio,
+      gains,
       events,
       send: (m) => handler({ data: m }),
       stopped: async () => {
@@ -411,10 +265,9 @@ describe('the I/O worker under hostile start, gain and retune messages', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    Reflect.deleteProperty(navigator, 'usb');
   });
 
-  it('keeps every gain legal and issues only receive requests, whatever the page sends', async () => {
+  it('keeps every gain legal, whatever the page sends', async () => {
     const w = await workerRig();
     w.send({ type: 'start', config: { ...START, lnaGainDb: Number.NaN, vgaGainDb: 1e9 } as never });
     for (const a of HOSTILE) {
@@ -425,25 +278,10 @@ describe('the I/O worker under hostile start, gain and retune messages', () => {
     w.send({ type: 'stop' });
     await w.stopped();
     expect(w.events.some((e) => e.type === 'failed')).toBe(false);
-    expect(w.radio.ctl.length).toBeGreaterThan(0);
-    for (const c of w.radio.ctl) {
-      expect(RECEIVE_REQUESTS.has(c.request)).toBe(true);
-      expect(c.request).not.toBe(REQ_ANTENNA_ENABLE);
-      expect(c.request).not.toBe(REQ_TX_VGA);
-      if (c.request === REQ_AMP) {
-        expect(c.value).toBe(0);
-      }
-      if (c.request === REQ_MODE) {
-        expect([0, 1]).toContain(c.value);
-      }
-      if (c.request === REQ_LNA) {
-        expect(c.index % 8).toBe(0);
-        expect(c.index).toBeLessThanOrEqual(40);
-      }
-      if (c.request === REQ_VGA) {
-        expect(c.index % 2).toBe(0);
-        expect(c.index).toBeLessThanOrEqual(62);
-      }
+    expect(w.gains).toHaveLength(HOSTILE.length * 4);
+    for (const g of w.gains) {
+      expect(snapGain(g.lnaGainDb, LNA_GAIN, Number.NaN)).toBe(g.lnaGainDb);
+      expect(snapGain(g.vgaGainDb, VGA_GAIN, Number.NaN)).toBe(g.vgaGainDb);
     }
   });
 

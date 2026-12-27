@@ -41,7 +41,7 @@ body {
   --color-dark-border: var(--mc-border);
   --color-dark-text-accent: var(--mc-accent-text-dark);
   --color-dark-text-muted: var(--mc-text-muted);
-  --color-text-accent: var(--mc-accent-red-bright);
+  --color-text-accent: var(--mc-accent-red-text);
 
   --color-surface-0: var(--mc-surface-0);
   --color-surface-1: var(--mc-surface-1);
@@ -105,7 +105,7 @@ body {
   --mc-text-primary: #e0e0e0;
   --mc-text-secondary: #b8b8b8;
   --mc-text-tertiary: #909090;
-  --mc-text-muted: #6b6b6b;
+  --mc-text-muted: #9a9a9a;
 
   --mc-border: #3a3a3a;
 
@@ -173,6 +173,8 @@ body {
 
   --mc-accent-red: #ba160c;
   --mc-accent-red-bright: #ff2827;
+  /* The accent as small text: the bright red has too little contrast on the panels (#288) */
+  --mc-accent-red-text: #ff7c7b;
   --mc-accent-red-light: #e01a0e;
   --mc-accent-red-dark: #860f08;
   /* Comma-separated RGB triplets for rgba() tints/glows of the accent */
@@ -244,6 +246,7 @@ body.campaign-nats-eu {
      slots consumed everywhere); only their values change per campaign */
   --mc-accent-red: #0f62ac;
   --mc-accent-red-bright: #3aa0ff;
+  --mc-accent-red-text: #3aa0ff;
   --mc-accent-red-light: #1878d4;
   --mc-accent-red-dark: #0a4478;
   --mc-accent-red-rgb: 15, 98, 172;
@@ -290,6 +293,7 @@ body.campaign-frontline {
 
   --mc-accent-red: #7a7a3a;
   --mc-accent-red-bright: #c2b97a;
+  --mc-accent-red-text: #c2b97a;
   --mc-accent-red-light: #a39d52;
   --mc-accent-red-dark: #565629;
   --mc-accent-red-rgb: 122, 122, 58;
@@ -333,6 +337,7 @@ body.campaign-ham-sdr {
   /* Semantic accent slots (names historic, values per-campaign) */
   --mc-accent-red: #22d3ee;
   --mc-accent-red-bright: #67e8f9;
+  --mc-accent-red-text: #67e8f9;
   --mc-accent-red-light: #38dcf5;
   --mc-accent-red-dark: #0e7490;
   --mc-accent-red-rgb: 34, 211, 238;
@@ -1668,6 +1673,11 @@ body.campaign-ccs .app-shell-page::after {
 .badge.bg-warning {
   background-color: #eab308 !important;
   color: #000000 !important;
+}
+
+.btn-warning {
+  --tblr-btn-color: #000000;
+  color: #000000;
 }
 
 .badge.bg-primary {

@@ -59,6 +59,19 @@ export class FaceplateLights {
     this.sync();
   }
 
+  /** Follow a moving picture: same lenses, new places */
+  moveAnchors(anchors: Record<string, LedAnchor | undefined>): void {
+    if (!this.artHost_) return;
+    for (const row of this.artHost_.querySelectorAll<HTMLElement>('.fp-lens-row')) {
+      const at = anchors[row.dataset.fpRow ?? ''];
+      row.hidden = !at;
+      if (at) {
+        row.style.left = `${(at.x * 100).toFixed(2)}%`;
+        row.style.top = `${(at.y * 100).toFixed(2)}%`;
+      }
+    }
+  }
+
   dispose(): void {
     this.host_.removeEventListener('click', this.boundClick_);
     this.artHost_?.removeEventListener('click', this.boundClick_);
@@ -119,7 +132,7 @@ export class FaceplateLights {
     const anchor = this.anchors_[svc.id];
     if (!anchor) return '';
 
-    return `<div class="fp-lens-row" role="group" aria-label="${escapeHtml(svc.label)} status lights" style="left:${(anchor.x * 100).toFixed(2)}%;top:${(anchor.y * 100).toFixed(2)}%">${svc.rows.map((row) => this.lensHtml_(svc, row)).join('')}</div>`;
+    return `<div class="fp-lens-row" data-fp-row="${escapeHtml(svc.id)}" role="group" aria-label="${escapeHtml(svc.label)} status lights" style="left:${(anchor.x * 100).toFixed(2)}%;top:${(anchor.y * 100).toFixed(2)}%">${svc.rows.map((row) => this.lensHtml_(svc, row)).join('')}</div>`;
   }
 
   private bankHtml_(svc: ServicePanelService): string {

@@ -267,7 +267,7 @@
   outline-offset: 2px;
 }
 
-.fhf .fhf-tick:has(input:checked) > span {
+.fhf .fhf-tick > input:checked + span {
   font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', 'Noteworthy', 'Comic Sans MS', cursive;
   font-size: 19px;
   color: var(--fhf-pencil);

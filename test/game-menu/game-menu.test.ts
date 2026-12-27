@@ -1,8 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), navigate: vi.fn(), remove: vi.fn(), reset: vi.fn(), update: vi.fn(), session: vi.fn(), soundPause: vi.fn() }));
 vi.mock('@app/events/event-bus', () => ({ EventBus: { getInstance: () => ({ on: vi.fn() }), onRecreate: vi.fn() } }));
 vi.mock('@app/router', () => ({ Router: { getInstance: () => ({ navigate: mocks.navigate }) } }));
+vi.mock('@app/mission-runtime/modules', async () => ({
+  ...(await import('@app/scenario-manager')),
+  ...(await import('@app/simulation/simulation-manager')),
+  ...(await import('@app/sync/storage')),
+  PhysicalPlantService: { destroy: vi.fn() },
+  HamStationService: { destroy: vi.fn() },
+}));
 vi.mock('@app/scenario-manager', () => ({ ScenarioManager: { getInstance: () => ({ data: { id: 'one', title: 'First Day', number: 1 } }) } }));
 vi.mock('@app/simulation/simulation-manager', () => ({
   SimulationManager: {
@@ -18,10 +25,15 @@ vi.mock('@app/user-account/user-data-service', () => ({
 vi.mock('@app/user-account/achievement-toast', () => ({ achievementToast: { style: 'compact', setStyle: vi.fn() } }));
 vi.mock('@app/sound/sound-manager', () => ({ default: { getInstance: () => ({ setMenuPaused: mocks.soundPause }) } }));
 
+import { loadMissionRuntime } from '@app/mission-runtime';
 import { setFeedbackEntry } from '../../src/feedback/feedback-entry';
 import { GameMenu } from '../../src/game-menu/game-menu';
 import { setMenuPause } from '../../src/game-menu/menu-pause';
 import { SimClock } from '../../src/simulation/sim-clock';
+
+beforeAll(async () => {
+  await loadMissionRuntime();
+});
 
 function click(action: string) {
   document.querySelector<HTMLButtonElement>(`#game-menu [data-action="${action}"]`)!.click();
@@ -96,6 +108,11 @@ describe('game menus', () => {
     GameMenu.getInstance().openMenu();
     expect(document.querySelector('#game-menu-title')?.textContent).toBe('Game menu');
     expect(document.querySelector('[data-action="restart"]')).toBeNull();
+    expect(document.querySelector('#game-menu a[href="/credits.txt"]')?.textContent).toContain('Credits and licenses');
+    expect([...document.querySelectorAll<HTMLAnchorElement>('.game-menu-legal a')].map((a) => a.href)).toEqual([
+      'https://signalrange.space/terms',
+      'https://signalrange.space/privacy',
+    ]);
     expect(document.querySelector<HTMLAnchorElement>('.game-menu-quit')?.href).toBe('https://signalrange.space/');
     click('settings');
     expect(document.querySelector('#setting-master')).not.toBeNull();
@@ -223,5 +240,48 @@ describe('game menus', () => {
     // Back closes the dialog instead of showing a pause screen
     click('back');
     expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
+  });
+
+  describe('what is new', () => {
+    const start = (path: string): string => {
+      (globalThis as any).__APP_VERSION__ = '2.0.0';
+      history.replaceState({}, '', path);
+      (GameMenu as any).instance_ = undefined;
+      GameMenu.getInstance().initialize();
+
+      return document.querySelector<HTMLDialogElement>('#game-menu')?.open ? document.querySelector('#game-menu-title')!.textContent! : '';
+    };
+    beforeEach(() => localStorage.clear());
+
+    it('opens once after an update', () => {
+      localStorage.setItem('__SR_LAST_VERSION__', '1.1.0');
+      expect(start('/')).toBe('What’s new');
+      expect(document.querySelector('#game-menu h2')?.textContent).toBe('Version 2.0.0');
+      click('back');
+      expect(document.querySelector<HTMLDialogElement>('#game-menu')!.open).toBe(false);
+      document.body.innerHTML = '';
+      expect(start('/')).toBe('');
+    });
+
+    it('stays closed for a new player, now and next time', () => {
+      expect(start('/')).toBe('');
+      expect(localStorage.getItem('__SR_LAST_VERSION__')).toBe('2.0.0');
+    });
+
+    it('waits while a mission is on', () => {
+      localStorage.setItem('__SR_LAST_VERSION__', '1.1.0');
+      expect(start('/campaigns/nats/scenarios/one')).toBe('');
+      expect(localStorage.getItem('__SR_LAST_VERSION__')).toBe('1.1.0');
+    });
+
+    it('opens from the menu, goes back to it, and the menu names the version', () => {
+      start('/');
+      GameMenu.getInstance().openMenu();
+      expect(document.querySelector('#game-menu-version')?.textContent).toBe('Version 2.0.0, build abc1234');
+      click('whats-new');
+      expect(document.querySelector('#game-menu-title')?.textContent).toBe('What’s new');
+      click('back');
+      expect(document.querySelector('#game-menu [data-action="whats-new"]')).not.toBeNull();
+    });
   });
 });

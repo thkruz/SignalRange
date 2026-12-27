@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "station": "C6-CAMP",
+  "rooms": [
+    {"id":"camp","shell":"camp-site","at":[0,0,0],"turn":0}
+  ],
+  "racks": [],
+  "items": [
+    {"part":"skylink-stand","model":"skylink-stand","room":"camp","at":[-6.805,-0.08,3.515],"rot":[0,0,0]},
+    {"part":"skylink-dish","model":"skylink-dish","room":"camp","on":"skylink-stand","at":[-0.095,1.3,-0.01],"rot":[0,0,0]},
+    {"part":"vsat-mount","model":"vsat-mount","room":"camp","at":[-5.76,-0.1,1.245],"rot":[0,0,0]},
+    {"part":"vsat-dish","model":"vsat-dish","room":"camp","on":"vsat-mount","at":[-0.025,0.62,0.37],"rot":[0,0,0]},
+    {"part":"vsat-feed","model":"vsat-feed","room":"camp","on":"vsat-mount","at":[-0.02,1,0.385],"rot":[0,0,0]},
+    {"part":"vsat-lnb","model":"vsat-lnb","room":"camp","on":"vsat-mount","at":[-0.06,0.32,-0.11],"rot":[0,0,0]},
+    {"part":"vsat-cases","model":"vsat-cases","room":"camp","at":[-7.7,0.01,-0.53],"rot":[0,0,0]},
+    {"part":"generator-site","model":"generator-site","room":"camp","at":[-3.3,-0.1,6.4],"rot":[0,0,0]},
+    {"part":"generator","model":"generator","room":"camp","on":"generator-site","at":[-0.005,0.11,0.005],"rot":[0,0,0]},
+    {"part":"generator-cover","model":"generator-cover","room":"camp","on":"generator-site","at":[0,1.14,0],"rot":[0,0,0]},
+    {"part":"truck","model":"truck","room":"camp","at":[7.02,-0.01,3.485],"rot":[0,0,0]},
+    {"part":"truck-net","model":"truck-net","room":"camp","on":"truck","at":[1.37,0.04,0.23],"rot":[0,0,0]},
+    {"part":"truck-stays","model":"truck-stays","room":"camp","on":"truck","at":[-2.29,0.83,-0.41],"rot":[0,0,0]},
+    {"part":"sandbags","model":"sandbags","room":"camp","at":[-5.81,0.03,1.26],"rot":[0,0,0]},
+    {"part":"crate","model":"crate","room":"camp","at":[-3.78,0,-2.795],"rot":[0,0,0]},
+    {"part":"jerrycan-1","model":"jerrycan-1","room":"camp","at":[-9.66,0.01,5],"rot":[0,0,0]},
+    {"part":"jerrycan-2","model":"jerrycan-2","room":"camp","at":[-9.34,0.01,4.9],"rot":[0,0,0]},
+    {"part":"tables","model":"tables","room":"camp","at":[-2.56,0.11,-1.93],"rot":[0,0,0]},
+    {"part":"laptop","model":"laptop","room":"camp","on":"tables","at":[-0.065,0.73,-0.4],"rot":[0,0,0]},
+    {"part":"skylink-router","model":"skylink-router","room":"camp","on":"tables","at":[-0.09,0.73,-1.22],"rot":[0,0,0]},
+    {"part":"vsat-modem","model":"vsat-modem","room":"camp","on":"tables","at":[-0.02,0.73,-0.815],"rot":[0,0,0]},
+    {"part":"table-kit","model":"table-kit","room":"camp","on":"tables","at":[0.055,0.73,0.79],"rot":[0,0,0]},
+    {"part":"power-station","model":"power-station","room":"camp","at":[-2.535,0.11,-3.05],"rot":[0,0,0]},
+    {"part":"power-strip","model":"power-strip","room":"camp","at":[-2.41,0.11,-2.58],"rot":[0,0,0]},
+    {"part":"chair","model":"chair","room":"camp","at":[-1.655,0.11,-2.43],"rot":[0,0,0]},
+    {"part":"chair-2","model":"chair-2","room":"camp","at":[-1.775,0.11,-1.03],"rot":[0,0,0]},
+    {"part":"cot","model":"cot","room":"camp","at":[2.45,0.11,-4.35],"rot":[0,0,0]},
+    {"part":"map-board","model":"map-board","room":"camp","at":[-1.05,0.11,-6.985],"rot":[0,0,0]},
+    {"part":"cases","model":"cases","room":"camp","at":[0.06,0.11,-1.48],"rot":[0,0,0]},
+    {"part":"second-bed","model":"folding-bed","room":"camp","at":[1.02,0.11,-6.88],"rot":[0,2,0],"prop":true},
+    {"part":"sleeping-bag","model":"sleeping-bag","room":"camp","on":"second-bed","at":[-0.58,0.412,0],"rot":[0,8,0],"prop":true},
+    {"part":"hand-lamp","model":"hand-lamp","room":"camp","at":[1.72,0.11,-6.3],"rot":[0,-25,0],"prop":true},
+    {"part":"binoculars","model":"binoculars","room":"camp","at":[2.6,0.525,-1.9],"rot":[0,-70,0],"prop":true}
+  ],
+  "cables": [],
+  "routes": [],
+  "outside": {},
+  "spots": [
+    {"id":"outside","room":"camp","name":"Outside","eye":[-2.5,1.85,9.5],"look":[-3,0.8,1]},
+    {"id":"inside","room":"camp","name":"Inside the tent","eye":[0.35,1.6,-4.1],"look":[-1.6,0.78,-2.1]}
+  ]
+}

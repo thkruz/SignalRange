@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSite3d } from './fake-site3d';
 
 vi.mock('draggabilly', () => ({
   default: class {
@@ -43,6 +44,7 @@ const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubble
 const plant = () => PhysicalPlantService.getInstance().plant;
 
 beforeEach(() => {
+  fakeSite3d();
   EventBus.destroy();
   SimClock.reset();
   Rng.setSeed(11);

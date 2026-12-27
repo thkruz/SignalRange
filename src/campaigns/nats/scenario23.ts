@@ -6,7 +6,7 @@ import type { dB, dBm, Hertz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite } from './satellites';
 
 /**
  * NATS Level 23: "Emergency Bypass"
@@ -19,13 +19,16 @@ import { ses10Satellite, tidemark1Satellite } from './satellites';
  *   First scenario where the automation itself is the broken thing.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T1588: Diagnose faulty system and server hardware
+ *
  * Primary Codes:
  *   - S0424: Skill in executing command line tools (manual operation)
- *   - T1588: Diagnose faulty system and server hardware
  *   - S0671: Skill in implementing contingency and recovery plans
  *
  * Supporting Codes:
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
  *
@@ -57,7 +60,7 @@ export const scenario23Data: ScenarioData = {
   id: 'nats-scenario23',
   prerequisiteScenarioIds: ['nats-scenario22'],
   url: 'nats/scenarios/nats-scenario23',
-  imageUrl: 'nats/23/card.png',
+  imageUrl: 'nats/23/card.webp',
   number: 23,
   title: 'Emergency Bypass',
   subtitle: 'Manual Operations During Automation Failure',
@@ -110,7 +113,7 @@ export const scenario23Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark1Satellite, spindrift10Satellite],
     scenarioStartDate: '2026-03-19', // Thursday, per the brief
     scenarioStartWallTime: '14:02:00',
     missionBriefUrl: 'https://docs.signalrange.space/campaign-1/scenario-23?content-only=true&dark=true',
@@ -185,7 +188,7 @@ export const scenario23Data: ScenarioData = {
     // ============================================================
     {
       id: 'confirm-fault-dashboard',
-      nice: ['T1588', 'T0531'],
+      nice: ['T1588'],
       title: 'Confirm the Automation Fault',
       description: 'On the Dashboard, confirm the RF chain is healthy. The ACU fault itself shows on the alarm ticker and in red on the Antenna card.',
       groundStation: 'VT-01',
@@ -258,7 +261,7 @@ export const scenario23Data: ScenarioData = {
     },
     {
       id: 'no-reboot-quiz',
-      nice: ['T1588', 'T0531'],
+      nice: ['T0237'],
       title: 'Why Not Reboot It',
       description: 'IT has asked you not to power-cycle the controller (ticket NOC-2026-2231). Confirm why going manual beats rebooting right now.',
       groundStation: 'VT-01',
@@ -589,12 +592,54 @@ export const scenario23Data: ScenarioData = {
       points: 10,
     },
     {
+      id: 'read-the-acu-panel',
+      // S0671: Skill in troubleshooting - reporting what is observed without disturbing the fault
+      nice: ['T1588', 'S0671'],
+      title: 'Read the ACU Front Panel',
+      description:
+        "IT wants to know what the ACU itself shows before they start. Go to Rack 1 and read its front panel. Don't touch the power switch: a restart erases the crash dump.",
+      groundStation: 'VT-01',
+      prerequisiteObjectiveIds: ['geo-feasibility-quiz'],
+      timeLimitSeconds: 4 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'unit-read',
+          description: 'ACU Front Panel Read',
+          next: 'Go to Rack 1 and read the antenna control unit.',
+          params: { part: 'acu' },
+        },
+        {
+          type: 'status-check',
+          description: 'Front Panel Reported',
+          params: {
+            question: 'What do you report to IT from the front panel?',
+            options: [
+              'It is powered, it says AUTOMATION FAULT and MANUAL, and its position matches ACU Control',
+              'It is powered and shows no fault, so the alarm exists only on the console',
+              'The display is blank, so the unit has already restarted',
+              'It says AUTOMATION FAULT, but its position is far from the one on ACU Control',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The display and the position readout still work. Only the automation has stopped. That tells IT the unit is alive and that its crash dump should still be there.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      failWhen: { type: 'equipment-not-powered', description: 'ACU Switched Off', params: { equipment: 'antenna' } },
+      failMessage: 'The ACU restarted and the crash dump is gone. IT asked for the opposite.',
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'it-coordination-quiz',
-      nice: ['T0531', 'S0671'],
+      nice: ['S0671'],
       title: 'Coordinate the Repair',
       description: "IT is ready to attempt the recovery. Choose how you'll coordinate with them.",
       groundStation: 'VT-01',
-      prerequisiteObjectiveIds: ['geo-feasibility-quiz'],
+      prerequisiteObjectiveIds: ['read-the-acu-panel'],
       timeLimitSeconds: 2 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
@@ -666,7 +711,7 @@ export const scenario23Data: ScenarioData = {
     intro: {
       text: `
       <p>
-        <em>[Dana, at your console, 14:02]</em>
+        <em>[Call from Dana, 14:02]</em>
       </p>
       <p>
         "The automation processor in the ACU faulted at 1358, so program-track, move-to-target and step-track are all offline. The ACU is the antenna control unit, the box that points the dish. The dish is parked on TIDEMARK-1 where the processor died. The servos and manual mode still work, because it's the brains that failed, not the muscles. IT owns the controller and doesn't know when it'll be back. You own the link. Get into manual cleanly, prove you're on the bird using the spectrum, and hold it there. Do NOT play with the broken automation while IT diagnoses it."

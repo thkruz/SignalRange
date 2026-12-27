@@ -224,13 +224,17 @@ export class DspCore {
     };
   }
 
-  stopAudio(): void {
+  private flushAudio_(): void {
     if (this.audioFlowing_) {
       const m: AudioMessage = { type: 'flush' };
       this.out_.audio(m, []);
     }
     this.audioFlowing_ = false;
     this.audioBreak_ = true;
+  }
+
+  stopAudio(): void {
+    this.flushAudio_();
     this.squelch_.reset();
   }
 
@@ -430,6 +434,7 @@ export class DspCore {
   }
 
   onBlock(m: Extract<BlockMessage, { type: 'block' }>): void {
+    const startedAtMs = this.out_.epochMs();
     const t0 = this.out_.now();
     const start = BigInt(m.startSample);
     const samples = m.bytes >> 1;
@@ -471,11 +476,19 @@ export class DspCore {
           arrivedAtMs: m.arrivedAtMs,
           blockMs: (samples / this.sampleRateHz_) * 1000,
           afterBreak: this.audioBreak_,
+          seq: m.seq,
+          startedAtMs,
+          sentAtMs: this.out_.epochMs(),
         };
-        this.out_.audio(msg, [copy.buffer]);
-        this.audioSamplesSent_ += copy.length;
-        this.audioBreak_ = false;
-        this.audioFlowing_ = true;
+        if (this.vfo_?.muted) {
+          this.flushAudio_();
+        } else {
+          // Counted first: the worker gives the samples away, and the array is empty afterwards
+          this.audioSamplesSent_ += copy.length;
+          this.out_.audio(msg, [copy.buffer]);
+          this.audioBreak_ = false;
+          this.audioFlowing_ = true;
+        }
       }
     }
     this.out_.ack(m.seq);
@@ -758,15 +771,8 @@ export class DspCore {
     const virtual = this.scene_.virtualStations ?? [];
     const virtualOn = this.virtual_ !== null && fe !== undefined;
 
-    const realDb = this.scene_.antenna?.realSamplesDb;
-
     return {
       hardwareEnabled: this.scene_.hardwareEnabled,
-      ...(realDb !== undefined && Number.isFinite(realDb)
-        ? {
-            antennaNote: `antenna model on: the real radio's samples are attenuated by ${Math.abs(Math.min(0, realDb)).toFixed(1)} dB for the feed line, adapters, connections and mismatch compared with the default bench (attenuation only, no direction or polarisation)`,
-          }
-        : {}),
       ...(fe && g
         ? { levelModel: { gainDb: g.gainDb, gainAssumed: g.assumed, calibrated: HYBRID_LEVEL_CALIBRATED, note: hybridLevelNote(fe.tunerGainDb, this.centerFrequencyHz_) } }
         : {}),
@@ -775,7 +781,7 @@ export class DspCore {
           id: v.id,
           enabled: true,
           rendering: virtualOn && Math.abs(v.frequencyHz - this.centerFrequencyHz_) <= this.sampleRateHz_ / 2,
-          reason: !fe ? 'No RTL-SDR front end behind the stream.' : !this.tracks_ ? 'No programme material loaded.' : '',
+          reason: !fe ? 'No front end behind the stream.' : !this.tracks_ ? 'No programme material loaded.' : '',
           frequencyHz: v.frequencyHz,
           levelDbfs: fe ? hybridDbfs(v.levelDbm, fe.tunerGainDb, this.centerFrequencyHz_) : Number.NEGATIVE_INFINITY,
           levelDbm: v.levelDbm,
@@ -796,16 +802,6 @@ export class DspCore {
   }
 
   /**
-   * Linear factor on the real radio's samples from the opt-in antenna model, at most 1: the scene's `realSamplesDb` is
-   * clamped to 0 dB or below here as well, so this path can never add digital gain.
-   */
-  private realSampleFactor_(): number {
-    const db = this.scene_.antenna?.realSamplesDb;
-
-    return db === undefined || !Number.isFinite(db) ? 1 : 10 ** (Math.min(0, db) / 20);
-  }
-
-  /**
    * Builds the composite stream for one block: the radio's 8-bit samples as full-scale floats (or simulated front-end
    * noise when the radio's contribution is off) plus each simulated station at its place in scene time.
    */
@@ -817,13 +813,6 @@ export class DspCore {
     const out = this.composite_;
     if (this.scene_.hardwareEnabled) {
       convertToFloat(this.wireFormat_, bytes, out);
-      // Opt-in antenna model on the real radio's samples: attenuation only (the factor is at most 1)
-      const k = this.realSampleFactor_();
-      if (k < 1) {
-        for (let i = 0; i < n; i++) {
-          out[i] *= k;
-        }
-      }
     } else {
       // Counter-based Gaussian noise: a function of (seed, absolute sample index), so it too follows scene time
       this.noise_.setPowerDbfs(this.floorDbfs_);

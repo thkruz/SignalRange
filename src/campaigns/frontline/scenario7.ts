@@ -2,8 +2,10 @@ import { Character, Emotion } from '@app/modal/character-enum';
 import type { HandoverFormConfig } from '@app/physical/field-records';
 import { applyCampField, OLA_CHECK_CARD, SKYLINK_SERVICE } from './camp-field-config';
 import { correctionApproved, correctionFiled, handoverCurrent, handoverValid, recordAccepted, samplesCurrent, workloadVerified } from './frontline-conditions';
+import { withNextLines } from './next-lines';
 import { checked, pick } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
+import { withPlaces } from './step-places';
 
 /**
  * C6 S7: equipment acceptance at Kivilahti. A configuration discrepancy is not proof of compromise.
@@ -210,168 +212,170 @@ if (settings.physicalPlant) {
   ];
 }
 
-export const frontlineScenario7Data: FrontlineScenarioData = {
-  id: 'frontline-scenario7',
-  url: 'frontline/scenarios/frontline-scenario7',
-  imageUrl: 'frontline/physical/card-inside-night.webp',
-  number: 7,
-  isDisabled: false,
-  prerequisiteScenarioIds: ['frontline-scenario6'],
-  title: 'Accept Equipment Securely',
-  subtitle: 'Hardware Health and Authorized Service',
-  duration: '25-35 min',
-  difficulty: 'intermediate',
-  missionType: 'Field Service Assessment',
-  description:
-    'Tomek has delivered a replacement router with a depot test record, but its service handover is incomplete. Compare the unit, authorized inventory, and configuration history before accepting it.<br/><br/>Working hardware does not establish that the correct account and configuration are in use. Preserve discrepancies, request the approved correction, and verify the result without bypassing access controls.',
-  equipment: ['Replacement router', 'SkyLink terminal', 'Authorized inventory and service record', 'Laptop and physical inspection tools'],
-  settings,
-  mechanicTodos: [],
-  objectives: [
-    {
-      id: 's07-reconcile-delivery',
-      title: 'Reconcile the Delivery',
-      description: 'Compare the delivered unit with the authorized inventory and account assignment. Record what matches and what still lacks confirmation.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: [],
-      nice: ['T0431', 'K0645'],
-      points: 15,
-      conditions: [handoverValid('inventory', 'Delivered equipment and assignment compared')],
-    },
-    {
-      id: 's07-separate-readiness',
-      title: 'Separate Hardware from Service Readiness',
-      description: 'Inspect the replacement router and compare the hardware checks with its registration and authorization state. Keep incomplete checks visible.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s07-reconcile-delivery'],
-      nice: ['T0431', 'K0741'],
-      points: 15,
-      conditions: [
-        {
-          type: 'part-inspected',
-          description: 'SkyLink router inspected',
-          mustMaintain: false,
-          params: {
-            partId: 'skylink-router',
+export const frontlineScenario7Data: FrontlineScenarioData = withPlaces(
+  withNextLines({
+    id: 'frontline-scenario7',
+    url: 'frontline/scenarios/frontline-scenario7',
+    imageUrl: 'frontline/cards/inside-night.webp',
+    number: 7,
+    isDisabled: false,
+    prerequisiteScenarioIds: ['frontline-scenario6'],
+    title: 'Accept Equipment Securely',
+    subtitle: 'Hardware Health and Authorized Service',
+    duration: '25-35 min',
+    difficulty: 'intermediate',
+    missionType: 'Field Service Assessment',
+    description:
+      'Tomek has delivered a replacement router with a depot test record, but its service handover is incomplete. Compare the unit, authorized inventory, and configuration history before accepting it.<br/><br/>Working hardware does not establish that the correct account and configuration are in use. Preserve discrepancies, request the approved correction, and verify the result without bypassing access controls.',
+    equipment: ['Replacement router', 'SkyLink terminal', 'Authorized inventory and service record', 'Laptop and physical inspection tools'],
+    settings,
+    mechanicTodos: [],
+    objectives: [
+      {
+        id: 's07-reconcile-delivery',
+        title: 'Reconcile the Delivery',
+        description: 'Compare the delivered unit with the authorized inventory and account assignment. Record what matches and what still lacks confirmation.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: [],
+        nice: ['K0645', 'T1572'],
+        points: 15,
+        conditions: [handoverValid('inventory', 'Delivered equipment and assignment compared')],
+      },
+      {
+        id: 's07-separate-readiness',
+        title: 'Separate Hardware from Service Readiness',
+        description: 'Inspect the replacement router and compare the hardware checks with its registration and authorization state. Keep incomplete checks visible.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s07-reconcile-delivery'],
+        nice: ['T0431', 'K0741'],
+        points: 15,
+        conditions: [
+          {
+            type: 'part-inspected',
+            description: 'SkyLink router inspected',
+            mustMaintain: false,
+            params: {
+              partId: 'skylink-router',
+            },
           },
-        },
-        samplesCurrent(SKYLINK_SERVICE, ['power', 'local', 'registration'], 'Current service readings taken'),
-        handoverValid('readiness', 'Hardware and service readiness recorded separately'),
-      ],
-    },
-    {
-      id: 's07-review-records',
-      title: 'Review the Configuration History',
-      description:
-        'Read the configuration and access history under Records and notices (Site tab) and compare it with the approved handover. Then fill in the Configuration review form: submitting it preserves the entry whose authorization cannot be established.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s07-separate-readiness'],
-      nice: ['K0645', 'K0792'],
-      points: 15,
-      conditions: [handoverValid('config-review', 'Configuration review submitted, unexplained entry preserved')],
-    },
-    {
-      id: 's07-assess-discrepancy',
-      title: 'State What the Evidence Supports',
-      description:
-        'The reviewed configuration record contains an entry without an approval reference. Assess what that omission establishes before requesting a correction. A Knowledge Check opens for this step (Open Quiz banner, or the ? in this list); answering it completes the step.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s07-review-records'],
-      nice: ['T0081', 'K0792'],
-      points: 10,
-      conditions: [
-        {
-          type: 'status-check',
-          description: 'Discrepancy Assessed Without Unsupported Attribution',
-          mustMaintain: false,
-          params: {
-            character: Character.SYSTEM,
-            question: 'What can you conclude from a configuration entry with no matching approval reference?',
-            options: [
-              'The unit is compromised and every other record must be discarded.',
-              'The entry is unexplained and needs authorized review.',
-              'The missing reference is harmless because the depot hardware test passed.',
-            ],
-            correctIndex: 1,
-            explanation:
-              "The record establishes an unexplained discrepancy, not its cause. Preserve it and request authorized review. A depot hardware test can't validate a later configuration change.",
+          samplesCurrent(SKYLINK_SERVICE, ['power', 'local', 'registration'], 'Current service readings taken'),
+          handoverValid('readiness', 'Hardware and service readiness recorded separately'),
+        ],
+      },
+      {
+        id: 's07-review-records',
+        title: 'Review the Configuration History',
+        description:
+          'Read the configuration and access history in Records and notices (with your documents) and compare it with the approved handover. Then fill in the Configuration review form: submitting it preserves the entry whose authorization cannot be established.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s07-separate-readiness'],
+        nice: ['K0645', 'K0792', 'T1578'],
+        points: 15,
+        conditions: [handoverValid('config-review', 'Configuration review submitted, unexplained entry preserved')],
+      },
+      {
+        id: 's07-assess-discrepancy',
+        title: 'State What the Evidence Supports',
+        description:
+          'The reviewed configuration record contains an entry without an approval reference. Assess what that omission establishes before requesting a correction. A Knowledge Check opens for this step (Open Quiz banner, or the ? in this list); answering it completes the step.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s07-review-records'],
+        nice: ['K0792'],
+        points: 10,
+        conditions: [
+          {
+            type: 'status-check',
+            description: 'Discrepancy Assessed Without Unsupported Attribution',
+            mustMaintain: false,
+            params: {
+              character: Character.SYSTEM,
+              question: 'What can you conclude from a configuration entry with no matching approval reference?',
+              options: [
+                'The unit is compromised and every other record must be discarded.',
+                'The entry is unexplained and needs authorized review.',
+                'The missing reference is harmless because the depot hardware test passed.',
+              ],
+              correctIndex: 1,
+              explanation:
+                "The record establishes an unexplained discrepancy, not its cause. Preserve it and request authorized review. A depot hardware test can't validate a later configuration change.",
+            },
           },
+        ],
+      },
+      {
+        id: 's07-request-correction',
+        title: 'Request the Authorized Correction',
+        description:
+          'File the correction request under Records and notices. The service contact answers in the Notice inbox after a short wait. Retain the response and approved configuration before accepting service.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s07-assess-discrepancy'],
+        nice: ['K0645', 'T1579'],
+        points: 15,
+        conditions: [correctionFiled(REQUEST, 'Correction request filed with the service contact'), correctionApproved(REQUEST, 'Approved configuration received')],
+      },
+      {
+        id: 's07-verify-acceptance',
+        title: 'Verify and Hand Over the Unit',
+        description:
+          'Start an Ola application check from MissionRunner after the approved correction (the form needs a run that began after the reply). Accept the unit once every record row reads Matches, then submit the accepted configuration, its evidence, and any unresolved concerns for the next operator.',
+        groundStation: 'FL-01',
+        prerequisiteObjectiveIds: ['s07-request-correction'],
+        nice: ['T0431', 'K0645'],
+        points: 25,
+        conditions: [
+          recordAccepted(UNIT, 'SkyLink router accepted on a matching record'),
+          workloadVerified({ card: OLA_CHECK_CARD.id, service: SKYLINK_SERVICE, afterRequestApproved: REQUEST }, 'Service checked after the approved correction'),
+          handoverCurrent('acceptance', 'Authorized service verified and handover submitted'),
+        ],
+      },
+    ],
+    dialogClips: {
+      intro: {
+        character: Character.TOMASZ_WRONA,
+        audioUrl: '',
+        emotion: Emotion.NEUTRAL,
+        text: "The replacement router passed its depot test, but the account handover hasn't been confirmed. I've brought the records with the unit. Check them together before you count it as ready. Your task sheet is on the clipboard.",
+      },
+      objectivesOnStart: {
+        's07-reconcile-delivery': {
+          character: Character.TOMASZ_WRONA,
+          audioUrl: '',
+          text: 'The label tells you which unit arrived. The service record tells you what was tested. I keep them together because neither one answers every acceptance question.',
         },
-      ],
-    },
-    {
-      id: 's07-request-correction',
-      title: 'Request the Authorized Correction',
-      description:
-        'File the correction request under Records and notices. The service contact answers in the Notice inbox after a short wait. Retain the response and approved configuration before accepting service.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s07-assess-discrepancy'],
-      nice: ['T1567', 'K0645'],
-      points: 15,
-      conditions: [correctionFiled(REQUEST, 'Correction request filed with the service contact'), correctionApproved(REQUEST, 'Approved configuration received')],
-    },
-    {
-      id: 's07-verify-acceptance',
-      title: 'Verify and Hand Over the Unit',
-      description:
-        'Start an Ola application check from MissionRunner after the approved correction (the form needs a run that began after the reply). Accept the unit once every record row reads Matches, then submit the accepted configuration, its evidence, and any unresolved concerns for the next operator.',
-      groundStation: 'FL-01',
-      prerequisiteObjectiveIds: ['s07-request-correction'],
-      nice: ['T0431', 'K0645'],
-      points: 25,
-      conditions: [
-        recordAccepted(UNIT, 'SkyLink router accepted on a matching record'),
-        workloadVerified({ card: OLA_CHECK_CARD.id, service: SKYLINK_SERVICE, afterRequestApproved: REQUEST }, 'Service checked after the approved correction'),
-        handoverCurrent('acceptance', 'Authorized service verified and handover submitted'),
-      ],
-    },
-  ],
-  dialogClips: {
-    intro: {
-      character: Character.TOMASZ_WRONA,
-      audioUrl: '',
-      emotion: Emotion.NEUTRAL,
-      text: "The replacement router passed its depot test, but the account handover hasn't been confirmed. I've brought the records with the unit. Check them together before you count it as ready. Your task sheet is on the clipboard in the tray.",
-    },
-    objectivesOnStart: {
-      's07-reconcile-delivery': {
-        character: Character.TOMASZ_WRONA,
-        audioUrl: '',
-        text: 'The label tells you which unit arrived. The service record tells you what was tested. I keep them together because neither one answers every acceptance question.',
+        's07-separate-readiness': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "A healthy device can still have the wrong service assignment. Keep those checks separate so a passed hardware test doesn't hide unfinished work.",
+        },
+        's07-review-records': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: 'Use the approved handover as your reference. If a change has no explanation, keep the record intact so the service contact can review the same evidence.',
+        },
+        's07-request-correction': {
+          character: Character.TOMASZ_WRONA,
+          audioUrl: '',
+          text: "I'll pass the discrepancy to the authorized service contact with the unit's record. We need a confirmed correction, not another assumption about what the depot checked.",
+        },
+        's07-verify-acceptance': {
+          character: Character.ALEKSANDRA_WYSOCKA,
+          audioUrl: '',
+          text: "Let me know when the corrected service is ready for a fresh check. I won't count an earlier result as proof of the new configuration.",
+        },
       },
-      's07-separate-readiness': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "A healthy device can still have the wrong service assignment. Keep those checks separate so a passed hardware test doesn't hide unfinished work.",
-      },
-      's07-review-records': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: 'Use the approved handover as your reference. If a change has no explanation, keep the record intact so the service contact can review the same evidence.',
-      },
-      's07-request-correction': {
-        character: Character.TOMASZ_WRONA,
-        audioUrl: '',
-        text: "I'll pass the discrepancy to the authorized service contact with the unit's record. We need a confirmed correction, not another assumption about what the depot checked.",
-      },
-      's07-verify-acceptance': {
-        character: Character.ALEKSANDRA_WYSOCKA,
-        audioUrl: '',
-        text: "Let me know when the corrected service is ready for a fresh check. I won't count an earlier result as proof of the new configuration.",
+      objectives: {
+        's07-assess-discrepancy': {
+          character: Character.MAREK_DOMANSKI,
+          audioUrl: '',
+          text: "You've kept the discrepancy separate from a claim about its cause. That gives the reviewer a useful question without losing the original evidence.",
+        },
+        's07-verify-acceptance': {
+          character: Character.TOMASZ_WRONA,
+          audioUrl: '',
+          emotion: Emotion.HAPPY,
+          text: "The accepted configuration now has a current check and a clear record. I'll attach that handover to this unit so the next delivery doesn't start with the same uncertainty.",
+        },
       },
     },
-    objectives: {
-      's07-assess-discrepancy': {
-        character: Character.MAREK_DOMANSKI,
-        audioUrl: '',
-        text: "You've kept the discrepancy separate from a claim about its cause. That gives the reviewer a useful question without losing the original evidence.",
-      },
-      's07-verify-acceptance': {
-        character: Character.TOMASZ_WRONA,
-        audioUrl: '',
-        emotion: Emotion.HAPPY,
-        text: "The accepted configuration now has a current check and a clear record. I'll attach that handover to this unit so the next delivery doesn't start with the same uncertainty.",
-      },
-    },
-  },
-};
+  })
+);

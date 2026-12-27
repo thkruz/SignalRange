@@ -1,8 +1,10 @@
+import { devFlag } from '@app/dev-menu/dev-flags';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { CountdownHold } from '@app/objectives/countdown-hold';
+import { holdTab, releaseTab } from '@app/presentation/tab-guard';
 import { SimClock } from '@app/simulation/sim-clock';
 import SoundManager from '@app/sound/sound-manager';
 import { playerDelay } from '@app/testing/manual-clock';
@@ -12,6 +14,8 @@ import { DialogHistoryManager } from './dialog-history-manager';
 import { type DismissCause, DismissInputGuard } from './dismiss-input-guard';
 import './dialog-manager.css';
 import { fillDialogTokens } from './dialog-tokens';
+import { isFieldTalk } from './field-talk';
+import { focusNextStep } from './focus-next-step';
 
 /**
  * Strip HTML tags from text for TTS fallback
@@ -28,12 +32,6 @@ interface QueuedDialog {
   audioUrl: string;
   title: string;
   emotion?: Emotion;
-}
-
-declare global {
-  interface Window {
-    AUTO_CLOSE_DIALOGS?: boolean;
-  }
 }
 
 const dismissInputGuard = new DismissInputGuard();
@@ -69,6 +67,9 @@ export class DialogManager {
   private isTtsActive_ = false;
   /** True once the dialog has been on screen for REVEAL_DELAY_MS; click/keys close it from then on */
   private isRevealed_ = false;
+  /** What had the focus before the conversation; a queued line keeps the first one */
+  private opener_: HTMLElement | null = null;
+  private isFocusOwed_ = false;
   /** A press began on the overlay, so its release may count as a click */
   private isPressed_ = false;
   private revealTimeoutId_: number | null = null;
@@ -122,6 +123,12 @@ export class DialogManager {
     overlay.className = 'dialog-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
+    // The field view: a panel over the scene in the style of a radio call, and the player can go on looking around
+    if (isFieldTalk()) {
+      overlay.classList.add('dialog-overlay--field');
+      overlay.setAttribute('aria-modal', 'false');
+      overlay.setAttribute('aria-label', characterName);
+    }
 
     overlay.innerHTML = html`
       <div class="dialog-box">
@@ -170,7 +177,7 @@ export class DialogManager {
     });
 
     // Debug: auto-close dialogs for faster testing
-    if (window.AUTO_CLOSE_DIALOGS) {
+    if (devFlag('AUTO_CLOSE_DIALOGS')) {
       this.hide();
       return;
     }
@@ -190,8 +197,15 @@ export class DialogManager {
     document.addEventListener('keydown', this.boundKeydown_, true);
 
     // Focus for accessibility
-    overlay.tabIndex = -1;
-    if (!SimClock.isPaused('menu')) overlay.focus();
+    const canTake = !SimClock.isPaused('menu');
+    if (isFieldTalk()) {
+      overlay.tabIndex = -1;
+      if (canTake) overlay.focus();
+      return;
+    }
+    if (!this.isFocusOwed_) this.opener_ = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.isFocusOwed_ = true;
+    holdTab(overlay as unknown as HTMLElement, canTake ? (overlay as unknown as HTMLElement) : null);
   }
 
   private handleKeydown_(e: KeyboardEvent): void {
@@ -348,8 +362,8 @@ export class DialogManager {
     // Remove event listeners
     const overlay = this.dialogElement;
 
-    // Leave focus on the page body rather than on the fading overlay, so no
-    // key reaches a control until the operator picks one
+    // While the overlay fades the focus is on the page body, so no key reaches
+    // a control; it goes back when the last line is gone
     if (document.activeElement instanceof HTMLElement && overlay.contains(document.activeElement)) {
       document.activeElement.blur();
     }
@@ -368,6 +382,7 @@ export class DialogManager {
       if (overlay.parentElement) {
         overlay.remove();
       }
+      releaseTab(overlay as unknown as HTMLElement);
       if (this.dialogElement === overlay) {
         this.dialogElement = null;
       }
@@ -378,11 +393,21 @@ export class DialogManager {
       // Keep holding through the gap before a queued dialog
       if (this.dialogQueue_.length === 0) {
         CountdownHold.set('dialog', false);
+        this.giveFocusBack_();
       }
 
       // Process next queued dialog
       this.processQueue_();
     }, playerDelay(300));
+  }
+
+  /** To where the player was, or on to the next step when that is gone; not when the player has moved on already */
+  private giveFocusBack_(): void {
+    const { opener_: opener } = this;
+    const isOwed = this.isFocusOwed_;
+    this.opener_ = null;
+    this.isFocusOwed_ = false;
+    if (isOwed && !SimClock.isPaused('menu') && (!document.activeElement || document.activeElement === document.body)) focusNextStep(opener);
   }
 
   private processQueue_(): void {

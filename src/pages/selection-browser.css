@@ -126,7 +126,7 @@
 }
 .selection-item:hover { background: var(--mc-equip-border); }
 .selection-item[aria-pressed="true"] { background: #383838; border-color: #555; border-left-color: var(--mc-menu-accent); }
-.selection-item:focus-visible, .selection-page button:focus-visible, .selection-page a:focus-visible { outline: 2px solid var(--mc-menu-accent); outline-offset: 2px; }
+.selection-item:focus-visible, .selection-page button:focus-visible, .selection-page a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px var(--mc-menu-accent); }
 .selection-item-number { color: var(--mc-menu-muted); font: 12px/1.7 monospace; }
 .selection-item[aria-pressed="true"] .selection-item-number { color: var(--mc-equip-text); }
 .selection-item-title { display: block; font-size: 14px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }

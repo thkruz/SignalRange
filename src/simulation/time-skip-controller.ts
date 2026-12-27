@@ -77,6 +77,12 @@ export interface TimeSkipConfig {
   horizonHours?: number;
 }
 
+/** Equipment warming up by itself. A wait on it ends when it is ready, or when it stops warming. */
+export interface WarmupSource {
+  readonly warmupRemainingMs: number;
+  readonly state: { readonly isPowered: boolean };
+}
+
 /** A resolved fast-forward: where it lands and what it is aiming at. */
 export interface SkipTarget {
   satelliteName: string;
@@ -117,6 +123,7 @@ export class TimeSkipController {
   private animationFrameId_: number | null = null;
   private objectiveSkip_: TimeSkipOffer | null = null;
   private passSkip_: SkipTarget | null = null;
+  private warmupWait_: { source: WarmupSource; label: string } | null = null;
   /**
    * Worker-found passes of pinned constellation members (cached async result).
    * The sync API returns what is here and kicks off a refresh when it is stale,
@@ -262,6 +269,33 @@ export class TimeSkipController {
     }
 
     return true;
+  }
+
+  /**
+   * Fast-forward to the end of an equipment warm-up, and no further. Run time moves as it would while waiting, so all
+   * equipment, weather and scheduled events are processed. Objective countdowns do not run; the mission limit does.
+   */
+  startWarmupWait(source: WarmupSource, label: string): boolean {
+    const totalMs = source.warmupRemainingMs;
+    if (totalMs <= 0 || this.getWarmupWaitBlockedReason() !== null) return false;
+
+    this.warmupWait_ = { source, label };
+    this.isSkipping_ = true;
+    this.totalMs_ = totalMs;
+    this.skippedMs_ = 0;
+    this.startedAtRealMs_ = Date.now();
+    if (OpsLogManager.isInitialized()) OpsLogManager.getInstance().log(`Waiting for the ${label}`, 'system', 'Time skip');
+    EventBus.getInstance().emit(Events.TIME_SKIP_STARTED, { satelliteName: '', label, isCancelable: true, targetMs: getSimulatedNowMs() + totalMs, totalMs });
+    this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+
+    return true;
+  }
+
+  getWarmupWaitBlockedReason(): string | null {
+    if (this.isSkipping_) return 'Skip already running';
+    if (SimClock.isPaused('menu') || (OpsLogManager.isInitialized() && OpsLogManager.getInstance().isPaused())) return 'Scenario clock is paused';
+
+    return null;
   }
 
   /**
@@ -543,11 +577,18 @@ export class TimeSkipController {
       return false;
     }
 
+    if (this.warmupWait_ && this.warmupWait_.source.warmupRemainingMs <= 0) {
+      this.finish_(this.warmupWait_.source.state.isPowered);
+
+      return false;
+    }
+
     const progress = Math.min(1, elapsedRealMs / this.animationMs);
     const requestedMs = TimeSkipController.ease_(progress) * this.totalMs_ - this.skippedMs_;
     // Normal simulation ticks also advance the clock during the animation.
     // Never add those seconds on top of the promised pass arrival time.
-    const chunkMs = this.passSkip_ ? Math.min(requestedMs, Math.max(0, this.passSkip_.targetMs - getSimulatedNowMs())) : requestedMs;
+    const limitMs = this.passSkip_ ? Math.max(0, this.passSkip_.targetMs - getSimulatedNowMs()) : (this.warmupWait_?.source.warmupRemainingMs ?? Number.POSITIVE_INFINITY);
+    const chunkMs = Math.min(requestedMs, limitMs);
 
     if (chunkMs > 0) {
       this.skippedMs_ += chunkMs;
@@ -561,7 +602,7 @@ export class TimeSkipController {
 
       // An objective wait is time the station sat through: run time (sim
       // timers, warm-ups, stabilisation) and weather ice move with it
-      if (this.objectiveSkip_) {
+      if (this.objectiveSkip_ || this.warmupWait_) {
         SimClock.advanceRun(chunkMs);
         if (WeatherManager.hasInstance()) {
           WeatherManager.getInstance().applyTimeSkip(chunkMs / 1000);
@@ -572,7 +613,9 @@ export class TimeSkipController {
       // clock, so they have to be told about the skip explicitly. The
       // objective whose wait this is does not pay for it.
       if (ObjectivesManager.hasInstance()) {
-        ObjectivesManager.getInstance().applyTimeSkip(chunkMs, this.objectiveSkip_?.objectiveId);
+        const objectives = ObjectivesManager.getInstance();
+        if (this.warmupWait_) objectives.applyEquipmentWait(chunkMs);
+        else objectives.applyTimeSkip(chunkMs, this.objectiveSkip_?.objectiveId);
       }
 
       EventBus.getInstance().emit(Events.TIME_SKIP_PROGRESS, {
@@ -622,6 +665,13 @@ export class TimeSkipController {
     this.objectiveSkip_ = null;
     const passSkip = this.passSkip_;
     this.passSkip_ = null;
+    const warmupWait = this.warmupWait_;
+    this.warmupWait_ = null;
+    if (warmupWait && OpsLogManager.isInitialized()) {
+      const seconds = Math.round(this.skippedMs_ / 1000);
+      const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      OpsLogManager.getInstance().log(`${isCompleted ? 'Waited out' : 'Stopped waiting for'} the ${warmupWait.label}: clock advanced ${time}`, 'system', 'Time skip');
+    }
     if (passSkip && OpsLogManager.isInitialized()) {
       this.logPassSkip_(passSkip, isCompleted);
     }

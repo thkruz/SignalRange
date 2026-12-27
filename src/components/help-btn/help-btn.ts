@@ -42,7 +42,7 @@ export class HelpButton {
     e.preventDefault();
 
     if (this.helpUrl_) {
-      ModalManager.getInstance().show(this.helpTitle_, `<iframe src="${this.helpUrl_}" style="width:100%;height:600px;border:none;"></iframe>`);
+      ModalManager.getInstance().show(this.helpTitle_, `<iframe src="${this.helpUrl_}" title="${this.helpTitle_}" style="width:100%;height:600px;border:none;"></iframe>`);
     } else {
       ModalManager.getInstance().show(this.helpTitle_, this.helpContent_);
     }

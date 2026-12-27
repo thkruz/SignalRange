@@ -1,0 +1,223 @@
+/*
+ * SignalBench, the receiver program on the laptop (sdr-app.ts, spectrum-panel.ts, display-controls.ts, engine-controls.ts).
+ *
+ * It looks like the SignalBench app: the colors, sizes and layout come from theme.css and window.css of that project
+ * (same author, AGPL-3.0; taken at 9f37886). When the app's look changes, change it here too. Everything stands under
+ * .ham-console, so the rest of the game keeps its own look.
+ *
+ * International Orange is a fill for what is selected or live, never the color of body text. The spectrum and the
+ * waterfall are drawn in their own colors.
+ */
+@font-face { font-family: 'Archivo'; src: url('/fonts/archivo-latin-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Archivo'; src: url('/fonts/archivo-latin-ext-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+.ham-console {
+  --bg: #141414;
+  --bar: #1a1a1a;
+  --panel: #1f1f1f;
+  --panel-2: #262626;
+  --control: #2b2b2b;
+  --hover: #3a3a3a;
+  --line: #333;
+  --edge: #4a4a4a;
+  --text: #ececec;
+  --text-2: #b8b8b8;
+  --text-3: #a3a3a3;
+  --orange: #ba160c;
+  --orange-2: #d41a0e;
+  --warn: #ffc266;
+  --alert: #ff9d8a;
+  --radius: 4px;
+  --font: 'Archivo', system-ui, sans-serif;
+  --num: 'Barlow Condensed', 'Archivo', sans-serif;
+  --bs-font-monospace: var(--font);
+  color-scheme: dark;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  font: 14px/1.4 var(--font);
+  color: var(--text);
+  background: var(--bg);
+}
+.ham-console * { scrollbar-width: thin; scrollbar-color: #555 transparent; }
+.ham-console :is(button, input, select, .sdr-spectrum-canvas):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ham-console .sdr-spectrum-canvas:focus-visible { outline-offset: -2px; }
+.ham-console .font-monospace { font-family: var(--font) !important; font-variant-numeric: tabular-nums; }
+
+/* ---- top bar: the name, the receiver, and the way back to the bench ---- */
+.ham-console-window { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ham-console .sdr-titlebar { flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 48px; padding: 0; color: var(--text); background: var(--panel); border-bottom: 1px solid var(--line); user-select: none; }
+.ham-console .sdr-wordmark { display: inline-flex; align-items: center; font-size: 13px; color: var(--text-2); }
+.ham-console .sdr-wordmark b { margin-right: 6px; font-size: 17px; font-weight: 800; font-stretch: 125%; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text); }
+.ham-console .sdr-wordmark::before { content: ''; width: 48px; height: 48px; margin-right: 12px; background: url('/images/signalbench-mark.svg') center / contain no-repeat; }
+.ham-console .sdr-device-label { margin-left: 12px; font-size: 13px; color: var(--text-2); }
+.ham-console .sdr-titlebar .sdr-device-pick { max-width: 14rem; }
+.ham-console-sources { position: absolute; z-index: 1; top: 0; right: 0; display: flex; align-items: center; gap: 8px; height: 47px; padding-right: 16px; }
+.ham-console-menu-item { font-size: 13px; color: var(--text-2); }
+.ham-console-menu-name { margin-right: 8px; font-weight: 600; color: var(--text); }
+.ham-console-experiment, .ham-console-experiment__ask { display: flex; align-items: center; gap: 8px; }
+.ham-console-experiment__question { font-size: 13px; }
+.ham-console .ham-console-experiment__yes { color: #fff; background: var(--orange); border-color: var(--orange); }
+.ham-console .ham-console-experiment__yes:hover { background: var(--orange-2); }
+
+/* ---- controls ---- */
+.ham-console .ham-sdr-tool, .ham-console-menu-btn { min-height: 30px; padding: 4px 11px; font: 13px/1.3 var(--font); color: #d8d8d8; background: var(--control); border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+.ham-console .ham-sdr-tool:hover:enabled, .ham-console-menu-btn:hover { background: var(--hover); }
+.ham-console .ham-sdr-tool:disabled { opacity: 0.5; cursor: default; }
+.ham-console .ham-sdr-tool.is-active { font-weight: 700; color: #fff; background: var(--orange); border-color: var(--orange); }
+/* A stopped simulated radio: its start control is the obvious next step */
+.ham-console .ham-sdr-tool.is-start-cta { font-weight: 700; color: #fff; background: var(--orange); }
+.ham-console .ham-sdr-tool.is-start-cta:hover:enabled { background: var(--orange-2); }
+.ham-console :is(.ham-sdr-type, .sdr-num, .sdr-select, .sdr-device-pick, .ham-sdr-step, .ham-console-picker, .form-control, .ham-engine select, .ham-engine input[type='text'], .ham-engine input[type='number']) { box-sizing: border-box; height: auto; min-height: 30px; margin: 0; padding: 3px 8px; font: 13px var(--font); color: var(--text); background-color: var(--bg); border: 1px solid var(--edge); border-radius: 3px; box-shadow: none; }
+.ham-console input.form-control { width: 100%; font-family: var(--font) !important; color: var(--text) !important; background-color: var(--bg) !important; border-color: var(--edge) !important; }
+.ham-console :is(.ham-sdr-type, .sdr-num, .sdr-select, .ham-sdr-step):disabled { color: #808080; opacity: 1; }
+.ham-console ::placeholder { color: var(--text-3); opacity: 1; }
+.ham-console .ham-sdr-tool-label { font: 13px/1.4 var(--font); color: var(--text-2); }
+.ham-console input[type='checkbox'] { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--orange-2); }
+.ham-console input[type='range'] { appearance: none; width: 100%; height: 22px; min-height: 22px; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.ham-console input[type='range']::-webkit-slider-runnable-track { height: 4px; background: #555; border: 0; border-radius: 2px; }
+.ham-console input[type='range']::-webkit-slider-thumb { appearance: none; width: 12px; height: 20px; margin-top: -8px; background: #fff !important; border: 0; border-radius: 2px; box-shadow: none; }
+.ham-console input[type='range']::-moz-range-track { height: 4px; background: #555; border: 0; border-radius: 2px; }
+.ham-console input[type='range']::-moz-range-thumb { width: 12px; height: 20px; background: #fff !important; border: 0; border-radius: 2px; box-shadow: none; }
+.ham-console .sdr-check-row { display: flex; align-items: center; gap: 8px; margin: 0; font: 13px/1.4 var(--font); color: var(--text); cursor: pointer; }
+.ham-console .sdr-check-row span { font: inherit; }
+
+/* ---- the program ---- */
+.ham-console .ham-sdr-app { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ham-console .ham-sdr-empty { margin: auto; padding: 24px; font-size: 16px; line-height: 1.5; text-align: center; color: var(--text-2); }
+.ham-console .ham-sdr-empty .fw-bold { font-size: 24px; font-weight: 600; color: var(--text); }
+.ham-console .ham-sdr-empty .small { font-size: 16px; }
+
+.ham-console .sdr-topbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 20px; background: var(--bar); border-bottom: 1px solid var(--line); }
+.ham-console .ham-sdr-freq { flex: none; display: inline-flex; align-items: baseline; font: 700 60px/0.86 var(--num); font-variant-numeric: tabular-nums; color: #fff; }
+.ham-console .ham-sdr-digit { position: relative; display: inline-block; width: 0.47em; line-height: 0.9; text-align: center; cursor: ns-resize; }
+.ham-console .ham-sdr-digit:hover { background: var(--orange); }
+.ham-console .ham-sdr-digit:focus-within { outline: 2px solid #fff; }
+.ham-console .ham-sdr-digit-half { position: absolute; left: 0; width: 100%; height: 50%; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.ham-console .ham-sdr-digit-half.up { top: 0; }
+.ham-console .ham-sdr-digit-half.down { bottom: 0; }
+.ham-console .ham-sdr-unit { margin-left: 8px; font: 500 24px var(--num); color: var(--text-2); }
+.ham-console .ham-sdr-type-row { display: flex; align-items: center; gap: 6px; }
+.ham-console .ham-sdr-type { width: 152px; }
+.ham-console .ham-sdr-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.ham-console .sdr-modes { flex-wrap: nowrap; gap: 2px; padding: 2px; background: var(--bg); border-radius: var(--radius); }
+.ham-console .sdr-modes .ham-sdr-tool-label { display: none; }
+.ham-console .sdr-modes .ham-sdr-tool:not(.is-active):not(:hover) { background: none; }
+.ham-console .sdr-chip { display: grid; font-size: 13px; line-height: 1.3; }
+.ham-console .sdr-chip-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ham-console .ham-sdr-level { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ham-console .ham-sdr-level-track { flex: 1; height: 8px; overflow: hidden; background: var(--control); border-radius: 2px; }
+.ham-console .ham-sdr-level-fill { height: 100%; background: linear-gradient(90deg, #238636, #d29922, #f85149); }
+.ham-console .sdr-level-text { min-width: 112px; font-size: 13px; white-space: nowrap; }
+
+.ham-console .sdr-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 304px; }
+.ham-console :is(.sdr-main, .ham-sdr-spectrum, .sdr-spectrum, .sdr-spectrum-body) { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ham-console :is(.ham-sdr-spectrum, .sdr-spectrum, .sdr-spectrum-body) { flex: 1; padding: 0; background: none; border: 0; border-radius: 0; }
+.ham-console .ham-sdr-spectrum .card-header { display: none; }
+.ham-console .sdr-spectrum-canvas { flex: 1; display: block; width: 100%; height: auto; min-height: 0; border: 0; border-radius: 0; cursor: crosshair; touch-action: none; }
+.ham-console .sdr-spectrum-readout { flex: none; overflow: hidden; padding: 5px 16px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); background: var(--bar); }
+.ham-console .sdr-wf-strip { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 16px; background: var(--bar); border-top: 1px solid var(--line); }
+
+/* ---- bands ---- */
+.ham-console .sdr-ribbon { position: relative; flex: none; display: flex; gap: 2px; padding: 5px 0; overflow-x: auto; background: var(--bar); border-top: 1px solid var(--line); scrollbar-width: none; }
+.ham-console .sdr-ribbon button { position: relative; flex: 1 0 auto; min-width: 108px; min-height: 28px; padding: 0 14px; font: 13px var(--font); white-space: nowrap; color: #d0d0d0; background: var(--control); border: 0; cursor: pointer; }
+.ham-console .sdr-ribbon button:hover:enabled { background: var(--hover); }
+.ham-console .sdr-ribbon button:disabled { color: #808080; background: none; cursor: default; }
+.ham-console .sdr-ribbon button[aria-current] { font-weight: 700; color: #fff; background: var(--orange); }
+.ham-console .sdr-ribbon button:focus-visible { outline-offset: -3px; }
+.ham-console .sdr-ribbon i { position: absolute; bottom: 0; width: 3px; height: 7px; margin-left: -1px; background: #fff; }
+
+/* ---- the column beside the spectrum ---- */
+.ham-console .sdr-side { min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); }
+.ham-console .sdr-section { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.ham-console .sdr-section-header { margin: 0 0 12px; font: 600 14px/1.4 var(--font); color: var(--text); }
+.ham-console .sdr-section-header button { display: flex; justify-content: space-between; width: 100%; padding: 2px 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.ham-console .sdr-section-header button::after { content: '\2212'; font-size: 17px; line-height: 1; color: var(--text-2); }
+.ham-console .is-folded .sdr-section-header { margin: 0; }
+.ham-console .is-folded .sdr-section-header button::after { content: '+'; }
+.ham-console .is-folded > :not(.sdr-section-header) { display: none !important; }
+
+.ham-console [data-section='reception'] { display: grid; gap: 10px; }
+.ham-console .sdr-audio-row { display: flex; gap: 8px; }
+.ham-console .sdr-audio-lamp, .ham-console .sdr-audio-btn:disabled { display: none; }
+.ham-console .sdr-audio-btn { flex: 1; min-height: 52px; font-size: 17px; font-weight: 700; font-stretch: 112%; border-radius: var(--radius); }
+.ham-console .sdr-audio-btn.is-cta { color: #fff; background: var(--orange); }
+.ham-console .sdr-audio-btn.is-cta:hover:enabled { background: var(--orange-2); }
+.ham-console .sdr-audio-note { font-size: 13px; color: var(--text-2); }
+.ham-console .sdr-audio-note:empty { display: none; }
+.ham-console .sdr-live-head { display: flex; align-items: baseline; gap: 8px; }
+.ham-console .sdr-live-tag { flex: none; padding: 1px 6px; font: 700 12px/1.4 var(--font); color: #fff; background: var(--orange); border-radius: 2px; }
+.ham-console .sdr-live-status { font-size: 14px; line-height: 1.4; color: var(--text); }
+.ham-console .sdr-live-numbers { font-size: 13px; color: var(--text-2); }
+/* Three lines, so the controls below stay where they are while it fills */
+.ham-console .sdr-caption { box-sizing: border-box; height: calc(3 * 1.4em + 16px); overflow-y: auto; padding: 8px 10px; font: 14px/1.4 var(--font); background: var(--bg); border-radius: var(--radius); }
+.ham-console .sdr-caption.is-empty { color: var(--text-3); }
+.ham-console .sdr-describe { color: var(--text-2); }
+.ham-console .sdr-earlier-note { margin-bottom: 8px; font-size: 13px; color: var(--text-2); }
+.ham-console .ham-sdr-heard { font-size: 13px; }
+.ham-console .ham-sdr-heard :is(.small, .text-secondary) { font-size: 13px; color: var(--text-2) !important; }
+.ham-console .ham-rx-earlier { padding: 1px 6px; font: 12px/1.4 var(--font); color: var(--text); background: var(--control); border: 0; border-radius: 2px; }
+
+.ham-console .sdr-presets .ham-sdr-tool, .ham-console .sdr-pan .ham-sdr-tool { flex: 1 0 auto; }
+.ham-console [data-section='display'] { display: grid; gap: 10px; }
+.ham-console [data-section='display'] .sdr-section-header { margin: 0; }
+.ham-console .ham-sdr-sliders { display: grid; gap: 14px; }
+.ham-console .ham-sdr-slider { display: grid; gap: 4px; margin: 0; }
+.ham-console .ham-sdr-slider-head { display: flex; justify-content: space-between; }
+.ham-console .ham-sdr-slider-val { font-size: 13px; white-space: nowrap; }
+.ham-console .sdr-display-controls { display: grid; gap: 10px; }
+.ham-console .sdr-btn-row { display: flex; gap: 4px; }
+.ham-console .sdr-btn-row .sdr-presets { flex: 1; min-width: 0; }
+.ham-console .sdr-num-pair { display: grid; gap: 6px; }
+.ham-console .sdr-num-row { display: flex; align-items: center; gap: 8px; margin: 0; }
+.ham-console .sdr-num-row .ham-sdr-tool-label { flex: 1; min-width: 0; }
+.ham-console .sdr-num { width: 5.2rem; }
+.ham-console .sdr-num-unit { min-width: 3rem; font: 13px var(--font); color: var(--text-2); }
+.ham-console .sdr-select { width: 7rem; }
+
+/* ---- radio ---- */
+.ham-console .ham-engine, .ham-console .ham-engine :is(.small, dd, dt, label, .ham-engine-gain-value) { font: 13px/1.45 var(--font); }
+.ham-console .ham-engine-panel-radio { display: grid; gap: 10px; }
+.ham-console .ham-engine-panel-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ham-console .ham-engine-panel-buttons .ham-sdr-tool { flex: 1 0 auto; }
+.ham-console .ham-engine-verdict, .ham-console .ham-engine-slow { padding: 10px 12px; font: 13px/1.45 var(--font); background: var(--panel-2); border-radius: var(--radius); }
+.ham-console .ham-engine-slow { color: var(--warn); }
+.ham-console .ham-engine-verdict[data-verdict='loss'] { color: var(--alert); }
+.ham-console .ham-engine-verdict[data-verdict='inconsistent'] { color: var(--warn); }
+.ham-console .ham-engine-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px 10px; margin: 0; }
+.ham-console .ham-engine-detail dt { font-weight: 400; color: var(--text-3); }
+.ham-console .ham-engine-detail dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ham-console .ham-engine-panel-gain { display: flex; align-items: center; gap: 8px; margin: 0; }
+.ham-console .ham-engine-panel-gain .ham-sdr-tool-label { flex: 1; min-width: 0; }
+.ham-console .ham-engine-panel-gain select { width: 7rem; }
+
+.ham-console [hidden] { display: none !important; }
+
+/* ---- messages ---- */
+.ham-console-feedback { position: absolute; z-index: 5; left: 16px; bottom: 92px; max-width: min(560px, calc(100% - 340px)); padding: 12px 16px; font: 15px/1.4 var(--font); color: var(--text); background: var(--panel-2); border: 1px solid var(--warn); border-radius: var(--radius); box-shadow: 0 8px 28px #000c; pointer-events: none; }
+
+/* The span and the filter also stand on the spectrum itself */
+@media (max-width: 1440px) {
+  .ham-console .sdr-chip { display: none; }
+}
+@media (max-width: 1240px) {
+  .ham-console .ham-sdr-freq { font-size: 48px; }
+  .ham-console .sdr-work { grid-template-columns: minmax(0, 1fr) 272px; }
+}
+@media (max-height: 800px) {
+  .ham-console .sdr-topbar { gap: 6px 18px; padding: 8px 16px; }
+  .ham-console .ham-sdr-freq { font-size: 48px; }
+}
+@media (max-width: 800px) {
+  .ham-console, .ham-console .ham-sdr-app { overflow-y: auto; }
+  .ham-console-sources { position: static; height: auto; padding: 8px 12px; }
+  .ham-console .sdr-modes { flex-wrap: wrap; }
+  .ham-console .sdr-work { grid-template-columns: minmax(0, 1fr); }
+  .ham-console .sdr-main { min-height: 360px; }
+  .ham-console .sdr-side { overflow: visible; border-left: 0; }
+}

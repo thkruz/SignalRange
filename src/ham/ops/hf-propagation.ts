@@ -10,9 +10,10 @@
  */
 
 import { freeSpacePathLossDb } from '@app/simulation/rf-geometry';
-import { hopElevationAngleDegP533, virtualSlantRangeKmP533 } from '@rftk';
+import { galacticNoiseFigureDb, hopElevationAngleDegP533, type ManMadeNoiseEnvironment, manMadeNoiseFigureDb, virtualSlantRangeKmP533 } from '@rftk';
 import type { HamContactRecord, LocalPosition, OnAirEmission, TxIntent } from '../ham-types';
-import { powerRatioToDbSafe } from '../radio/db-convert';
+import { dbToPowerRatioSafe, powerRatioToDbSafe } from '../radio/db-convert';
+import { noiseFloorDbm } from '../radio/link-model';
 import { clone, distanceKm, Outbox, type OutboxState, sameCall } from './ops-common';
 
 export type TenMetreCondition = 'open' | 'marginal' | 'closed';
@@ -33,6 +34,8 @@ export interface HfStationConfig {
   freqMHz: number;
   erpDbm: number;
   replyDelayS: number;
+  /** Radio noise around the station: 'residential' (default) for one at home, 'rural' for a portable one */
+  noiseEnvironment?: Extract<ManMadeNoiseEnvironment, 'residential' | 'rural'>;
 }
 
 export interface HfConfig {
@@ -65,7 +68,6 @@ export const LOCAL_KM = 40;
 const F2_HEIGHT_KM = 300;
 /** Longest one-hop ground distance sent through the curved-earth geometry (half the Earth circumference is 20015 km) */
 const MAX_CURVED_HOP_KM = 19000;
-const NOISE_FLOOR_DBM = -120; // 2.4 kHz including man-made noise
 const REQUIRED_SNR_DB = 3;
 const TUNE_TOL_HZ = 300;
 const ABSORPTION: Record<TenMetreCondition, number> = { open: 12, marginal: 28, closed: 200 };
@@ -87,6 +89,17 @@ export function fsplDb(distKm: number, freqHz: number): number {
   const km = Math.max(distKm, 0.1);
   if (Number.isFinite(freqHz) && freqHz > 0 && Number.isFinite(km)) return freeSpacePathLossDb(freqHz, km);
   return 32.44 + 20 * Math.log10(freqHz / 1e6) + 20 * Math.log10(km);
+}
+
+/**
+ * Median noise floor of a listening HF station, dBm: man-made plus galactic noise (ITU-R P.372, rftk). The receiver's own
+ * noise is left out: at HF it adds less than 0.1 dB. Below 10 MHz the ionosphere holds the galactic noise back.
+ */
+export function hfNoiseFloorDbm(freqMHz: number, bandwidthHz: number, environment: HfStationConfig['noiseEnvironment'] = 'residential'): number {
+  const manMade = dbToPowerRatioSafe(manMadeNoiseFigureDb({ environment, frequencyMhz: freqMHz }));
+  const galactic = freqMHz >= 10 ? dbToPowerRatioSafe(galacticNoiseFigureDb(freqMHz)) : 0;
+
+  return noiseFloorDbm(bandwidthHz, powerRatioToDbSafe(manMade + galactic));
 }
 
 /** Ray length of one F2 hop over the curved Earth, km (P.533-14 equations 13 and 19, 300 km mirror); flat triangle if the hop is not valid there */
@@ -142,7 +155,7 @@ export class HfPropagation {
   evaluate(e: OnAirEmission, st: HfStationConfig, nowS: number): HfEvaluation {
     const km = distanceKm(this.player_(), st.position);
     const { lossDb, condition } = this.pathLossDb(km, e.freqHz, nowS, st.freqMHz);
-    const noise = NOISE_FLOOR_DBM + powerRatioToDbSafe(Math.max(e.bandwidthHz, 100) / 2400);
+    const noise = hfNoiseFloorDbm(st.freqMHz, Math.max(e.bandwidthHz, 100), st.noiseEnvironment);
     const snrDb = e.erpDbm - lossDb - noise;
     const base = { snrDb, pathLossDb: lossDb, condition };
     if (e.mode !== 'USB') return { ...base, decoded: false, reason: 'wrong-mode' };

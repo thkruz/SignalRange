@@ -23,10 +23,15 @@ import { InterferenceManager } from '@app/interference/interference-manager';
 import { LinkBudgetManager } from '@app/link-budget/link-budget-manager';
 import { Logger } from '@app/logging/logger';
 import { DecisionManager } from '@app/modal/decision-manager';
+import { HintManager } from '@app/modal/hint-manager';
+import { QuizManager } from '@app/modal/quiz-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { ScenarioManager } from '@app/scenario-manager';
 import { SecurityConsoleCore } from '@app/security-console/security-console-core';
 import { AlarmService } from '@app/services/alarm-service';
+import { Rng } from '@app/simulation/rng';
+import { SimulationManager } from '@app/simulation/simulation-manager';
+import { powerSnapshot, restorePower } from '@app/site3d/faults/fault-state';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
 import type { ManagerStates } from '@app/sync/manager-state-types';
 import { TelemetryManager } from '@app/telemetry/telemetry-manager';
@@ -50,6 +55,10 @@ function section_<T>(name: string, fn: () => T | undefined): T | undefined {
 /** Snapshot every live, initialized manager (never constructs one). */
 export function collectManagerStates(): ManagerStates {
   const states: ManagerStates = { v: 1 };
+  states.random = section_('random', () => Rng.save());
+  states.satellites = section_('satellites', () =>
+    SimulationManager.hasInstance() ? Object.fromEntries(SimulationManager.getInstance().satellites.map((sat) => [sat.noradId, sat.runState])) : undefined
+  );
   states.alarms = section_('alarms', () => AlarmService.getCheckpointState());
   states.spaceEvents = section_('spaceEvents', () => (SpaceEventManager.isInitialized() ? SpaceEventManager.getInstance().getState() : undefined));
   states.commanding = section_('commanding', () => (CommandingManager.isInitialized() ? CommandingManager.getInstance().getState() : undefined));
@@ -64,6 +73,7 @@ export function collectManagerStates(): ManagerStates {
 
   states.hamStation = section_('hamStation', () => (HamStationManager.isInitialized() ? HamStationManager.getInstance().getState() : undefined));
   states.physicalPlant = section_('physicalPlant', () => (PhysicalPlantService.isInitialized() ? PhysicalPlantService.getInstance().getState() : undefined));
+  states.sitePower = section_('sitePower', powerSnapshot);
   states.hardwareFaults = section_('hardwareFaults', () => (HardwareFaultManager.isInitialized() ? HardwareFaultManager.getInstance().getState() : undefined));
   states.weather = section_('weather', () => (WeatherManager.hasInstance() ? WeatherManager.getInstance().getCheckpointState() : undefined));
   states.telemetry = section_('telemetry', () => (TelemetryManager.isInitialized() ? TelemetryManager.getInstance().getCheckpointState() : undefined));
@@ -71,6 +81,8 @@ export function collectManagerStates(): ManagerStates {
   states.linkBudget = section_('linkBudget', () => (LinkBudgetManager.isInitialized() ? LinkBudgetManager.getInstance().getCheckpointState() : undefined));
   states.faultInjector = section_('faultInjector', () => (FaultInjector.isInitialized() ? FaultInjector.getInstance().getCheckpointState() : undefined));
   states.decisions = section_('decisions', () => (DecisionManager.hasInstance() ? DecisionManager.getInstance().getCheckpointState() : undefined));
+  states.quizzes = section_('quizzes', () => (QuizManager.hasInstance() ? QuizManager.getInstance().getCheckpointState() : undefined));
+  states.hints = section_('hints', () => (HintManager.hasInstance() ? HintManager.getInstance().getCheckpointState() : undefined));
 
   return states;
 }
@@ -93,6 +105,13 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
   if (!states || typeof states !== 'object') {
     return;
   }
+  restore_('random', () => {
+    if (states.random) Rng.restore(states.random);
+  });
+  restore_('satellites', () => {
+    if (!states.satellites || !SimulationManager.hasInstance()) return;
+    for (const [noradId, saved] of Object.entries(states.satellites)) SimulationManager.getInstance().registry.get(Number(noradId))?.restoreRunState(saved);
+  });
   restore_('weather', () => {
     if (WeatherManager.hasInstance()) WeatherManager.getInstance().restoreCheckpointState(states.weather);
   });
@@ -147,6 +166,9 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
       PhysicalPlantService.getInstance().restoreState(states.physicalPlant);
     }
   });
+  restore_('sitePower', () => {
+    if (states.sitePower) restorePower(states.sitePower);
+  });
   restore_('hardwareFaults', () => {
     if (states.hardwareFaults && HardwareFaultManager.isInitialized()) {
       HardwareFaultManager.getInstance().restoreState(states.hardwareFaults);
@@ -163,14 +185,18 @@ export function restoreManagerStates(states: ManagerStates | undefined): void {
     }
   });
   restore_('faultInjector', () => {
-    if (states.faultInjector && FaultInjector.isInitialized()) {
-      FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
-    }
+    // The injector is made by its first use, which is after this
+    if (states.faultInjector) FaultInjector.getInstance().restoreCheckpointState(states.faultInjector);
   });
   restore_('decisions', () => {
-    if (states.decisions && DecisionManager.hasInstance()) {
-      DecisionManager.getInstance().restoreCheckpointState(states.decisions);
-    }
+    // The manager is made by the first decision, which is after this
+    if (states.decisions) DecisionManager.getInstance().restoreCheckpointState(states.decisions);
+  });
+  restore_('quizzes', () => {
+    if (states.quizzes) QuizManager.getInstance().restoreCheckpointState(states.quizzes);
+  });
+  restore_('hints', () => {
+    if (states.hints) HintManager.getInstance().restoreCheckpointState(states.hints);
   });
 }
 

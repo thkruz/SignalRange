@@ -11,25 +11,28 @@ vi.mock('../src/campaigns/campaign-manager', () => ({
     getInstance: vi.fn(() => ({
       registerCampaign: vi.fn(),
       // The router reads chromeVariant off the campaign to tag <body>. The
-      // campaign data is mocked away here, so this returns undefined and the
+      // campaign data is mocked away here, so no campaign has one and the
       // router takes its 'standard' fallback - which is the path worth
       // exercising anyway (a campaign that declares no variant).
-      getCampaign: vi.fn(() => undefined),
+      getCampaign: vi.fn((id: string) => (id === 'nats' ? {} : undefined)),
+      getCampaignForScenario: vi.fn(() => undefined),
     })),
   },
 }));
 
-vi.mock('../src/campaigns/nats/campaign-data', () => ({
-  natsCampaignData: {},
-}));
+// The mission code is here already, so a mission route builds at once
+vi.mock('../src/mission-runtime', async () => {
+  const runtime = {
+    ...(await import('../src/scenario-manager')),
+    ...(await import('../src/simulation/simulation-manager')),
+    ...(await import('../src/pages/mission-control/mission-control-page')),
+    ...(await import('../src/pages/sandbox-page')),
+  };
+  return { missionRuntime: () => runtime, loadMissionRuntime: async () => runtime };
+});
 
-vi.mock('../src/campaigns/nats-eu/campaign-data', () => ({
-  natsEuCampaignData: {},
-}));
-
-vi.mock('../src/campaigns/frontline/campaign-data', () => ({
-  frontlineCampaignData: {},
-}));
+const scenarios = vi.hoisted(() => ['1', '2', '3', 'scenario1', 'watch1'].map((id) => ({ id, title: id, imageUrl: 'x.png' })));
+vi.mock('../src/campaigns/scenario-list', () => ({ SCENARIOS: scenarios }));
 
 vi.mock('../src/pages/campaign-selection', () => ({
   CampaignSelectionPage: {
@@ -86,10 +89,12 @@ vi.mock('../src/pages/layout/footer/footer', () => ({
   },
 }));
 
+vi.mock('../src/graphics/graphics-check', () => ({ checkGraphics: () => 'hardware', acceptsSlowGraphics: () => false }));
 vi.mock('../src/scenario-manager', () => ({
   ScenarioManager: {
     getInstance: vi.fn(() => ({
       scenario: null,
+      data: {},
     })),
   },
 }));
@@ -175,6 +180,7 @@ describe('Router', () => {
     const mockActiveCampaign = (campaign: unknown): void => {
       vi.mocked(CampaignManager.getInstance).mockReturnValue({
         registerCampaign: vi.fn(),
+        getCampaignForScenario: vi.fn(() => undefined),
         getCampaign: vi.fn(() => campaign),
       } as unknown as ReturnType<typeof CampaignManager.getInstance>);
     };
@@ -296,26 +302,75 @@ describe('Router', () => {
     });
   });
 
-  describe('legacy route redirects', () => {
-    it('should redirect /scenarios/1 to new format', () => {
+  describe('an address without a mission', () => {
+    const notice = (): string => document.querySelector('#selection-notice p')?.textContent ?? '';
+    beforeEach(() => {
+      vi.mocked(CampaignManager.getInstance).mockReturnValue({
+        getCampaignForScenario: () => undefined,
+        getCampaign: (id: string) => (id === 'nats' ? {} : undefined),
+      } as unknown as CampaignManager);
+    });
+
+    it.each(['/scenarios/1', '/scenarios/2', '/scenarios/3'])('shows the NATS missions for the old address %s', (path) => {
+      router.navigate(path);
+      expect(router.getCurrentPath()).toBe('/campaigns/nats');
+      expect(notice()).toContain('older version');
+    });
+
+    it('shows the missions of the campaign, says why and removes the startup screen', async () => {
+      document.body.innerHTML = '<div id="startup-screen"></div>';
+      router.navigate('/campaigns/nats/scenarios/no-such-mission');
+      expect(router.getCurrentPath()).toBe('/campaigns/nats');
+      expect(window.location.pathname).toBe('/campaigns/nats');
+      expect(notice()).toContain('no mission at this address');
+      await vi.waitFor(() => expect(document.getElementById('startup-screen')).toBeNull());
+    });
+
+    it('shows all campaigns when the campaign is unknown too', () => {
+      router.navigate('/campaigns/no-such-campaign/scenarios/x');
+      expect(router.getCurrentPath()).toBe('/');
+      expect(notice()).not.toBe('');
+    });
+
+    it('shows all campaigns, and not every mission there is, for a campaign that is not in this build', () => {
+      router.navigate('/campaigns/no-such-campaign');
+      expect(router.getCurrentPath()).toBe('/');
+      expect(notice()).toContain('no campaign at this address');
+    });
+
+    it('opens nothing under construction from a direct link, and says so', () => {
+      vi.mocked(CampaignManager.getInstance).mockReturnValue({
+        getCampaignForScenario: () => undefined,
+        getCampaign: (id: string) => ({ isDisabled: id === 'later' }),
+      } as unknown as CampaignManager);
+      for (const path of ['/campaigns/later', '/campaigns/later/scenarios/scenario1']) {
+        router.navigate(path);
+        expect(router.getCurrentPath()).toBe('/');
+        expect(notice()).toContain('under construction');
+      }
+      vi.stubGlobal('__DEV_HOOKS__', false);
+      router.navigate('/sandbox');
+      vi.stubGlobal('__DEV_HOOKS__', true);
+      expect(router.getCurrentPath()).toBe('/');
+      expect(notice()).toContain('Free play is under construction');
+    });
+
+    it('drops the line with its button and on the next page', () => {
       router.navigate('/scenarios/1');
-
-      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/campaigns/nats/scenarios/scenario1');
-      expect(router.getCurrentPath()).toBe('/campaigns/nats/scenarios/scenario1');
+      document.querySelector<HTMLButtonElement>('#selection-notice button')!.click();
+      expect(notice()).toBe('');
+      router.navigate('/scenarios/1');
+      router.navigate('/sandbox');
+      expect(notice()).toBe('');
     });
 
-    it('should redirect /scenarios/2 to new format', () => {
-      router.navigate('/scenarios/2');
-
-      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/campaigns/nats/scenarios/first-light2');
-      expect(router.getCurrentPath()).toBe('/campaigns/nats/scenarios/first-light2');
-    });
-
-    it('should redirect /scenarios/3 to new format', () => {
-      router.navigate('/scenarios/3');
-
-      expect(pushStateSpy).toHaveBeenCalledWith({}, '', '/campaigns/nats/scenarios/scenario3');
-      expect(router.getCurrentPath()).toBe('/campaigns/nats/scenarios/scenario3');
+    it('opens the address after all when a developer signs in', () => {
+      router.navigate('/campaigns/nats-pilots/scenarios/later');
+      expect(router.getCurrentPath()).toBe('/');
+      scenarios.push({ id: 'later', title: 'later', imageUrl: 'x.png' });
+      (router as unknown as { reopen_(path: string): void }).reopen_('/campaigns/nats-pilots');
+      expect(router.getCurrentPath()).toBe('/campaigns/nats-pilots/scenarios/later');
+      scenarios.pop();
     });
   });
 

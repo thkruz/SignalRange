@@ -44,23 +44,35 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * 1370 MHz SAR-2 carrier from the morning's test, as the audit log records.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1118: Identify vulnerabilities
+ *   - T1348: Distinguish between benign and potentially malicious cybersecurity attacks and intrusions
+ *   - T1350: Perform continuous monitoring of system activity
+ *   - T1548: Determine adequacy of access controls
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1569: Administer system and network user accounts
+ *
  * Primary Codes:
  *   - K0685: Knowledge of system administration concepts
  *   - K0686: Knowledge of account management
- *   - T1569: Perform account management
  *
  * Supporting Codes:
  *   - S0844: Skill in auditing system activity
  *   - K0645: Knowledge of standard operating procedures
  *   - S0421: Skill in operating network equipment
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T1580: Report service status to stakeholders
  */
+
+/** The monthly access sample. Both checks carry it: the quiz manager may ask either one first. */
+const ACCESS_SAMPLE =
+  'Monthly access sample. Duty roster: an-doyle and an-lind are active analysts, cleared to observe only; op-mensah is the payload operator, cleared to take pictures. ' +
+  'Rights table: an-doyle PAYLOAD, an-lind ANALYSIS, op-mensah PAYLOAD. ' +
+  'PAYLOAD can capture, list and download pictures and work the camera cover; ANALYSIS sends no commands; COMMS can ping and set the downlink rate.';
 
 /** GW-01 as the morning left it: modem 1 on the SAR-2 test carrier. Deep clone, never spread. */
 const galwayBaseline: GroundStationConfig = structuredClone(galwayGroundStation);
@@ -72,7 +84,7 @@ galwayBaseline.receivers![0].modems![0] = {
 export const natsEuScenario6Data: ScenarioData = {
   id: 'nats-eu-scenario6',
   url: 'nats-eu/scenarios/nats-eu-scenario6',
-  imageUrl: 'nats-eu/6/card.png',
+  imageUrl: 'nats-eu/6/card.webp',
   number: 6,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -108,7 +120,7 @@ export const natsEuScenario6Data: ScenarioData = {
     workingDocument: {
       title: 'GW-01 March Baseline Return',
       description:
-        'Monthly security baseline for Group Security (ref GS-BASELINE-GW01-03). Every warning-severity entry is dispositioned, and every account is reconciled against current authorisation.',
+        'Monthly security baseline for Group Security (ref GS-BASELINE-GW01-03). Every warning-severity entry is dispositioned, and every account is reconciled against current authorization.',
     },
 
     // M6 - routine traffic plus three warning-severity entries to disposition:
@@ -246,7 +258,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Check the GW-01 dashboard and confirm which alarms are active before you start the baseline.',
       groundStation: 'GW-01',
@@ -312,7 +324,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'rx-chain-ready',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Set Up the Receiver for SAR-1',
       description:
         'Charlie left modem 1 on the 1370 MHz SAR-2 carrier this morning, and the log says so. Retune modem 1 to 1414 MHz, then put the analyzer on the 1389 MHz beacon with a 2 MHz span.',
@@ -329,7 +341,7 @@ export const natsEuScenario6Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1389 MHz',
+          description: 'Analyzer Center 1389 MHz',
           params: { centerFrequency: 1389e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -349,7 +361,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'read-the-audit-log',
-      nice: ['S0844', 'K0685'],
+      nice: ['S0844', 'K0685', 'T1350'],
       title: 'Read the Station Audit Log',
       description:
         "Open the Security console, read the audit log end to end, and sign off the review once you've finished. Most of it is routine traffic, which is what makes the exceptions easy to spot.",
@@ -373,7 +385,7 @@ export const natsEuScenario6Data: ScenarioData = {
         },
         {
           type: 'status-check',
-          description: 'Routine Recognised',
+          description: 'Routine Recognized',
           params: {
             character: Character.SYSTEM,
             question: 'Three entries carry warning severity. How many of them are findings?',
@@ -396,7 +408,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'disposition-new-address',
-      nice: ['S0844', 'K0686'],
+      nice: ['S0844', 'K0686', 'T1348'],
       title: 'Disposition the New-Address Login',
       description: "Fiona's 06:30 login from SH-02 tripped the new-source-address rule. Flag the entry for the return, then decide whether it's benign or a finding.",
       groundStation: 'GW-01',
@@ -435,7 +447,7 @@ export const natsEuScenario6Data: ScenarioData = {
     },
     {
       id: 'disposition-poll-change',
-      nice: ['S0844', 'K0685'],
+      nice: ['S0844', 'K0685', 'T1348'],
       title: 'Disposition the Poll-Interval Change',
       description: "The monitoring service changed its own telemetry poll interval at 03:00. Flag the entry for the return, then decide whether it's benign or a finding.",
       groundStation: 'GW-01',
@@ -541,7 +553,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'flag-the-off-hours-failures',
-      nice: ['S0844', 'K0686'],
+      nice: ['S0844', 'K0686', 'T1348'],
       title: 'Flag the Off-Hours Failures',
       description:
         "With SAR-1 decoded, it's back to the audit log. At 02:47 there were six failed logins against the antenna contractor's account, hours outside any maintenance window and three weeks after the install closed. Flag the entry so Group Security sees it in this month's return.",
@@ -563,7 +575,7 @@ export const natsEuScenario6Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The contractor account (op-guest) had six failed logins at 02:47 and none succeeded. Is it a finding?',
             options: [
-              'Finding: an account that should not exist, tried at an hour nobody authorised - report exposure and attempt',
+              'Finding: an account that should not exist, tried at an hour nobody authorized - report exposure and attempt',
               'Benign: unsuccessful attempts are noise, and the lockout did its job - note the count, nothing to report',
               'Benign: the contractor probably forgot their password on a late call-out - ring Kilbride, nothing to report',
               'Finding only if it repeats: one burst of failures is not a pattern - watch the account, report next month',
@@ -624,7 +636,7 @@ export const natsEuScenario6Data: ScenarioData = {
       nice: ['K0686', 'T1569', 'K0685'],
       title: 'Expire the Relief Account',
       description:
-        "T. Nakamura's Vermont secondment ended on 28 February, and the last entry under op-relief is a logout the day before. The account is still active. Set it to expired, so that any return visit has to be re-authorised through London.",
+        "T. Nakamura's Vermont secondment ended on 28 February, and the last entry under op-relief is a logout the day before. The account is still active. Set it to expired, so that any return visit has to be re-authorized through London.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['close-the-contractor-account'],
       timeLimitSeconds: 2 * 60,
@@ -643,14 +655,14 @@ export const natsEuScenario6Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Why expire the relief account rather than disable it like the contractor?',
             options: [
-              'Expired records that authorisation lapsed and forces re-authorisation; disabled is a deliberate shut-off',
+              'Expired records that authorization lapsed and forces re-authorization; disabled is a deliberate shut-off',
               'Expired keeps the login working in case they come back; disabled would lock T. Nakamura out of the site for good',
               'Disabled is only for contractors and outside firms; expired is the status for NATS staff who move on',
               'There is no difference in what the panel enforces; either is fine, and expired just reads better',
             ],
             correctIndex: 0,
             explanation:
-              "Either status blocks the account from logging in, so expired doesn't leave the door open. The difference is the story the return tells: expired says the authorisation ran out, disabled says someone shut the account on purpose. Somebody reading the roster in six months should be able to tell a lapsed secondment from a closed contractor without asking you.",
+              "Either status blocks the account from logging in, so expired doesn't leave the door open. The difference is the story the return tells: expired says the authorization ran out, disabled says someone shut the account on purpose. Somebody reading the roster in six months should be able to tell a lapsed secondment from a closed contractor without asking you.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -665,7 +677,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // ============================================================
     {
       id: 'retune-for-sar2',
-      nice: ['S0421', 'K0773'],
+      nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description: 'MERIDIAN-SAR-2 rises at 14:18 at azimuth 130 degrees. Retune modem 1 to its 1370 MHz carrier and move the analyzer to its 1397 MHz beacon.',
       groundStation: 'GW-01',
@@ -681,7 +693,7 @@ export const natsEuScenario6Data: ScenarioData = {
         },
         {
           type: 'speca-center-frequency',
-          description: 'Analyzer Centre 1397 MHz',
+          description: 'Analyzer Center 1397 MHz',
           params: { centerFrequency: 1397e6, centerFrequencyTolerance: 100e3 },
           mustMaintain: true,
         },
@@ -725,12 +737,65 @@ export const natsEuScenario6Data: ScenarioData = {
     // BEAT 4: FILE THE RETURN
     // ============================================================
     {
+      id: 'sample-the-access-rights',
+      nice: ['T1118', 'T1548', 'K0686'],
+      title: 'Sample the Access Rights',
+      description:
+        "Before you write the return, check this month's access sample: the duty roster against the spacecraft rights table. A login that works says nothing about whether its rights fit the job.",
+      groundStation: 'GW-01',
+      prerequisiteObjectiveIds: ['decode-sar2'],
+      timeLimitSeconds: 3 * 60,
+      timerStartTrigger: 'on-activate',
+      conditions: [
+        {
+          type: 'status-check',
+          description: 'Excess Rights Found',
+          params: {
+            character: Character.SYSTEM,
+            question: `${ACCESS_SAMPLE} Which account has more rights than its job needs, and what extra command could it send?`,
+            options: [
+              'an-doyle: it holds PAYLOAD, so it could command the camera to capture a picture',
+              'op-mensah: it holds PAYLOAD, so it could command the camera to capture a picture',
+              'an-lind: it holds ANALYSIS, so it could command a change to the downlink rate',
+              'op-guest: the contractor account from the audit log could still capture a picture',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The roster clears an-doyle to observe only, yet PAYLOAD lets that account command a capture. op-mensah holds the same rights for a job that needs them, and the contractor account is already dealt with and is not part of this sample. Excess rights show up only when you compare the table with the roster, because every login still succeeds.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Least Privilege Position',
+          params: {
+            character: Character.SYSTEM,
+            question: `${ACCESS_SAMPLE} Do the analyst assignments match the roster, and if not, which position with the fewest rights is right?`,
+            options: [
+              'No: move the mismatched analyst to ANALYSIS, which can send no commands at all',
+              'No: keep PAYLOAD and remove only capture, leaving list and download enabled',
+              'No: move the mismatched analyst to COMMS, which has no picture commands at all',
+              'Yes: every login succeeded and no picture was taken, so leave the table as it is',
+            ],
+            correctIndex: 0,
+            explanation:
+              'An analyst cleared to observe needs a position that sends nothing, and that is ANALYSIS. Leaving the picture list and download on, or moving to COMMS with its ping and downlink rate commands, still grants more than the job needs.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
+      conditionLogic: 'AND',
+      points: 10,
+    },
+    {
       id: 'close-the-baseline',
-      nice: ['S0844', 'T1580', 'K0685'],
+      nice: ['S0844', 'K0685'],
       title: 'Close the Baseline',
       description: "Record the month's findings and what you did about each one for the return. Both passes were decoded while you worked.",
       groundStation: 'GW-01',
-      prerequisiteObjectiveIds: ['decode-sar2'],
+      prerequisiteObjectiveIds: ['sample-the-access-rights'],
       timeLimitSeconds: 3 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
@@ -752,7 +817,7 @@ export const natsEuScenario6Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Findings',
             documentLine:
-              'Audit trail read end to end and signed off. evt-login-fiona 06:30: benign, first SH-02 remote login. evt-svc-interval 03:00: benign, CHG-0412. evt-authfail 02:47: FINDING, six failed logins against op-guest (Kilbride, install closed 3 weeks); account disabled. op-relief: authorisation lapsed 28 Feb; account expired. Passes 14:03 SAR-1 and 14:18 SAR-2 decoded, no impact.',
+              'Audit trail read end to end and signed off. evt-login-fiona 06:30: benign, first SH-02 remote login. evt-svc-interval 03:00: benign, CHG-0412. evt-authfail 02:47: FINDING, six failed logins against op-guest (Kilbride, install closed 3 weeks); account disabled. op-relief: authorization lapsed 28 Feb; account expired. Passes 14:03 SAR-1 and 14:18 SAR-2 decoded, no impact.',
           },
           mustMaintain: false,
         },

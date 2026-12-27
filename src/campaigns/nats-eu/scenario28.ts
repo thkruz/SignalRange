@@ -18,22 +18,29 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * change the session would have made.
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
  *   - T1084: Identify anomalous network activity
- *   - T1228: Maintain baseline system security
+ *   - T1241: Document cybersecurity incidents
+ *   - T1242: Escalate incidents that may cause ongoing and immediate impact to the environment
+ *   - T1252: Determine the scope, urgency, and impact of cyber defense incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1371: Mitigate potential cyber defense incidents
+ *   - T1548: Determine adequacy of access controls
+ *   - T1569: Administer system and network user accounts
+ *
+ * Primary Codes:
  *   - K0689: Knowledge of network architecture
  *   - K0721: Knowledge of threats to information systems
  * Supporting Codes:
  *   - S0648: Skill in detecting anomalies
  *   - S0838: Skill in identifying anomalous activities
  *   - K0915: Knowledge of network architecture principles and practices
- *   - T1567: Implement system security configurations
  *   - S0842: Skill in recording operational events
  */
 export const natsEuScenario28Data: ScenarioData = {
   id: 'nats-eu-scenario28',
   url: 'nats-eu/scenarios/nats-eu-scenario28',
-  imageUrl: 'nats-eu/28/card.png',
+  imageUrl: 'nats-eu/28/card.webp',
   number: 28,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -140,7 +147,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'read-the-baseline',
-      nice: ['T1228', 'S0648'],
+      nice: ['S0648'],
       title: 'What Normal Looks Like',
       description: 'The flow baseline is a short list. Say what’s on it and why that makes tonight’s new flow stand out.',
       groundStation: 'GW-01',
@@ -174,16 +181,37 @@ export const natsEuScenario28Data: ScenarioData = {
       id: 'review-the-log',
       nice: ['S0838', 'T1084'],
       title: 'Read the Log Against the Baseline',
-      description: 'Open the Security console. Three entries since 21:12 aren’t on the baseline; the two polls are.',
+      description: 'Open the Security console, read every entry since 21:00 against the baseline and sign the log off. Then say which entries don’t belong.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['read-the-baseline'],
-      conditions: [{ type: 'audit-log-reviewed', description: 'Audit Log Reviewed', params: {}, mustMaintain: false }],
+      conditions: [
+        { type: 'audit-log-reviewed', description: 'Audit Log Reviewed', params: {}, mustMaintain: false },
+        {
+          type: 'status-check',
+          description: 'Entries off the Baseline Named',
+          params: {
+            character: Character.SYSTEM,
+            question: 'Which entries in tonight’s log are not on the baseline?',
+            options: [
+              'The vendor session at 21:12, the outbound flow at 21:14 and the ACU read burst at 21:15',
+              'Only the outbound flow at 21:14, because it’s the only entry the log marks as critical',
+              'The polls at 21:00 and 21:20, because both of them reach the ACU, the modems and the GPSDO',
+              'The time check at 21:05 and the console login at 21:10, because neither one is a poll of the equipment',
+            ],
+            correctIndex: 0,
+            explanation:
+              'All three come from the vendor account. The session has no change ticket and falls outside the maintenance window, the outbound flow goes to an address the baseline has never carried, and 212 reads in 40 seconds is not the monitoring service’s poll. The polls and the time check are on the baseline, and the 21:10 login is the operator on duty.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
+      ],
       conditionLogic: 'AND',
       points: 5,
     },
     {
       id: 'call-the-session',
-      nice: ['K0721', 'K0689', 'S0838'],
+      nice: ['S0838', 'T1260', 'T1242'],
       title: 'Call the Session',
       description: 'Flag the session entry so the record shows you saw it, leave the flow entries alone until you’ve made the call, then decide what happens to the session.',
       groundStation: 'GW-01',
@@ -246,7 +274,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'cut-the-session',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569', 'T1371'],
       title: 'Disable the Vendor Account',
       description: 'On the Security console, set the vendor remote support account to disabled. The session drops with it.',
       groundStation: 'GW-01',
@@ -257,7 +285,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'flag-the-flows',
-      nice: ['S0838', 'S0842'],
+      nice: ['S0838', 'S0842', 'T1084'],
       title: 'Flag the Flow and the Burst',
       description: 'Flag the outbound flow and the ACU read burst so the record carries all three entries.',
       groundStation: 'GW-01',
@@ -271,7 +299,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'the-boundary',
-      nice: ['K0689', 'K0721'],
+      nice: ['K0689', 'K0721', 'T1548'],
       title: 'The Boundary It Crossed',
       description: 'A session from the internet reached the M&C segment. Say where it should have been stopped and what a real vendor session looks like.',
       groundStation: 'GW-01',
@@ -303,7 +331,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'what-it-could-reach',
-      nice: ['K0915', 'K0689'],
+      nice: ['K0915', 'K0689', 'T1252'],
       title: 'What It Could Reach',
       description: 'From where the session sat, work out what was within reach and what was not.',
       groundStation: 'GW-01',
@@ -335,7 +363,7 @@ export const natsEuScenario28Data: ScenarioData = {
     },
     {
       id: 'log-the-event',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log and Notify',
       description: 'Write one entry for Group Security tonight, with the times, the cut and what is preserved.',
       groundStation: 'GW-01',

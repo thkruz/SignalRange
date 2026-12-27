@@ -7,11 +7,9 @@ import { inverseFft } from '@app/sdr/engine/sim/sim-noise';
 import { buildProgrammeTracks, type ProgrammeTracks } from '@app/sdr/engine/sim/sim-programme';
 import { FORMAT_PRESETS, PROGRAMME_FORMATS } from '@app/sdr/engine/sim/sim-programme-formats';
 import { SceneRenderer, tellsFor, type VirtualTransmitter } from '@app/sdr/engine/sim/sim-scene';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 // These tests run the real simulation and can pass the 5 s default on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
-
 const RATE = 192_000;
 
 function noise(n: number, seed: number, amp: number): Float32Array {
@@ -202,7 +200,7 @@ describe('broadcast stations', () => {
     const total = band(0, 100_000);
     expect(band(23_000, 53_000) / total).toBeGreaterThan(10 ** -2.5);
     expect(band(18_000, 20_000) / total).toBeGreaterThan(10 ** -3);
-  }, 30_000);
+  });
 
   it('a classical-like station is not pinned to the limit (it was: modulates less than half as often as hot music)', () => {
     // Sim tells 4: the real classical-like station in blind trial 4 (picture 12) was as wide as the hot ones (235 kHz occupied),
@@ -212,7 +210,7 @@ describe('broadcast stations', () => {
     expect(fractionOver(hot, 0.5)).toBeGreaterThan(0.2);
     expect(fractionOver(classical, 0.5)).toBeLessThan(0.6);
     expect(fractionOver(classical, 0.95)).toBeLessThan(0.05);
-  }, 30_000);
+  });
 
   it('the same seed gives the same samples', () => {
     const t2 = buildProgrammeTracks(clip(), BULLETIN_PERIOD_S);

@@ -12,7 +12,7 @@ describe('IQConstellationAdapter', () => {
   let containerEl: HTMLElement;
   let adapter: IQConstellationAdapter;
   let mockEventBus: { on: Mock; off: Mock; emit: Mock };
-  let mockCanvas: HTMLCanvasElement;
+  let mockCanvas: HTMLCanvasElement | undefined;
   let mockContext: CanvasRenderingContext2D;
 
   const mockModemState = {
@@ -56,15 +56,19 @@ describe('IQConstellationAdapter', () => {
       stroke: vi.fn(),
       fill: vi.fn(),
       setLineDash: vi.fn(),
+      drawImage: vi.fn(),
     } as unknown as CanvasRenderingContext2D;
 
     // Mock createElement to return canvas with mock context
+    mockCanvas = undefined;
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       if (tagName === 'canvas') {
-        mockCanvas = originalCreateElement('canvas');
-        mockCanvas.getContext = vi.fn().mockReturnValue(mockContext);
-        return mockCanvas;
+        const canvas = originalCreateElement('canvas');
+        canvas.getContext = vi.fn().mockReturnValue(mockContext);
+        // The first one is on the page; the background is drawn on a second one
+        mockCanvas ??= canvas;
+        return canvas;
       }
       return originalCreateElement(tagName);
     });
@@ -107,8 +111,24 @@ describe('IQConstellationAdapter', () => {
       expect(adapter).toBeInstanceOf(IQConstellationAdapter);
     });
 
-    it('should register for UPDATE events', () => {
-      expect(mockEventBus.on).toHaveBeenCalledWith(Events.UPDATE, expect.any(Function));
+    it('should register for DRAW events', () => {
+      expect(mockEventBus.on).toHaveBeenCalledWith(Events.DRAW, expect.any(Function));
+    });
+
+    it('does not draw while the page does not show it', () => {
+      const canvas = containerEl.querySelector('canvas') as HTMLCanvasElement;
+      const draw = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
+      document.body.append(containerEl);
+      canvas.checkVisibility = () => false;
+      mockReceiver.getSignalsInBandwidth.mockClear();
+      draw();
+      expect(mockReceiver.getSignalsInBandwidth).not.toHaveBeenCalled();
+      canvas.checkVisibility = () => true;
+      const later = performance.now() + 1000;
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(later);
+      draw();
+      clock.mockRestore();
+      expect(mockReceiver.getSignalsInBandwidth).toHaveBeenCalledOnce();
     });
 
     it('should create canvas element', () => {
@@ -125,10 +145,10 @@ describe('IQConstellationAdapter', () => {
   describe('rendering', () => {
     it('should render constellation when signal is present', () => {
       // Trigger update event
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       // Should have called canvas context methods
@@ -136,10 +156,10 @@ describe('IQConstellationAdapter', () => {
     });
 
     it('should get signals in bandwidth from receiver', () => {
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       expect(mockReceiver.getSignalsInBandwidth).toHaveBeenCalled();
@@ -150,10 +170,10 @@ describe('IQConstellationAdapter', () => {
     it('should handle powered off modem', () => {
       mockReceiver.state.modems[0].isPowered = false;
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       // Should display "MODEM OFF" text
@@ -168,10 +188,10 @@ describe('IQConstellationAdapter', () => {
         effectiveCnRatio_dB: -100,
       });
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       // Should still render (noise display)
@@ -191,10 +211,10 @@ describe('IQConstellationAdapter', () => {
         modulationMismatch: false,
       });
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       expect(mockContext.fill).toHaveBeenCalled();
@@ -211,10 +231,10 @@ describe('IQConstellationAdapter', () => {
         modulationMismatch: false,
       });
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       expect(mockContext.fill).toHaveBeenCalled();
@@ -231,10 +251,10 @@ describe('IQConstellationAdapter', () => {
         modulationMismatch: true,
       });
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       expect(mockContext.fill).toHaveBeenCalled();
@@ -258,10 +278,10 @@ describe('IQConstellationAdapter', () => {
         },
       });
 
-      const updateHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1];
+      const drawHandler = mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1];
 
-      if (updateHandler) {
-        updateHandler();
+      if (drawHandler) {
+        drawHandler();
       }
 
       expect(mockContext.fill).toHaveBeenCalled();
@@ -272,7 +292,7 @@ describe('IQConstellationAdapter', () => {
     it('should unregister from EventBus events', () => {
       adapter.dispose();
 
-      expect(mockEventBus.off).toHaveBeenCalledWith(Events.UPDATE, expect.any(Function));
+      expect(mockEventBus.off).toHaveBeenCalledWith(Events.DRAW, expect.any(Function));
     });
 
     it('should remove canvas element', () => {
@@ -296,7 +316,7 @@ describe('IQConstellationAdapter', () => {
 
   describe('header C/N is the modem Effective C/N (phase 29 D4, nats-r3-s06-F3)', () => {
     const header = () => containerEl.querySelector('.iq-status-cn')?.textContent;
-    const render = () => mockEventBus.on.mock.calls.find((call) => call[0] === Events.UPDATE)?.[1]();
+    const render = () => mockEventBus.on.mock.calls.find((call) => call[0] === Events.DRAW)?.[1]();
 
     it('labels its own reading Eff C/N', () => {
       render();

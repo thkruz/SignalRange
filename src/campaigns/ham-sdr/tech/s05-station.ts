@@ -74,6 +74,7 @@ const exposureSheet: Worksheet = {
 
 export const s05Station: HamStationConfig = {
   schema: HAM_STATION_SCHEMA,
+  bench3d: 'shack',
   pauseOnQuiz: true,
   seed: 505,
   operator: { license: 'technician', callsign: 'KF0SRT', name: 'You' },
@@ -98,7 +99,7 @@ export const s05Station: HamStationConfig = {
       kind: 'antenna',
       label: 'Adjustable dipole',
       location: 'bench',
-      antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.5, 0.5], orientation: 'horizontal' } },
+      antenna: { kind: 'adjustable-dipole', overrides: { elementLengthsM: [0.5, 0.5], orientation: 'horizontal', azDeg: 90 } },
     },
     { id: 'analyzer', kind: 'analyzer', label: 'Antenna analyzer', location: 'bench' },
   ],
@@ -123,8 +124,8 @@ export const s05Station: HamStationConfig = {
       label: 'Club reference beacon (vertical)',
       freqMHz: S05_TARGET_MHZ,
       mode: 'FM',
-      erpDbm: -10,
-      position: { xKm: 0, yKm: 8, heightM: 20 },
+      erpDbm: 13.4, // 22 mW, over 8 km of real ground
+      position: { xKm: 8, yKm: 0, heightM: 20 },
       polarization: 'V',
       payload: { kind: 'voice', text: 'Club reference beacon, vertical polarization, one four six five five zero', callsign: 'W0SRC' },
     },
@@ -143,8 +144,40 @@ export const s05Station: HamStationConfig = {
     },
   ],
   hints: {
-    'calculate-length': 'Divide 143 by 146.550, then split the answer between the two elements.',
-    'resonant-region': 'Disconnect the SDR end of the coax, connect the analyzer there, calibrate, sweep, shorten both elements equally, and sweep again.',
-    'match-polarization': 'Reconnect the SDR, then record a reading with the dipole horizontal and another with it vertical.',
+    'calculate-length': [
+      'Open the Dipole length rule card in the Reference cards, then the length worksheet in the Logbook, under Worksheets.',
+      'The rule gives the length of the whole dipole. The antenna has two equal elements, so each one is half of that.',
+      'Divide 143 by 146.550 to get the total in meters. Halve it for one element, and write it in centimeters if the box asks for centimeters.',
+    ],
+    'select-site': [
+      'Open the site worksheet in the Logbook, under Worksheets. It is about where the antenna stands, so nothing on the bench has to change.',
+      'Take the sites one at a time. Ask if the antenna can stand there without falling, and what it would touch if it did fall.',
+      'A site near a power line is out, however good its signal would be. Then see which places are already in use. One site is left.',
+    ],
+    'assemble-antenna': [
+      'Click the dipole feed line, then the adjustable dipole, and choose Look closely on each one.',
+      'Follow the path from the dipole through the feed line and the SMA adapter to the receiver. Each plug has to be seated.',
+      'Click the plug that is out and choose Pick up, then click the matching socket and choose Plug in here. Then open SignalBench on the laptop, tune 146.550 MHz FM, and press Record reading.',
+    ],
+    'resonant-region': [
+      'The antenna analyzer has to be on the feed line in place of the receiver. Click the plug at the receiver end, choose Pick up, then plug it in at the analyzer.',
+      'Click the analyzer and choose Use. Press CAL first, then set a span from 120 to 160 MHz and press SWEEP. The lowest point of the curve is where the dipole is resonant.',
+      'A dip below 146.550 MHz means the elements are too long. Click the dipole, choose Adjust, shorten Element A and Element B by the same amount, and sweep again.',
+    ],
+    'match-polarization': [
+      'Take the feed line off the analyzer and plug it back in at the receiver. Then click the laptop to open SignalBench and tune 146.550 MHz.',
+      'Press Record reading once with the dipole level and once with it upright. Change nothing else between the two readings.',
+      'The controls beside the dipole turn it: Level and Upright. End with the one that gave the stronger signal.',
+    ],
+    'check-exposure': [
+      'Open the RF exposure worksheet in the Logbook, under Worksheets.',
+      'Average power is less than transmitter power, because you do not talk all the time. The worksheet gives the share of the time and the antenna gain.',
+      'Work out the density in milliwatts per square centimeter, then compare it with the limit for the general public. That limit is the stricter one.',
+    ],
+    'compare-reports': [
+      'A fair comparison needs two SignalBench readings with the same frequency, mode, bandwidth and gain.',
+      'Your first reading came from the dipole before you tuned it. Take the second one with the tuned dipole upright and press Record reading.',
+      'Open the Logbook at Station log, then Measurements, and put the two readings side by side. If the settings differ, record the second one again.',
+    ],
   },
 };

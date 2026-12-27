@@ -19,11 +19,17 @@ import { aurora7Satellite, tidemark1Satellite } from './satellites';
  * New UI Elements: None (mastery of all existing systems)
  *
  * NICE Framework Alignment:
- * Primary Codes:
+ * Tasks, each shown by a scored step:
  *   - T0081: Diagnose network connectivity problems
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1313: Test network infrastructure, including software and hardware devices
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
+ * Primary Codes:
  *   - S0421: Skill in operating network equipment
  *   - K0773: Knowledge of telecommunications principles and practices
- *   - T0153: Monitor network capacity and performance
  *   - S0582: Skill in troubleshooting system performance
  *
  * Supporting Codes:
@@ -31,8 +37,6 @@ import { aurora7Satellite, tidemark1Satellite } from './satellites';
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
  *   - K1032: Knowledge of satellite-based communication systems
- *   - T0431: Check system hardware availability, functionality
- *   - T1567: Configure system hardware, software, and equipment
  *
  * Premise: It's 2 AM on a Saturday night. You're alone at the Vermont station
  * for your first solo night shift. Charlie is visiting family out of state.
@@ -55,7 +59,7 @@ export const scenario8Data: ScenarioData = {
   id: 'nats-level-8-night-shift',
   prerequisiteScenarioIds: ['nats-scenario7'],
   url: 'nats/level-8/night-shift',
-  imageUrl: 'nats/8/card.png',
+  imageUrl: 'nats/8/card.webp',
   number: 8,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -381,7 +385,7 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'resolve-lnb-fault',
-      nice: ['S0582', 'T1567'],
+      nice: ['S0582', 'T0237'],
       title: 'Resolve LNB Reference Fault',
       description:
         'Power cycle the LNB to restore reference lock: power OFF, wait for status to update, then power ON. The LNB re-locks to the 10 MHz reference and needs about 90 seconds to warm up before it reads stable.',
@@ -588,7 +592,7 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'enable-step-track',
-      nice: ['S0421', 'T1567'],
+      nice: ['S0421'],
       title: 'Enable Step-Track Mode',
       description: 'Switch the antenna to step-track mode to actively track the inclined-orbit satellite.',
       groundStation: 'VT-01',
@@ -767,7 +771,7 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'verify-rx-path-healthy',
-      nice: ['T0153', 'K0740'],
+      nice: ['T0153', 'K0740', 'T0081'],
       title: 'Compare Beacon and Carrier',
       description:
         "Watch RX Analysis: the receiver modem listens to VT-01's own AURORA-7 carrier, relayed back down by the satellite. Compare it with the beacon under step-track.",
@@ -981,7 +985,7 @@ export const scenario8Data: ScenarioData = {
     // ============================================================
     {
       id: 'prepare-buc-loopback',
-      nice: ['T1313', 'S0582'],
+      nice: ['T1313', 'S0582', 'T1567'],
       title: 'Prepare BUC for Loopback Test',
       description:
         "Before Modem 2 transmits, keep the faulted Modem 1 powered off, disable the HPA output, set the BUC gain to 15 dB and enable BUC loopback for safe testing. The BUC stays unmuted so the loop carries the signal. The loop couples the BUC output into the LNB about 66 dB down, and at tonight's 65 dB LNB gain the LNB compresses at about -55 dBm in. The standard 23 dB (-7 dBm drive, +16 dBm out, -50 dBm in) would overload it, while 15 dB puts -58 dBm in, 3 dB under.",
@@ -1039,7 +1043,7 @@ export const scenario8Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "With loopback on, the signal is routed back to the receiver for testing instead of going to the HPA and antenna, so nothing radiates until the new modem configuration is verified. Loopback isn't about power consumption, a cleaner measurement or clock synchronization.",
+              "The HPA output is off, so nothing radiates. Loopback gives the receiver a sample of the BUC output, so you can verify the new modem configuration before anything goes to the antenna. Loopback isn't about power consumption, a cleaner measurement or clock synchronization.",
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -1050,7 +1054,7 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'test-modem2-loopback',
-      nice: ['T1313', 'S0582'],
+      nice: ['T1313', 'S0582', 'T1567'],
       title: 'Test Modem 2 Transmission',
       description: 'With BUC loopback engaged, enable Modem 2 transmission to test the signal path.',
       groundStation: 'VT-01',
@@ -1100,10 +1104,10 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'verify-loopback-signal',
-      nice: ['T0153', 'K0740'],
+      nice: ['K0740', 'T1313'],
       title: 'Verify Loopback Signal',
       description:
-        "Find the loop carrier on RX Analysis with the LNB left at its normal 5250 MHz LO. The loop translator shifts the 6053 MHz uplink down by the satellite's 2225 MHz translation to 3828 MHz, which the LNB puts at 1422 MHz IF. Set the spectrum analyzer to center 1422 MHz with a 40 MHz span, Min Amplitude -100 dBm and Max Amplitude -30 dBm. On RX Analysis a carrier this clean reads Effective C/N well under Raw C/N. The grey ceiling line (about 40 dB) is the converter's own limit, not a fault.",
+        "Find the loop carrier on RX Analysis with the LNB left at its normal 5250 MHz LO. The loop translator shifts the 6053 MHz uplink down by the satellite's 2225 MHz translation to 3828 MHz, which the LNB puts at 1422 MHz IF. Set the spectrum analyzer to center 1422 MHz with a 40 MHz span, Min Amplitude -100 dBm and Max Amplitude -30 dBm. On RX Analysis a carrier this clean reads Effective C/N well under Raw C/N. The gray ceiling line (about 40 dB) is the converter's own limit, not a fault.",
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['test-modem2-loopback'],
       timeLimitSeconds: 2 * 60,
@@ -1191,8 +1195,7 @@ export const scenario8Data: ScenarioData = {
       id: 'disable-loopback-prepare-uplink',
       nice: ['S0421', 'T1567'],
       title: 'Prepare for Live Uplink',
-      description:
-        'Disable loopback mode and set the BUC gain back to the standard 23 dB (at 15 dB the HPA would be 8 dB short of drive). The BUC stays unmuted for the HPA enable.',
+      description: 'Disable loopback mode and set the BUC gain back to the standard 23 dB (15 dB was for the loop test). The BUC stays unmuted for the HPA enable.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['verify-loopback-signal'],
       timeLimitSeconds: 2 * 60,
@@ -1296,7 +1299,7 @@ export const scenario8Data: ScenarioData = {
     },
     {
       id: 'final-summary',
-      nice: ['K0645', 'T0153'],
+      nice: ['K0645'],
       title: 'Document Resolution',
       description: 'Summarize the actions taken to resolve the customer issue.',
       groundStation: 'VT-01',

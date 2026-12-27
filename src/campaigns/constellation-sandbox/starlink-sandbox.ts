@@ -20,7 +20,7 @@ import { kuSat1 } from './satellites';
 export const starlinkSandboxData: ScenarioData = {
   id: 'starlink-interference',
   url: 'range-watch/scenarios/starlink-interference',
-  imageUrl: 'range-watch/starlink-interference/card.png',
+  imageUrl: 'range-watch/starlink-interference/card.webp',
   number: 0,
   isDisabled: false,
   difficulty: 'intermediate',

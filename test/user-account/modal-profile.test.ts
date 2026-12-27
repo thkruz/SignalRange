@@ -7,7 +7,24 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   confirm: vi.fn(),
   deleteAll: vi.fn(),
+  exportData: vi.fn(),
+  deleteData: vi.fn(),
+  clearBrowser: vi.fn(),
+  halt: vi.fn(),
+  resume: vi.fn(),
 }));
+vi.mock('@app/user-account/account-data', () => ({
+  AccountDataNotReadyError: class extends Error {},
+  exportAccountData: mocks.exportData,
+  deleteAccountData: mocks.deleteData,
+  clearBrowserData: mocks.clearBrowser,
+}));
+vi.mock('@app/mission-runtime', () => ({
+  missionRuntime: () => ({ ProgressSaveManager: { halt: mocks.halt, resume: mocks.resume } }),
+  loadMissionRuntime: vi.fn(),
+}));
+vi.mock('@app/user-account/supabase-client', () => ({ supabase: {} }));
+vi.mock('@app/logging/logger', () => ({ Logger: { error: vi.fn() } }));
 vi.mock('@app/engine/ui/draggable-modal', () => ({
   DraggableModal: class {
     protected boxEl: HTMLElement | null = null;
@@ -123,6 +140,17 @@ describe('operator profile', () => {
     expect(el('profile-earned').textContent).toBe('3 / 8');
   });
 
+  it('offers log out when the record does not load', async () => {
+    mocks.progress.mockRejectedValueOnce(new Error('offline'));
+    mocks.signOut.mockResolvedValue({ error: null });
+    ModalProfile.getInstance().open();
+    expect(el('profile-status-logout').hidden).toBe(true);
+    await vi.waitFor(() => expect(el('profile-status-logout').hidden).toBe(false));
+    expect(el('profile-panels').hidden).toBe(true);
+    el('profile-status-logout').click();
+    await vi.waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
+  });
+
   it('supports keyboard tabs, achievement filters, Escape, and focus return', async () => {
     el('opener').focus();
     ModalProfile.getInstance().open();
@@ -168,6 +196,78 @@ describe('operator profile', () => {
     el('clear-progress-btn').click();
     expect(mocks.confirm).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isDestructive: true, title: 'Clear All Progress?' }));
     expect(mocks.deleteAll).not.toHaveBeenCalled();
+  });
+
+  describe('your data', () => {
+    const type = (text: string): void => {
+      const input = el('delete-data-phrase') as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+    };
+    const submit = (): boolean => el('delete-data-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    beforeEach(async () => {
+      ModalProfile.getInstance().open();
+      await ready();
+    });
+
+    it('deletes only after the exact phrase, with saving stopped first', async () => {
+      const button = el('delete-data-btn') as HTMLButtonElement;
+      for (const text of ['', 'delete my data', 'DELETE']) {
+        type(text);
+        expect(button.disabled).toBe(true);
+        submit();
+      }
+      expect(mocks.deleteData).not.toHaveBeenCalled();
+
+      type('DELETE MY DATA');
+      expect(button.disabled).toBe(false);
+      submit();
+      await vi.waitFor(() => expect(el('profile-status').textContent).toContain('Your SignalRange data is deleted'));
+      expect(mocks.deleteData).toHaveBeenCalledWith(expect.anything(), 'player-a');
+      expect(mocks.halt.mock.invocationCallOrder[0]).toBeLessThan(mocks.deleteData.mock.invocationCallOrder[0]);
+      expect(mocks.resume).not.toHaveBeenCalled();
+      expect(el('profile-panels').hidden).toBe(true);
+
+      ModalProfile.getInstance().close();
+      expect(mocks.clearBrowser).toHaveBeenCalledWith('player-a');
+    });
+
+    it('leaves the mission when the window was closed before the delete was done', async () => {
+      let done = (): void => undefined;
+      mocks.deleteData.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+      type('DELETE MY DATA');
+      submit();
+      ModalProfile.getInstance().close();
+      expect(mocks.clearBrowser).not.toHaveBeenCalled();
+      done();
+      await vi.waitFor(() => expect(mocks.clearBrowser).toHaveBeenCalledWith('player-a'));
+    });
+
+    it('says so when the delete fails, and lets missions save again', async () => {
+      mocks.deleteData.mockRejectedValue(new Error('offline'));
+      type('DELETE MY DATA');
+      submit();
+      await vi.waitFor(() => expect(el('profile-data-status').textContent).toContain('Not everything could be deleted'));
+      expect(mocks.resume).toHaveBeenCalledTimes(1);
+      expect((el('delete-data-btn') as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('names what is missing from the file', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      mocks.exportData.mockResolvedValue({ exportedAt: '2026-01-02T00:00:00Z', notIncluded: ['public.user_achievements'] });
+      el('download-data-btn').click();
+      await vi.waitFor(() => expect(el('profile-data-status').textContent).toContain('achievements and feedback are not in it'));
+      expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes no file when the data cannot be read', async () => {
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      mocks.exportData.mockRejectedValue(new Error('offline'));
+      el('download-data-btn').click();
+      await vi.waitFor(() => expect(el('profile-data-status').textContent).toContain('no file was made'));
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+    });
   });
 
   it('signs out and closes the profile', async () => {

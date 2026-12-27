@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { hamTechS01Data } from '../../../src/campaigns/ham-sdr/tech/s01-first-signal';
-import { S01_MESSAGE } from '../../../src/campaigns/ham-sdr/tech/s01-station';
+import { S01_MESSAGE, S01_SCENE } from '../../../src/campaigns/ham-sdr/tech/s01-station';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
+import { engineReceiver, loadEngineReceiver } from '../../ham/helpers/engine-receiver';
 import { harness } from '../../ham/manager/harness';
 import { practical, quizIds } from './solve-utils-a';
 
@@ -11,7 +12,17 @@ afterEach(() => HamStationManager.destroy());
 const config = () => structuredClone(hamTechS01Data.settings.hamStation) as NonNullable<typeof hamTechS01Data.settings.hamStation>;
 const USB = { type: 'connect', a: { deviceId: 'sdr', portId: 'usb' }, b: { deviceId: 'laptop', portId: 'usb1' } } as const;
 
-describe('S1 The First Signal solve', () => {
+/** The mission's bench, received by the simulated RTL-SDR and the real DSP */
+function onEngine(): ReturnType<typeof harness> {
+  const h = harness(config());
+  h.m.setReceiveEngine(engineReceiver(h.m, { seed: 101, scene: S01_SCENE }));
+
+  return h;
+}
+
+beforeAll(loadEngineReceiver, 60_000);
+
+describe('S1 The First Signal solve', { timeout: 60_000 }, () => {
   it('uses exactly its ten quiz items, each once', () => {
     const ids = quizIds(hamTechS01Data);
     expect(ids).toHaveLength(10);
@@ -20,7 +31,7 @@ describe('S1 The First Signal solve', () => {
   });
 
   it('solves every objective in order', () => {
-    const h = harness(config());
+    const h = onEngine();
     const m = h.m;
     const ok = (id: string) => practical(hamTechS01Data, id).every((c) => evaluateWith(c, m));
     const none = (id: string) => practical(hamTechS01Data, id).some((c) => !evaluateWith(c, m));
@@ -93,7 +104,7 @@ describe('S1 The First Signal solve', () => {
   });
 
   it('opens the audio path even when the squelch was lowered before the signal was tuned', () => {
-    const h = harness(config());
+    const h = onEngine();
     const m = h.m;
     h.actOk(USB);
     h.actOk({ type: 'disconnect', connectionId: 'sdr.usb~laptop.usb1' });
@@ -106,7 +117,7 @@ describe('S1 The First Signal solve', () => {
   });
 
   it('negative: a loose plug keeps the signal below the visible threshold', () => {
-    const h = harness(config());
+    const h = onEngine();
     h.actOk(USB);
     h.actOk({ type: 'radio.set', deviceId: 'sdr', patch: { vfoMHz: 146.55, filterHz: 15000 } });
     h.advance(3);
@@ -115,8 +126,8 @@ describe('S1 The First Signal solve', () => {
   });
 
   it('negative: a wrong message choice is not accepted', () => {
-    const h = harness(config());
-    h.actOk({ type: 'worksheet.answer', id: 's01-message', values: { text: 'Club picnic is cancelled, no net tonight' } });
+    const h = onEngine();
+    h.actOk({ type: 'worksheet.answer', id: 's01-message', values: { text: "Saturday's club picnic is canceled" } });
     expect(h.m.events('worksheet:s01-message:wrong').length).toBe(1);
     expect(practical(hamTechS01Data, 'recover-message').every((c) => evaluateWith(c, h.m))).toBe(false);
   });

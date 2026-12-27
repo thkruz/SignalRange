@@ -1,0 +1,154 @@
+{
+  "items": [
+    { "localId": "O02-Q1", "officialId": "T7A11", "explanation": "The VFO is the part you turn to choose the frequency. On your laptop it is the frequency box." },
+    { "localId": "O02-Q2", "officialId": "T7A05", "explanation": "An oscillator makes a signal at a chosen frequency. A receiver uses one to pick which part of the band it looks at." },
+    { "localId": "O02-Q3", "officialId": "T5B04", "explanation": "Micro means one millionth. Signals at an antenna port are often only a few microvolts." },
+    { "localId": "O02-Q4", "officialId": "T7A03", "explanation": "A mixer moves a signal from one frequency to another, so the receiver can work on it at a lower one." },
+    { "localId": "O02-Q5", "officialId": "T5B11", "explanation": "Ten times the power is 10 dB. Your gain control is marked in the same unit." },
+    { "localId": "O02-Q6", "officialId": "T3A03", "explanation": "Long distance VHF and UHF CW and SSB work usually uses horizontal antennas. Matching the polarization of the other station matters." },
+    { "localId": "O02-Q7", "officialId": "T3A01", "explanation": "Reflected copies of the signal add or cancel, so moving an antenna a short way can change the strength a lot." },
+    { "localId": "O02-Q8", "officialId": "T5B10", "explanation": "One quarter of the power is -6 dB." },
+    { "localId": "O02-Q9", "officialId": "T7B02", "explanation": "A receiver that cannot reject a strong signal outside the part it wants can be upset by it. Overload is the same problem at your bench." },
+    { "localId": "O02-Q10", "officialId": "T7B05", "explanation": "A filter at the antenna input of the affected receiver keeps the strong signal out before it can overload it." },
+    {
+      "localId": "O02-A1",
+      "question": "You raise the gain, and the station and the noise floor both rise by about the same amount. What did you gain?",
+      "options": [
+        "A stronger station that is easier to copy",
+        "Nothing useful: the station is no further above the noise",
+        "A lower noise floor",
+        "More range"
+      ],
+      "correctIndex": 1,
+      "explanation": "What counts is how far the station stands above the noise. If both rise together, that distance does not change."
+    },
+    {
+      "localId": "O02-A2",
+      "question": "You turn the gain up near a strong station. The noise floor jumps and the program warns of overload. What should you do first?",
+      "options": ["Turn the volume down", "Turn the gain down", "Choose a narrower filter", "Raise the squelch"],
+      "correctIndex": 1,
+      "explanation": "The converter is at its limits. Only less signal into it, by less gain or a filter in front, stops that."
+    },
+    { "localId": "O03-Q1", "officialId": "T5B02", "explanation": "1,500,000 hertz divided by 1,000 is 1500 kilohertz." },
+    { "localId": "O03-Q2", "officialId": "T5B07", "explanation": "Multiply megahertz by 1,000 to get kilohertz." },
+    { "localId": "O03-Q3", "officialId": "T5B12", "explanation": "Divide kilohertz by 1,000 to get megahertz." },
+    { "localId": "O03-Q4", "officialId": "T5B13", "explanation": "Divide megahertz by 1,000 to get gigahertz." },
+    { "localId": "O03-Q5", "officialId": "T7C03", "explanation": "A dummy load is a resistor that takes the power without radiating. The small 50 ohm termination on your bench is the receive version of the same idea." },
+    { "localId": "O03-Q6", "officialId": "T4B05", "explanation": "Scanning steps through frequencies and stops where it finds activity. It cannot tell you whether the activity is really on the air." },
+    { "localId": "O03-Q7", "officialId": "T2B10", "explanation": "QRM means interference from other stations. A line your own receiver makes is not another station." },
+    { "localId": "O03-Q8", "officialId": "T2A02", "explanation": "146.520 MHz is the 2 meter FM simplex calling frequency. On 70 centimeters it is 446.000 MHz." },
+    { "localId": "O03-Q9", "officialId": "T2A10", "explanation": "A band plan is a voluntary agreement about where each kind of operating goes." },
+    { "localId": "O03-Q10", "officialId": "T2B09", "explanation": "Simplex channels let nearby stations talk directly and leave the repeater free." },
+    {
+      "localId": "O03-A1",
+      "question": "The antenna is off and a 50 ohm termination is on the receiver. One line is still there at the same frequency. What is it?",
+      "options": ["A very strong station", "Something the receiver makes itself", "A station bouncing off a building", "The squelch opening"],
+      "correctIndex": 1,
+      "explanation": "With nothing but a resistor on the input, a line that stays was made inside the receiver."
+    },
+    {
+      "localId": "O03-A2",
+      "question": "You retune far away and one mark comes along to the middle of the screen. What is that mark?",
+      "options": [
+        "A station that follows you",
+        "A spike at the receiver's own center frequency",
+        "A second harmonic of your antenna",
+        "Interference from the speaker"
+      ],
+      "correctIndex": 1,
+      "explanation": "This kind of receiver draws a short spike at its own center. It moves when the receiver moves, unlike anything on the air."
+    },
+    { "localId": "O04-Q1", "officialId": "T7A02", "explanation": "A transceiver transmits and receives in one box. The two boxes on your bench only receive here." },
+    { "localId": "O04-Q2", "officialId": "T5C07", "explanation": "MHz is megahertz: capital M for mega, capital H for hertz." },
+    { "localId": "O04-Q3", "officialId": "T3B10", "explanation": "HF is 3 to 30 MHz. VHF starts where it ends." },
+    { "localId": "O04-Q4", "officialId": "T3B09", "explanation": "UHF is 300 to 3000 MHz. The 2-meter stations you listen to are one step lower, in VHF." },
+    { "localId": "O04-Q5", "officialId": "T9B02", "explanation": "Amateur radios, antennas and their coax are made for 50 ohms." },
+    { "localId": "O04-Q6", "officialId": "T9B06", "explanation": "Type N keeps its impedance at high frequencies. The larger UHF connector does not, in spite of its name." },
+    { "localId": "O04-Q7", "officialId": "T9B07", "explanation": "PL-259 is the plug of the UHF connector family. It is common on HF and VHF gear." },
+    { "localId": "O04-Q8", "officialId": "T9B08", "explanation": "Water in the connectors, a poor match and many connectors all cost signal." },
+    { "localId": "O04-Q9", "officialId": "T6D03", "explanation": "The shield keeps signals in the wire from leaking out, and signals outside from getting in." },
+    { "localId": "O04-Q10", "officialId": "T9B03", "explanation": "Coax can run beside metal and through walls without special care. That is why most stations use it." },
+    {
+      "localId": "O04-A1",
+      "question": "Two receivers show the same station equally clear. One shows 1 MHz of the band, the other shows 3.36 MHz. When does the second one help you?",
+      "options": [
+        "When one station is too weak to hear",
+        "When you want to watch several stations at once",
+        "When the speaker is too quiet",
+        "When the coax is too long for the bench"
+      ],
+      "correctIndex": 1,
+      "explanation": "A wider view shows more of the band at one time. It does not make a station any stronger."
+    },
+    {
+      "localId": "O04-A2",
+      "question": "A friend offers to plug a 5 watt handheld radio into your receiver with a short cable. The limit on the tag is -5 dBm. What do you say?",
+      "options": [
+        "Yes, if he only presses the button briefly",
+        "Yes, once the gain is at its lowest",
+        "No. 5 watts is thousands of times over the limit",
+        "Yes, if the receiver is not tuned to his channel"
+      ],
+      "correctIndex": 2,
+      "explanation": "5 watts is 37 dBm, and the limit is -5 dBm. The input takes the full power whatever the gain or the tuning."
+    },
+    { "localId": "O05-Q1", "officialId": "T5C06", "explanation": "Small k for kilo, capital H and small z for hertz." },
+    { "localId": "O05-Q2", "officialId": "T4B04", "explanation": "When the receiver sits to one side of an FM signal, part of the signal falls outside the filter and the sound breaks up." },
+    { "localId": "O05-Q3", "officialId": "T3B12", "explanation": "In free space every radio wave moves at the speed of light, whatever its frequency." },
+    { "localId": "O05-Q4", "officialId": "T3B07", "explanation": "Bands are named by wavelength. 146 MHz is in the 2-meter band." },
+    { "localId": "O05-Q5", "officialId": "T1B03", "explanation": "The 6-meter band runs from 50 to 54 MHz." },
+    { "localId": "O05-Q6", "officialId": "T1B07", "explanation": "The bottom 100 kHz of the 6-meter and 2-meter bands is for Morse code only." },
+    { "localId": "O05-Q7", "officialId": "T4B10", "explanation": "A voice signal on single sideband is about 2.4 kHz wide. A wider filter only lets in more noise." },
+    { "localId": "O05-Q8", "officialId": "T2B11", "explanation": "QSY means a change of frequency." },
+    { "localId": "O05-Q9", "officialId": "T7A08", "explanation": "Modulation puts the speech on the carrier. A reference has none, which leaves one sharp line to read." },
+    { "localId": "O05-Q10", "officialId": "T1B08", "explanation": "Where amateurs are secondary, other services may be there and must not be disturbed." },
+    {
+      "localId": "O05-A1",
+      "question": "Your receiver reads 1 ppm high. Where does it show a carrier that is exactly on 1000 MHz?",
+      "options": ["1 Hz above 1000 MHz", "1000 Hz above 1000 MHz", "1000 Hz below 1000 MHz", "1 MHz above 1000 MHz"],
+      "correctIndex": 1,
+      "explanation": "1 ppm is 1 Hz for every megahertz. At 1000 MHz that is 1000 Hz."
+    },
+    {
+      "localId": "O05-A2",
+      "question": "You typed the correction that is right for your USB SDR. Then you plug in another receiver of the same model. What do you do?",
+      "options": [
+        "Keep the same number, because the model is the same",
+        "Measure the second one and give it its own number",
+        "Use the same number with a minus sign",
+        "Divide the number between the two"
+      ],
+      "correctIndex": 1,
+      "explanation": "The error comes from the crystal inside each receiver. No two are quite the same."
+    },
+    { "localId": "O06-Q1", "officialId": "T3B02", "explanation": "Polarization follows the electric field. The arms of a dipole lie along that field." },
+    { "localId": "O06-Q2", "officialId": "T9A04", "explanation": "A short flexible antenna is far below the length it needs, so it turns less of the signal into something useful." },
+    { "localId": "O06-Q3", "officialId": "T9A08", "explanation": "19 inches is about 49 cm, one quarter wave at 146 MHz. One arm of your dipole is the same length." },
+    { "localId": "O06-Q4", "officialId": "T9A02", "explanation": "A coil in the element makes a short antenna act like a longer one." },
+    { "localId": "O06-Q5", "officialId": "T9A07", "explanation": "Metal around the antenna holds the signal back. A room costs signal in the same way, though usually less." },
+    { "localId": "O06-Q6", "officialId": "T9A06", "explanation": "A Yagi puts most of its response into one direction. Your dipole spreads it over two sides." },
+    { "localId": "O06-Q7", "officialId": "T9A01", "explanation": "A beam favors one direction and hears less from the others." },
+    { "localId": "O06-Q8", "officialId": "T3A02", "explanation": "Leaves absorb UHF and microwave signals. The higher the frequency, the more they matter." },
+    { "localId": "O06-Q9", "officialId": "T3A09", "explanation": "The ionosphere turns the polarization as it goes, so either antenna can work. Your beacon comes straight across, so for you it matters." },
+    { "localId": "O06-Q10", "officialId": "T3C11", "explanation": "The air bends radio waves slightly, so they reach a little past the visible horizon." },
+    {
+      "localId": "O06-A1",
+      "question": "Your dipole is set for 144 MHz. You now want 432 MHz, three times higher. How long should each arm be for a half-wave dipole?",
+      "options": ["Three times as long", "The same length", "About a third as long", "About a ninth as long"],
+      "correctIndex": 2,
+      "explanation": "Wavelength gets shorter as frequency goes up. Three times the frequency needs a third of the length."
+    },
+    {
+      "localId": "O06-A2",
+      "question": "You change the arm length, the direction and the place all at once, and the beacon gets louder. What have you learned?",
+      "options": [
+        "That the arm length was wrong",
+        "That the window was the problem",
+        "That the new setup is better, but not which change did it",
+        "That each change gave a third of it"
+      ],
+      "correctIndex": 2,
+      "explanation": "Change one thing at a time and read the level after each one. Then you know what helped."
+    }
+  ]
+}

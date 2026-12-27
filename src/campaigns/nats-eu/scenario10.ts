@@ -67,22 +67,22 @@ import { createMeridianSar1, createMeridianSar2 } from './satellites';
  * 1435 MHz SAR-2 telecommand IF from Tuesday's rotation.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T0080: Test and evaluate system performance against requirements
- *   - T1567: Conduct satellite command and control operations
  *   - K0740: Knowledge of system performance indicators
  *
  * Supporting Codes:
  *   - S0675: Skill in configuring RF transmit equipment within safe limits
  *   - K0064: Knowledge of performance tuning tools and techniques
- *   - T0153: Monitor network capacity and performance
- *   - T0431: Check system hardware availability, functionality, integrity
  *   - S0421: Skill in operating network equipment
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K1032: Knowledge of satellite-based communication systems
  *   - K0645: Knowledge of standard operating procedures
  *   - S0478: Skill in communicating technical results to customers
- *   - T1580: Report mission outcome to the requesting organization
  */
 
 /** SAR-1 element set for this epoch: the 18 deg southbound pass at 15:35. */
@@ -110,7 +110,7 @@ galwayTasking.transmitters![0].modems![0].ifSignal.frequency = 1435e6 as IfFrequ
 export const natsEuScenario10Data: ScenarioData = {
   id: 'nats-eu-scenario10',
   url: 'nats-eu/scenarios/nats-eu-scenario10',
-  imageUrl: 'nats-eu/10/card.png',
+  imageUrl: 'nats-eu/10/card.webp',
   number: 10,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -226,7 +226,7 @@ export const natsEuScenario10Data: ScenarioData = {
     // ============================================================
     {
       id: 'dashboard-sweep',
-      nice: ['T0153', 'K0741'],
+      nice: ['K0741', 'T0431'],
       title: 'GW-01 Dashboard Sweep',
       description: 'Open the dashboard and read the active alarm state on GW-01 before you change anything.',
       groundStation: 'GW-01',
@@ -299,7 +299,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'budget-the-low-pass',
-      nice: ['T0080', 'S0015', 'K0740'],
+      nice: ['S0015', 'K0740'],
       title: 'Budget the Low Pass',
       description:
         'Open Link Analysis, fill the worksheet for MERIDIAN-SAR-1 at maximum elevation, and press Compute. Worksheet numbers: satellite EIRP 31.3 dBm; slant range at max elevation 1040 km (free-space path loss 174.1 dB at 11686 MHz); GW-01 receive gain 50.4 dBi; system noise temperature 131 K; occupied bandwidth 36 MHz; miscellaneous losses 1.2 dB.',
@@ -346,7 +346,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'restore-the-buc-gain',
-      nice: ['S0675', 'K0064', 'T0431'],
+      nice: ['K0064', 'T0431', 'T1567'],
       title: 'Restore the BUC Gain',
       description:
         'Set the BUC gain to 23 dB, the station standard. The morning maintenance run left it at 18 dB, and the back-off numbers on the card assume 23. Then check that the BUC stays out of compression.',
@@ -393,7 +393,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'raise-the-eirp',
-      nice: ['S0675', 'K0064', 'K0740'],
+      nice: ['S0675', 'K0064', 'T1567'],
       title: 'Raise Uplink EIRP Without Overdriving',
       description:
         "Lower the HPA back-off from 10 dB to 4 dB, which gives 6 dB more EIRP so the command reaches the bird at long range. Don't go below 3 dB: the amplifier is overdriven there and the intermodulation (IMD) alarm trips.",
@@ -421,7 +421,7 @@ export const natsEuScenario10Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The IMD readout worsens by about 2 dB for every dB of back-off you give up, and the alarm trips below 3 dB. What is the cost of ignoring it for one pass?',
             options: [
-              'Intermodulation products spill into neighbouring channels, which Rotterdam says costs more than a missed collect',
+              'Intermodulation products spill into neighboring channels, which Rotterdam says costs more than a missed collect',
               'Nothing on a single pass, because the alarm is a maintenance reminder and one collect at 3 dB of back-off is inside the HPA rating',
               'The HPA shuts itself down on the alarm, so the command is lost mid-pass and the chain has to be brought back up from cold',
               'The bird rejects the command, because a distorted carrier fails the uplink error check and the ACK never comes back before LOS',
@@ -564,7 +564,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'pull-the-imagery',
-      nice: ['T0153', 'K0740', 'T0080'],
+      nice: ['T0153', 'K0740'],
       title: 'Pull the Imagery With the Margin You Have',
       description:
         'Lock the receive modem on the 1414 MHz imagery downlink and hold C/N above 6 dB for 30 seconds. Then commit the link in Link Analysis at max elevation (15:39:31), with at least 3 dB of margin over the 4.2 dB threshold. Commit earlier and the margin will not be there.',
@@ -595,12 +595,12 @@ export const natsEuScenario10Data: ScenarioData = {
           description: 'Short Window Read',
           params: {
             character: Character.SYSTEM,
-            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about forty seconds, centred on 15:39:31. Why is the window so short?',
+            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about forty seconds, centered on 15:39:31. Why is the window so short?',
             options: [
               'On a low pass the bird never gets close: range falls from 2000 km to 1040 km and climbs straight back, so C/N is a spike',
               'The Doppler rate is highest on a low pass: the modem loses lock as the shift crosses zero, so the window is only the crossing',
               'The imaging block is short: the bird transmits the collect for only forty seconds, so the carrier is only there for that long',
-              'The HPA at 4 dB back-off desensitises the receiver: the uplink leaks into the LNB everywhere except at closest approach',
+              'The HPA at 4 dB back-off desensitizes the receiver: the uplink leaks into the LNB everywhere except at closest approach',
             ],
             correctIndex: 0,
             explanation:
@@ -652,7 +652,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'restore-the-back-off',
-      nice: ['S0675', 'K0645', 'K0064'],
+      nice: ['S0675', 'K0064', 'T1567'],
       title: 'Restore the Back-Off',
       description: 'Set the HPA back-off back to the station standard of 10 dB before anyone else uses this chain.',
       groundStation: 'GW-01',
@@ -673,7 +673,7 @@ export const natsEuScenario10Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Why put the back-off back to 10 dB now, when the next tasking might need 4 again?',
             options: [
-              '4 dB was the EIRP for one 18 degree geometry; on a normal pass it is 6 dB over the coordinated level, a risk to neighbours',
+              '4 dB was the EIRP for one 18 degree geometry; on a normal pass it is 6 dB over the coordinated level, a risk to neighbors',
               'The HPA cannot run at 4 dB for more than one pass; on a normal pass it overheats, a hardware risk for the transmit chain',
               'The back-off resets itself when the HPA is disabled; on a normal pass the chain comes up at 10 dB whatever the card says',
               'The IMD alarm only clears at 10 dB; on a normal pass the readout at 4 dB trips it, an alarm the next operator has to explain',
@@ -691,7 +691,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'log-the-tasking',
-      nice: ['T1580', 'K0645', 'S0842'],
+      nice: ['K0645', 'S0842'],
       title: 'Log the Tasking',
       description: 'Write the tasking into the log: what was commanded, what the chain was set to and for how long, and what came down.',
       groundStation: 'GW-01',
@@ -727,7 +727,7 @@ export const natsEuScenario10Data: ScenarioData = {
     },
     {
       id: 'report-to-customer',
-      nice: ['S0478', 'T1580'],
+      nice: ['S0478'],
       title: 'Report to Erik',
       description: 'Tell Erik what he got and what this geometry means for his next request.',
       groundStation: 'GW-01',
@@ -766,7 +766,7 @@ export const natsEuScenario10Data: ScenarioData = {
         <em>[Text message from Erik Halvorsen, Nordic Maritime Watch, {{stationTime}}]</em>
       </p>
       <p>
-        "A vessel of interest went dark off the Faroes overnight, so we've lost its position reports. I have a search box at 62.5 N 7.5 W, forty kilometres square. Your SAR-1 pass at 15:35 is the only one that covers it before the vessel moves. I need the tasking and the download on that one pass. Can you do it?"
+        "A vessel of interest went dark off the Faroes overnight, so we've lost its position reports. I have a search box at 62.5 N 7.5 W, forty kilometers square. Your SAR-1 pass at 15:35 is the only one that covers it before the vessel moves. I need the tasking and the download on that one pass. Can you do it?"
       </p>
       `,
       character: Character.ERIK_HALVORSEN,

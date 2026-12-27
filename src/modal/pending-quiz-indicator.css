@@ -74,7 +74,7 @@
 }
 
 .pending-quiz-indicator__open-btn {
-  background: var(--hm-accent, #ff3535);
+  background: var(--mc-accent-red, #ba160c);
   border: none;
   border-radius: 4px;
   color: white;
@@ -87,16 +87,16 @@
 }
 
 .pending-quiz-indicator__open-btn:hover {
-  background: #ff6b6b;
+  background: var(--mc-accent-red-light, #e01a0e);
 }
 
 .pending-quiz-indicator__open-btn:active {
   transform: scale(0.98);
 }
 
-.pending-quiz-indicator__open-btn:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(255, 53, 53, 0.4);
+.pending-quiz-indicator__open-btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 /* A pending Knowledge Check or decision also marks the Checklist entry in the sidebar */
 body[data-quiz-pending='true'] .checklist-icon {

@@ -41,7 +41,7 @@ describe('audio mixing and pause', () => {
     const audio = AudioPreferences.getInstance();
     audio.set({ masterVolume: 0.5, equipmentVolume: 0.4, uiVolume: 0.8 });
     const manager = SoundManager.getInstance();
-    manager.play(Sfx.SMALL_MOTOR);
+    manager.play(Sfx.GENERATOR_STEADY_OUT);
     manager.play(Sfx.UI_CLICK);
     expect(sounds[0].volume).toBeCloseTo(0.1);
     expect(sounds[1].volume).toBeCloseTo(0.14);

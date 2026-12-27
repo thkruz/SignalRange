@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSite3d } from './fake-site3d';
 
 vi.mock('draggabilly', () => ({
   default: class {
@@ -34,6 +35,7 @@ import { SimClock } from '@app/simulation/sim-clock';
 const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 beforeEach(() => {
+  fakeSite3d();
   EventBus.destroy();
   SimClock.reset();
   Rng.setSeed(7);
@@ -48,6 +50,17 @@ afterEach(() => {
   PhysicalPlantService.destroy();
   EventBus.destroy();
   document.body.innerHTML = '';
+});
+
+describe('selectTarget', () => {
+  // In 3D the camera may still be outside the tent, and then the part has no point on the picture
+  it('selects a part that has no point on the picture yet', () => {
+    const modal = PartCloseupModal.getInstance();
+    modal.showCloseup('skylink-dish');
+    document.querySelector('#pcu-overlay')!.innerHTML = '';
+    modal.selectTarget('skylink-dish');
+    expect(document.querySelector('#pcu-target')?.textContent).toBe('SkyLink panel');
+  });
 });
 
 const inspectVia = (closeup: 'power-station' | 'router' | 'skylink-dish', selector: string) => {

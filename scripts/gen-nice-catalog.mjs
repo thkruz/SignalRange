@@ -9,7 +9,7 @@
  * test/campaigns/nice-coverage.test.ts read.
  *
  * Run from the repo root after editing the reference files:
- *   node scripts/gen-nice-catalog.mjs
+ *   node scripts/gen-nice-catalog.mjs [reference folder]
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,12 +17,13 @@ import { dirname, join } from 'node:path';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
-const refDir = join(repoRoot, '.claude', 'skills', 'nist-nice-reviewer', 'references');
+const refDir = process.argv[2] ?? join(repoRoot, '.claude', 'skills', 'nist-nice-reviewer', 'references');
 
 const codeLine = /^([KST]\d{4})\t(.+)$/u;
 const codes = new Set();
 const byRole = {};
 const tasks = new Map();
+const components = {};
 
 for (const file of readdirSync(refDir).filter((f) => f.endsWith('.txt'))) {
   const role = file.replace(/\.txt$/u, '');
@@ -32,6 +33,8 @@ for (const file of readdirSync(refDir).filter((f) => f.endsWith('.txt'))) {
     if (match) {
       codes.add(match[1]);
       byRole[role].push(match[1]);
+      components[match[1]] ??= { text: match[2].trim(), roles: [] };
+      components[match[1]].roles.push(role);
       if (match[1].startsWith('T')) {
         const description = match[2].trim();
         if (tasks.has(match[1]) && tasks.get(match[1]) !== description) throw new Error(`Conflicting task descriptions for ${match[1]}`);
@@ -53,6 +56,8 @@ const payload = {
     Object.entries(byRole).map(([role, list]) => [role, list.length]),
   ),
   codes: sorted,
+  // The first letter of the code is its kind: T task, K knowledge, S skill.
+  components: Object.fromEntries(sorted.map((code) => [code, components[code]])),
 };
 
 writeFileSync(join(scriptsDir, 'nice-catalog.json'), `${JSON.stringify(payload, null, 2)}\n`);

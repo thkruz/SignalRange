@@ -216,7 +216,7 @@ export class SdrDisplayControls {
    */
   buildQuick(): HTMLElement {
     const id = this.id;
-    const map = h('select', { class: 'sdr-select', 'aria-label': 'Colour map', id: tid('ham-sdr', id, 'colour-map'), 'data-testid': tid('ham-sdr', id, 'colour-map') });
+    const map = h('select', { class: 'sdr-select', 'aria-label': 'Color map', id: tid('ham-sdr', id, 'colour-map'), 'data-testid': tid('ham-sdr', id, 'colour-map') });
     for (const c of COLOUR_MAPS) {
       map.append(h('option', { value: c.id, text: c.label }));
     }
@@ -234,7 +234,7 @@ export class SdrDisplayControls {
       pause.setAttribute('aria-label', s.paused ? 'Resume the trace and waterfall' : 'Pause the trace and waterfall');
       pause.classList.toggle('is-active', s.paused);
     });
-    const root = h('div', { class: 'sdr-wf-strip' }, h('label', { class: 'sdr-num-row', for: map.id }, h('span', { class: 'ham-sdr-tool-label', text: 'Colour map' }), map), pause);
+    const root = h('div', { class: 'sdr-wf-strip' }, h('label', { class: 'sdr-num-row', for: map.id }, h('span', { class: 'ham-sdr-tool-label', text: 'Color map' }), map), pause);
     this.sync();
 
     return root;

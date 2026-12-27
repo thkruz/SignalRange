@@ -1,4 +1,5 @@
 import { displayViewport } from '@app/game-menu/display-viewport';
+import { tabStops } from './tab-stops';
 import './immersive-view.css';
 
 /** Told when a held object is picked up (`open`) and just before it is put down (`closing`), dialog still connected. */
@@ -79,9 +80,7 @@ export class ImmersiveView {
         leave();
       }
       if (event.key === 'Tab') {
-        const items = [
-          ...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]'),
-        ].filter((el) => el.getClientRects().length > 0);
+        const items = tabStops(dialog);
         const first = items[0];
         const last = items.at(-1);
         if (event.shiftKey && document.activeElement === first) {

@@ -1,68 +1,62 @@
 /**
  * @file part-closeup-modal - Close-up of one part of the site (Phase 38.1, WP12)
- * @description A painted close-up with a live SVG overlay: connectors with seat
+ * @description A close-up of the 3D site with a live SVG overlay: connectors with seat
  * depth, corrosion and water, cable damage once revealed, part regions. Selecting
  * a point is free; only an action button costs sim time, and every button shows
  * its cost first. The plant decides what happens and the panel shows the latest
  * result large with the history (repeats collapsed) beneath it.
  */
 
+import { showConnectorView } from '@app/campaigns/frontline/connector-view/connector-view';
 import { closeupFor } from '@app/campaigns/frontline/site-hotspots';
-import { closeupImageFor } from '@app/campaigns/frontline/site-layers';
+import { closeupPose, modeOf, type OverlayView, placeCloseup, placeFault } from '@app/campaigns/frontline/site3d/overlay';
+import { PASSING, partsWithCords, targetKey } from '@app/campaigns/frontline/site3d/site3d-map';
+import { Site3dStage } from '@app/campaigns/frontline/site3d/site3d-stage';
+import { type SiteState, siteStateOf } from '@app/campaigns/frontline/site3d/site3d-state';
+import { syncSite3dStatus } from '@app/campaigns/frontline/site3d/site3d-status';
 import { DraggableModal } from '@app/engine/ui/draggable-modal';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { displayViewport } from '@app/game-menu/display-viewport';
+import { TentControl } from '@app/pages/mission-control/tent-control';
 import type { PhysicalPlantManager } from '@app/physical/physical-plant-manager';
 import { PhysicalPlantService } from '@app/physical/physical-plant-service';
-import type { PlantWeather } from '@app/physical/physical-plant-types';
-import { DISRUPTIVE_ACTIONS, SWAP_COSTS_S, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
+import { affordanceOf, DISRUPTIVE_ACTIONS, VERB_COSTS_S } from '@app/physical/plant-verb-rules';
 import { ImmersiveView } from '@app/presentation/immersive-view';
-import { getAssetUrl } from '@app/utils/asset-url';
-import { activeLayers, evidenceCallouts } from './closeup-evidence';
+import { bindParts } from '@app/site3d/interaction/bind';
+import { dragToLook } from '@app/site3d/interaction/drag';
+import { type MenuRequest, PartMenu } from '@app/site3d/interaction/menu';
+import { morphInto, pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from '@app/site3d/interaction/overlay-svg';
+import type { StageClient } from '@app/site3d/interaction/stage';
+import { evidenceCallouts } from './closeup-evidence';
 import { type FaceTone, fpPlate, fpPush, fpSelector } from './faceplate-kit';
 import { FaceplateLights, type LedAnchor } from './faceplate-lights';
-import { pointAlong, shapeCentre, shapeSvg, svgOpen, VIEW_W, viewHeight } from './plant-svg';
-import {
-  escapeHtml,
-  formatCost,
-  formatSimTime,
-  internetPaths,
-  type PlantTool,
-  partPip,
-  plantUiState,
-  runVerb,
-  targetType,
-  toolAppliesTo,
-  type UiVerb,
-  VERB_LABELS,
-  verbsFor,
-} from './plant-ui-helpers';
+import { buildPartMenu, type MenuCommand } from './part-menu-model';
+import { actionCost, actionHistory, batteryText, type LogLine, METER_LABELS, METER_TOOLS, type MeterTool, type PlantAction, runPlantAction } from './plant-actions';
+import { escapeHtml, formatCost, internetPaths, partPip, plantUiState, targetType, toolAppliesTo, type UiVerb, VERB_LABELS, verbsFor } from './plant-ui-helpers';
+import { hideResultNote } from './result-note';
 import type { CloseupDef, CloseupId } from './site-types';
 import './faceplate.css';
 import './plant-ui.css';
 
-interface LogLine {
-  t: string;
-  verb: string;
-  target: string;
-  /** Plant id of the target, used to keep each close-up's history to its own items */
-  targetId: string;
-  observation: string;
-  cost: string;
-  count: number;
-}
-
-type MeterTool = Exclude<PlantTool, 'hand'>;
-
-const METER_LABELS: Record<MeterTool, { action: string; log: string }> = {
-  multimeter: { action: 'Measure (multimeter)', log: 'Multimeter' },
-  'cable-tester': { action: 'Test cable (cable tester)', log: 'Cable tester' },
-};
-const METER_TOOLS: MeterTool[] = ['multimeter', 'cable-tester'];
-
 /** Observation first, then fixes; the disruptive ones are drawn last and styled secondary */
-const VERB_ORDER: UiVerb[] = ['inspect', 'wiggle', 'feel', 'tighten', 'seal', 'refuel', 'setMode', 'clearSnow', 'removeNet', 'reroute', 'reseat', 'swap', 'powerCycle'];
+const VERB_ORDER: UiVerb[] = [
+  'inspect',
+  'wiggle',
+  'feel',
+  'tighten',
+  'seal',
+  'refuel',
+  'setMode',
+  'clearSnow',
+  'removeNet',
+  'reroute',
+  'plugIn',
+  'reseat',
+  'unplug',
+  'swap',
+  'powerCycle',
+];
 
 const PANEL_W = 360;
 const THROW_MS = 650;
@@ -84,11 +78,16 @@ export class PartCloseupModal extends DraggableModal {
   private selectedKey_: string | null = null;
   /** Friendly name of the selection (never an internal id) */
   private selectedLabel_ = '';
-  private log_: LogLine[] = [];
   private showPoints_ = false;
   private opener_: Element | null = null;
   private lastOverlay_ = '';
-  private lastImage_ = '';
+  private stopStatus_: (() => void) | null = null;
+  /** This close-up's place in the shared 3D view, while it is drawn in 3D */
+  private client3d_: StageClient | null = null;
+  /** Close-up, selection and picture shape the camera was last sent to */
+  private framed_ = '';
+  /** Which service's lenses belong to which LED anchor */
+  private ledOwners_: Record<string, string> = {};
   private lastRenderMs_ = 0;
   private subscribed_ = false;
   private readonly boundUpdate_: () => void;
@@ -123,8 +122,15 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   selectTarget(partId: string): void {
-    const point = this.root_()?.querySelector<SVGElement>(`[data-target="${CSS.escape(partId)}"]`);
-    if (point) this.select_(point);
+    // From the definition: the 3D view draws no point for a part the camera has not reached yet
+    const def = this.def_;
+    if (!def) return;
+    const part = [...def.regions, ...def.cables.map((c) => ({ ...c, id: c.target })), ...def.probes].find((p) => p.target === partId);
+    if (!part) return;
+    this.selected_ = part.target;
+    this.selectedKey_ = part.id;
+    this.selectedLabel_ = part.label;
+    this.render_();
   }
 
   isOpen(): boolean {
@@ -134,7 +140,8 @@ export class PartCloseupModal extends DraggableModal {
   showCloseup(id: CloseupId): void {
     const plant = PhysicalPlantService.plantOrNull();
     const def = closeupFor(id, plant?.getSiteMode() ?? 'camp', (target) => plant?.getTargetTraits(target) != null);
-    if (this.def_?.id !== id) {
+    // Opening starts from the whole device; an earlier selection would leave its neighbors out of frame
+    if (this.def_?.id !== id || !this.isOpen()) {
       this.selected_ = null;
       this.selectedKey_ = null;
       this.selectedLabel_ = '';
@@ -157,6 +164,7 @@ export class PartCloseupModal extends DraggableModal {
       if (title) {
         title.textContent = def.title;
       }
+      this.stopStatus_ ??= Site3dStage.getInstance().onStatus(() => this.render_());
       this.render_();
       this.bindOnce_();
       if (this.boxEl) this.immersive_.open(this.boxEl, def.title, 'equipment', () => this.close());
@@ -169,8 +177,13 @@ export class PartCloseupModal extends DraggableModal {
   }
 
   override close(cb?: () => void): void {
+    PartMenu.close(false);
+    hideResultNote();
     this.clearThrown_();
     this.immersive_.close();
+    this.stopStatus_?.();
+    this.stopStatus_ = null;
+    this.leave3d_();
     const id = this.def_?.id;
     this.unsubscribe_();
     PhysicalPlantService.plantOrNull()?.setViewParts(null);
@@ -256,12 +269,16 @@ export class PartCloseupModal extends DraggableModal {
     const ids: string[] = [];
     const anchors: Record<string, LedAnchor | undefined> = {};
     const owners: Record<string, string | undefined> = {};
+    this.ledOwners_ = {};
     for (const id of model?.getServiceIds() ?? []) {
       const path = model!.getPath(id);
       if (!path || ![path.terminalPartId, ...path.localPartIds.filter((part) => !part.includes('laptop'))].some((part) => targets.has(part))) continue;
       ids.push(id);
       const led = this.def_?.leds?.find((anchor) => [path.terminalPartId, ...path.localPartIds].includes(anchor.target));
-      if (led) anchors[id] = { x: led.x, y: led.y };
+      if (led) {
+        anchors[id] = { x: led.x, y: led.y };
+        this.ledOwners_[id] = led.target;
+      }
       owners[id] = led?.target ?? (targets.has(path.terminalPartId) ? path.terminalPartId : path.localPartIds.find((part) => targets.has(part)));
     }
     this.lights_ = new FaceplateLights(
@@ -277,6 +294,7 @@ export class PartCloseupModal extends DraggableModal {
       }
     );
     this.lights_.setServices(ids, anchors);
+    this.renderPicture_();
   }
 
   protected getModalContentHtml(): string {
@@ -285,7 +303,7 @@ export class PartCloseupModal extends DraggableModal {
         <div class="pp-closeup-body">
           <div class="pp-stage-col">
             <div class="pp-stage-box" id="pcu-stagebox">
-              <div class="pp-stage" id="pcu-stage"><img id="pcu-img" alt="" draggable="false"/><div class="pp-layers" id="pcu-layers"></div><div class="pp-overlay" id="pcu-overlay"></div><div class="pp-evidence" id="pcu-evidence"></div><div class="pp-lenses" id="pcu-lenses"></div></div>
+              <div class="pp-stage" id="pcu-stage"><div class="pp-overlay" id="pcu-overlay"></div><div class="pp-evidence" id="pcu-evidence"></div><div class="pp-lenses" id="pcu-lenses"></div></div>
               <div class="pp-callout" id="pcu-callout" role="presentation" hidden></div>
             </div>
             <div class="pp-svc-tag" id="pcu-tag" role="group" aria-label="Service tag">
@@ -329,12 +347,15 @@ export class PartCloseupModal extends DraggableModal {
       return;
     }
     this.bound_ = true;
+    dragToLook(root.querySelector<HTMLElement>('#pcu-stage')!, Site3dStage.getInstance(), () => this.client3d_ !== null);
     root.addEventListener('click', (ev) => this.onClick_(ev));
-    root.addEventListener('keydown', (ev) => this.onRootKeydown_(ev));
-    root.addEventListener('mouseover', (ev) => this.showCallout_(ev.target as Element));
-    root.addEventListener('focusin', (ev) => this.showCallout_(ev.target as Element));
-    root.addEventListener('mouseout', () => this.hideCallout_());
-    root.addEventListener('focusout', () => this.hideCallout_());
+    bindParts(root, {
+      selector: '#pcu-overlay [data-target]',
+      point: (part, by) => this.pointAt_(part as SVGElement | null, by),
+      choose: (part) => this.select_(part as SVGElement),
+      menuSelector: '[data-sel][data-target], .fp-lens-row [data-fp-led]',
+      menu: (target) => this.menuFor_(PartCloseupModal.underLens_(target)),
+    });
     root.querySelector<HTMLElement>('#pcu-xray')?.addEventListener('click', () => {
       plantUiState.xray = !plantUiState.xray;
       this.render_();
@@ -352,8 +373,7 @@ export class PartCloseupModal extends DraggableModal {
   private onClick_(ev: Event): void {
     const el = ev.target as HTMLElement;
     if (el.closest('[data-open-laptop]')) {
-      this.close();
-      EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'field-service', desktop: true });
+      this.openLaptop_();
       return;
     }
     const plant = PhysicalPlantService.plantOrNull();
@@ -367,49 +387,66 @@ export class PartCloseupModal extends DraggableModal {
     }
     const mode = el.closest<HTMLElement>('[data-equipment-mode]');
     if (mode && this.selected_) {
-      const t = formatSimTime(plant.getTimeSeconds());
-      const whBefore = storedWh_(plant);
-      const result = plant.setPartMode(this.selected_, mode.dataset.equipmentMode!);
-      this.pushLog_({
-        t,
-        verb: 'Set mode',
-        target: plant.getLabel(this.selected_),
-        targetId: this.selected_,
-        observation: result.observation,
-        cost: costText(result, whBefore - storedWh_(plant)),
-        count: 1,
-      });
+      this.run_(plant, { kind: 'mode', mode: mode.dataset.equipmentMode! }, this.selected_);
       return;
     }
     const measureBtn = el.closest<HTMLElement>('[data-measure]');
     if (measureBtn && this.selected_) {
       this.markThrown_(measureBtn);
-      this.measure_(plant, measureBtn.dataset.measure as MeterTool, this.selected_);
+      this.run_(plant, { kind: 'measure', tool: measureBtn.dataset.measure as MeterTool }, this.selected_);
 
       return;
     }
     const verbBtn = el.closest<HTMLElement>('[data-verb]');
     if (verbBtn && this.selected_) {
       this.markThrown_(verbBtn);
-      this.perform_(plant, verbBtn.dataset.verb as UiVerb, this.selected_);
-
-      return;
-    }
-    const hit = el.closest<SVGElement>('[data-target]');
-    if (hit) {
-      this.select_(hit);
+      this.run_(plant, { kind: 'verb', verb: verbBtn.dataset.verb as UiVerb }, this.selected_);
     }
   }
 
-  private onRootKeydown_(ev: KeyboardEvent): void {
-    if (ev.key !== 'Enter' && ev.key !== ' ') {
-      return;
+  /** The status lights lie over their device, so their menu is the menu of the part below them */
+  private static underLens_(target: Element): Element {
+    if (!target.matches('[data-fp-led]')) return target;
+    const box = target.getBoundingClientRect();
+    const below = document.elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+    return below.map((el) => el.closest('[data-sel][data-target]')).find((el) => el !== null) ?? target;
+  }
+
+  /** Right click on a region, probe or cable: that target's actions, as the plate would offer them */
+  private menuFor_(anchor: Element): MenuRequest<MenuCommand> | null {
+    const plant = PhysicalPlantService.plantOrNull();
+    const def = this.def_;
+    const { target, sel, label } = (anchor as SVGElement).dataset;
+    if (!plant || !def || !target) return null;
+    const region = def.regions.find((r) => r.id === sel);
+    const name = (label ?? '').split(': internet')[0] || plant.getLabel(target);
+    const context = { plant, def, target, title: name, regionId: region?.id, where: 'closeup' as const };
+
+    return { anchor, model: buildPartMenu(context), run: (command, at) => this.runCommand_(plant, command, sel ?? target, at) };
+  }
+
+  private runCommand_(plant: PhysicalPlantManager, command: MenuCommand, sel: string, at: { x: number; y: number }): void {
+    if (command.type === 'laptop') {
+      this.openLaptop_();
+    } else if (command.type === 'go') {
+      this.close();
+      TentControl.active()?.requestToggle();
+    } else if (command.type === 'action') {
+      const { action, target, label } = command;
+      const line = runPlantAction(plant, action, { target, label, scope: this.ownTargets_() });
+      if (line) this.render_();
+      // The plate may have rebuilt the shape the menu was opened on
+      this.root_()
+        ?.querySelector<SVGElement>(`[data-sel="${CSS.escape(sel)}"]`)
+        ?.focus({ preventScroll: true });
+      if (line) showConnectorView(plant, line, at);
     }
-    const hit = (ev.target as Element).closest<SVGElement>('[data-target]');
-    if (hit) {
-      ev.preventDefault();
-      this.select_(hit);
-    }
+  }
+
+  private openLaptop_(): void {
+    this.close();
+    EventBus.getInstance().emit(Events.SWITCH_TAB, { tabId: 'field-service', desktop: true });
   }
 
   /** Selecting is free: it never touches the clock */
@@ -424,61 +461,26 @@ export class PartCloseupModal extends DraggableModal {
   private allows_(what: string): boolean {
     const aff = this.def_?.regions.find((r) => r.id === this.selectedKey_)?.affordances;
 
-    return !aff || (aff as string[]).includes(what);
+    return !aff || (aff as string[]).includes(affordanceOf(what));
   }
 
   private meterTools_(plant: PhysicalPlantManager, target: string): MeterTool[] {
     return METER_TOOLS.filter((tool) => toolAppliesTo(plant, tool, target) && this.allows_(tool));
   }
 
-  private measure_(plant: PhysicalPlantManager, tool: MeterTool, target: string): void {
-    if (!toolAppliesTo(plant, tool, target)) {
-      return;
-    }
-    const t = formatSimTime(plant.getTimeSeconds());
-    const whBefore = storedWh_(plant);
-    const result = plant.measure(tool, target);
-    this.pushLog_({
-      t,
-      verb: METER_LABELS[tool].log,
-      target: this.targetName_(plant, target),
-      targetId: target,
-      observation: result.observation,
-      cost: costText(result, whBefore - storedWh_(plant)),
-      count: 1,
-    });
-  }
-
-  private perform_(plant: PhysicalPlantManager, verb: UiVerb, target: string): void {
-    const t = formatSimTime(plant.getTimeSeconds());
-    const whBefore = storedWh_(plant);
-    const result = runVerb(plant, verb, target);
-    this.pushLog_({
-      t,
-      verb: VERB_LABELS[verb],
-      target: this.targetName_(plant, target),
-      targetId: target,
-      observation: result.observation,
-      cost: costText(result, whBefore - storedWh_(plant)),
-      count: 1,
-    });
+  private run_(plant: PhysicalPlantManager, action: PlantAction, target: string): void {
+    const label = action.kind === 'mode' ? plant.getLabel(target) : this.targetName_(plant, target);
+    const line = runPlantAction(plant, action, { target, label, scope: this.ownTargets_() });
+    if (!line) return;
+    this.render_();
+    const part = this.root_()
+      ?.querySelector(`#pcu-overlay [data-sel="${CSS.escape(this.selectedKey_ ?? target)}"]`)
+      ?.getBoundingClientRect();
+    if (part) showConnectorView(plant, line, { x: part.left + part.width / 2, y: part.top + part.height / 2 });
   }
 
   private targetName_(plant: PhysicalPlantManager, target: string): string {
     return this.selectedLabel_ || plant.getLabel(target);
-  }
-
-  /** A repeat of the previous line (same action, target, cost and answer) bumps its count instead of adding a row */
-  private pushLog_(line: LogLine): void {
-    const last = this.viewLog_().at(-1);
-    if (last && last.verb === line.verb && last.target === line.target && last.observation === line.observation && last.cost === line.cost) {
-      last.count += 1;
-      last.t = line.t;
-    } else {
-      this.log_.push(line);
-      this.log_ = this.log_.slice(-60);
-    }
-    this.render_();
   }
 
   // ------------------------------------------------------------------ render
@@ -493,18 +495,106 @@ export class PartCloseupModal extends DraggableModal {
     }
     this.lastRenderMs_ = Date.now();
     this.sizeFrame_(def);
-    const img = root.querySelector<HTMLImageElement>('#pcu-img')!;
-    const weather = plant.getWeather();
-    const image = closeupImageFor(def, weather);
-    if (this.lastImage_ !== image) {
-      this.lastImage_ = image;
-      img.src = getAssetUrl(image);
-      img.alt = def.title;
+    this.enter3d_(root, plant, def);
+    const mode = modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside');
+    syncSite3dStatus(root.querySelector<HTMLElement>('#pcu-stage')!, mode, () => siteStateOf(plant));
+    this.renderPicture_();
+    root.querySelector('#pcu-title')!.textContent = def.title;
+    this.renderSide_(root, plant);
+    root.querySelector('#pcu-xray')?.setAttribute('aria-checked', String(plantUiState.xray));
+    root.querySelector('#pcu-points')?.setAttribute('aria-checked', String(this.showPoints_));
+    this.fitPlate_(root);
+  }
+
+  /** Whether the site this close-up belongs to is drawn in 3D */
+  private is3d_(plant: PhysicalPlantManager): boolean {
+    return Site3dStage.getInstance().isReady(modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside'));
+  }
+
+  /** Step up to the thing (or to the selected point on it) in the 3D scene */
+  private enter3d_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef): void {
+    if (!this.is3d_(plant)) {
+      this.leave3d_();
+
+      return;
     }
-    this.renderEvidence_(root, plant, def, weather);
+    const shared = Site3dStage.getInstance();
+    const state = siteStateOf(plant);
+    shared.setState(state);
+    if (!this.client3d_) {
+      const stage = root.querySelector<HTMLElement>('#pcu-stage')!;
+      const host = document.createElement('div') as unknown as HTMLElement;
+      host.className = 'site3d-host';
+      host.setAttribute('role', 'img');
+      stage.prepend(host);
+      root.classList.add('is-3d');
+      this.lastOverlay_ = '';
+      this.framed_ = '';
+      this.client3d_ = { host, moved: () => this.renderPicture_() };
+      shared.attach(this.client3d_);
+      shared.highlight([]);
+    }
+    this.client3d_.host.setAttribute('aria-label', def.title);
+    this.frame3d_(plant, def, state);
+  }
+
+  private frame3d_(plant: PhysicalPlantManager, def: CloseupDef, state: SiteState): void {
+    const aspect = this.frameAspect_(def);
+    const key = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
+    const framed = `${def.id}|${key}|${aspect.toFixed(2)}`;
+    if (framed === this.framed_) {
+      return;
+    }
+    const resized = this.framed_.split('|').slice(0, 2).join('|') === `${def.id}|${key}`;
+    this.framed_ = framed;
+    const mode = modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside');
+    const pose = closeupPose(mode, def.id, key, Site3dStage.getInstance().parts, state.harm, aspect);
+    if (pose) Site3dStage.getInstance().goTo(pose, resized);
+  }
+
+  /** Put the thing down: the camera goes back to the site view behind this close-up */
+  private leave3d_(): void {
+    if (!this.client3d_) {
+      return;
+    }
+    Site3dStage.getInstance().detach(this.client3d_);
+    this.client3d_.host.remove();
+    this.client3d_ = null;
+    this.framed_ = '';
+    this.lastOverlay_ = '';
+    this.root_()?.classList.remove('is-3d', 'is-walking');
+  }
+
+  private view3d_(plant: PhysicalPlantManager, def: CloseupDef): OverlayView | null {
+    const shared = Site3dStage.getInstance();
+    const pose = this.client3d_ && this.is3d_(plant) ? shared.pose() : null;
+
+    return pose ? { mode: modeOf(plant.getSiteMode() === 'forward' ? 'forward' : 'inside'), pose, aspect: this.frameAspect_(def), parts: shared.parts } : null;
+  }
+
+  /** What lies over the picture: points, rings and lenses. It follows the camera; without the 3D view there is nothing. */
+  private renderPicture_(): void {
+    const root = this.root_();
+    const plant = PhysicalPlantService.plantOrNull();
+    if (!root || !plant || !this.def_) {
+      return;
+    }
+    const view = this.view3d_(plant, this.def_);
+    const chosen = this.selectedKey_ ? targetKey(this.selectedKey_, this.selected_ ?? undefined) : null;
+    const passing = PASSING.filter((id) => plant.getTargetTraits(id) !== null).map((id) => ({ target: id, label: plant.getLabel(id) }));
+    const def = view ? placeCloseup(this.def_, view, chosen, passing) : null;
+    this.renderEvidence_(root, plant, def, view);
+    if (def) {
+      const at = (id: string): LedAnchor | undefined => def.leds?.find((l) => l.target === this.ledOwners_[id]);
+      this.lights_?.moveAnchors(Object.fromEntries(Object.keys(this.ledOwners_).map((id) => [id, at(id)])));
+      root.classList.toggle('is-walking', Site3dStage.getInstance().isWalking());
+    }
     const overlay = root.querySelector<HTMLElement>('#pcu-overlay')!;
-    const html = this.overlaySvg_(plant, def);
-    if (html !== this.lastOverlay_) {
+    const html = def ? this.overlaySvg_(plant, def) : '';
+    if (view && this.lastOverlay_ && overlay.firstElementChild) {
+      this.lastOverlay_ = html;
+      morphInto(overlay.firstElementChild, html);
+    } else if (html !== this.lastOverlay_) {
       const focused = (document.activeElement as HTMLElement | null)?.closest?.('#pcu-overlay [data-sel]') as HTMLElement | null;
       const focusedKey = focused?.dataset.sel;
       this.lastOverlay_ = html;
@@ -513,11 +603,6 @@ export class PartCloseupModal extends DraggableModal {
         overlay.querySelector<HTMLElement | SVGElement>(`[data-sel="${focusedKey}"]`)?.focus();
       }
     }
-    root.querySelector('#pcu-title')!.textContent = def.title;
-    this.renderSide_(root, plant);
-    root.querySelector('#pcu-xray')?.setAttribute('aria-checked', String(plantUiState.xray));
-    root.querySelector('#pcu-points')?.setAttribute('aria-checked', String(this.showPoints_));
-    this.fitPlate_(root);
   }
 
   /**
@@ -536,20 +621,11 @@ export class PartCloseupModal extends DraggableModal {
     }
   }
 
-  /** Paint layers (always, when the fault is present) and callouts (only after the reveal) */
-  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef, weather: PlantWeather): void {
+  /** Callouts, only after the reveal; the fault itself is on the object */
+  private renderEvidence_(root: HTMLElement, plant: PhysicalPlantManager, def: CloseupDef | null, view: OverlayView | null): void {
     const pct = (v: number): string => `${(v * 100).toFixed(3)}%`;
-    const layers = activeLayers(plant, def, weather)
-      .map(
-        ({ layer, src }) =>
-          `<img class="pp-layer" data-layer="${layer.id}" alt="" draggable="false" src="${getAssetUrl(src)}" style="left:${pct(layer.bbox[0])};top:${pct(layer.bbox[1])};width:${pct(layer.bbox[2])};height:${pct(layer.bbox[3])}"/>`
-      )
-      .join('');
-    const layerHost = root.querySelector<HTMLElement>('#pcu-layers');
-    if (layerHost && layerHost.innerHTML !== layers) {
-      layerHost.innerHTML = layers;
-    }
-    const callouts = evidenceCallouts(plant, def, weather, plantUiState.xray)
+    const found = def && view ? evidenceCallouts(plant, def, plantUiState.xray, (active) => placeFault(active, view, siteStateOf(plant).harm)) : [];
+    const callouts = found
       .map((c) => {
         const flip = c.x > 0.62 ? ' pp-evidence-left' : '';
 
@@ -562,23 +638,36 @@ export class PartCloseupModal extends DraggableModal {
     }
   }
 
-  /** The painting fills what the plate and the service tag leave; only the close-up changes it */
+  private room_(): [number, number] {
+    const viewport = displayViewport();
+
+    return [viewport.width - PANEL_W - FRAME_PAD * 3, viewport.height - FRAME_PAD * 3 - TAG_H];
+  }
+
+  /** The 3D view takes the whole room; the status that stands in for it keeps a fixed shape */
+  private frameAspect_(def: CloseupDef): number {
+    const plant = PhysicalPlantService.plantOrNull();
+    const [w, h] = this.room_();
+
+    return plant && this.is3d_(plant) && w > 0 && h > 0 ? w / h : def.aspect;
+  }
+
+  /** The picture fills what the plate and the service tag leave; only the close-up changes it */
   private sizeFrame_(def: CloseupDef): void {
     const modal = document.getElementById(PartCloseupModal.MODAL_ID);
     if (!modal) {
       return;
     }
-    const viewport = displayViewport();
-    const availW = viewport.width - PANEL_W - FRAME_PAD * 3;
-    const availH = viewport.height - FRAME_PAD * 3 - TAG_H;
-    const imgW = Math.floor(Math.min(availW, availH * def.aspect));
-    const imgH = Math.floor(imgW / def.aspect);
+    const [availW, availH] = this.room_();
+    const aspect = this.frameAspect_(def);
+    const imgW = Math.floor(Math.min(availW, availH * aspect));
+    const imgH = Math.floor(imgW / aspect);
     modal.style.setProperty('--pcu-img-w', `${imgW}px`);
     modal.style.setProperty('--pcu-img-h', `${imgH}px`);
   }
 
   /** True when a hover tooltip would only say the device name the plate already engraves (the "internet up" suffix does not make it new) */
-  private repeatsPlate_(hit: HTMLElement): boolean {
+  private repeatsPlate_(hit: SVGElement): boolean {
     const title = (this.def_?.title ?? '').toLowerCase();
     const base = (hit.dataset.label ?? '').split(': internet')[0].toLowerCase();
     if (base === title) {
@@ -588,13 +677,22 @@ export class PartCloseupModal extends DraggableModal {
     return hit.dataset.sel === this.selectedKey_ && base !== '' && (title.includes(base) || base.includes(title));
   }
 
-  private showCallout_(el: Element): void {
+  /** What a mouse click leaves focused does not stay lit, what the keyboard is on does */
+  private pointAt_(part: SVGElement | null, by: 'pointer' | 'focus' | null): void {
+    const hit = by === 'pointer' || part?.matches(':focus-visible') ? part : null;
+    if (this.client3d_) Site3dStage.getInstance().highlight(hit ? partsWithCords(targetKey(hit.dataset.sel ?? '', hit.dataset.target)) : []);
+    if (hit) this.showCallout_(hit);
+    else this.hideCallout_();
+  }
+
+  private showCallout_(hit: SVGElement): void {
     const root = this.root_();
-    const hit = el.closest?.('#pcu-overlay [data-label]') as HTMLElement | null;
     const box = root?.querySelector<HTMLElement>('#pcu-stagebox');
     const callout = root?.querySelector<HTMLElement>('#pcu-callout');
     // The plate engraves the device name once; the tooltip only names parts of it
-    if (!hit || !box || !callout || this.repeatsPlate_(hit)) {
+    if (!box || !callout || this.repeatsPlate_(hit)) {
+      this.hideCallout_();
+
       return;
     }
     callout.textContent = hit.dataset.label ?? '';
@@ -691,7 +789,7 @@ export class PartCloseupModal extends DraggableModal {
       })
     );
     for (const verb of verbs) {
-      const cost = verbCost_(plant, verb, target);
+      const cost = actionCost(plant, { kind: 'verb', verb }, target);
       const costHtml = `${formatCost(cost)}${energyText_(plant, cost)}`;
       if (DISRUPTIVE_ACTIONS.has(verb)) {
         const spare = verb === 'swap' ? sparesText_(plant.getSwapSpares(target)) : '';
@@ -757,13 +855,17 @@ export class PartCloseupModal extends DraggableModal {
   /** Plant ids this close-up shows: its regions, probes and cables */
   private ownTargets_(): Set<string> {
     const def = this.def_;
-    return new Set(def ? [...def.regions.map((r) => r.target), ...def.probes.map((p) => p.target), ...def.cables.map((c) => c.target)] : []);
+    return new Set(
+      def ? [...def.regions.map((r) => r.target), ...def.probes.map((p) => p.target), ...def.cables.map((c) => c.target), ...(this.selected_ ? [this.selected_] : [])] : []
+    );
   }
 
-  /** The history for the open close-up only; other close-ups keep theirs in log_ */
+  /** The shared history, narrowed to what this close-up shows */
   private viewLog_(): LogLine[] {
     const own = this.ownTargets_();
-    return this.log_.filter((l) => own.has(l.targetId));
+    const plant = PhysicalPlantService.plantOrNull();
+
+    return plant ? actionHistory(plant).filter((l) => own.has(l.targetId)) : [];
   }
 
   private renderLog_(root: HTMLElement): void {
@@ -826,9 +928,15 @@ export class PartCloseupModal extends DraggableModal {
       const pip = targetType(plant, region.target) === 'part' ? partPip(plant, region.target) : 'ok';
       const app = region.opensApp ? ' data-opens-app="1"' : '';
       const label = region.opensApp ? `${region.label}: internet ${internetPaths(plant).up ? 'up' : 'down'}` : region.label;
-      const problem = pip === 'ok' ? '' : `<circle class="pp-pip-svg ${pip}" cx="${(cx + 12).toFixed(1)}" cy="${(cy - 12).toFixed(1)}" r="8"/>`;
+      const marker = region.unmarked && !this.showPoints_ ? '' : `<circle class="pp-marker" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7"/>`;
+      const problem =
+        region.unmarked && region.id === region.target
+          ? ''
+          : pip === 'ok'
+            ? ''
+            : `<circle class="pp-pip-svg ${pip}" cx="${(cx + 12).toFixed(1)}" cy="${(cy - 12).toFixed(1)}" r="8"/>`;
       parts.push(
-        `<g class="pp-point pp-region${sel}" ${attrs(region.target, region.id, label)}${app}>${shapeSvg(region.shape, def.aspect, 'pp-region-box', 'pp-region-box')}<circle class="pp-marker" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="7"/>${problem}</g>`
+        `<g class="pp-point pp-region${sel}" ${attrs(region.target, region.id, label)}${app}>${shapeSvg(region.shape, def.aspect, 'pp-region-box', 'pp-region-box')}${marker}${problem}</g>`
       );
     }
 
@@ -856,36 +964,13 @@ function fuelGauge_(litres: number, tankL: number): string {
   return `<span class="fp-gauge" role="meter" aria-label="Fuel" aria-valuemin="0" aria-valuemax="${tankL}" aria-valuenow="${litres.toFixed(1)}" aria-valuetext="${litres.toFixed(1)} litres"><span class="fp-gauge-legend">FUEL</span><span class="fp-gauge-bar"><span class="fp-gauge-fill" style="width:${pct.toFixed(0)}%"></span></span><span class="fp-gauge-val">${litres.toFixed(1)} L</span></span>`;
 }
 
-function verbCost_(plant: PhysicalPlantManager, verb: UiVerb, target: string): number {
-  if (verb === 'swap') {
-    return SWAP_COSTS_S[targetType(plant, target) ?? 'part'];
-  }
-
-  return VERB_COSTS_S[verb];
-}
-
 function sparesText_(left: number): string {
   return left <= 0 ? ' &middot; no spares left' : ` &middot; uses 1 of ${left} spare${left === 1 ? '' : 's'}`;
 }
 
-function costText(result: { costSeconds: number; downtimeSeconds?: number }, usedWh = 0): string {
-  const down = result.downtimeSeconds ? `, ${formatCost(result.downtimeSeconds)} down` : '';
-  const energy = usedWh >= 0.05 ? `, ${whText_(usedWh)} of battery used` : '';
-
-  return `${formatCost(result.costSeconds)}${down}${energy}`;
-}
-
-function storedWh_(plant: PhysicalPlantManager): number {
-  return Object.values(plant.getPowerReadings().socWh).reduce((a, b) => a + b, 0);
-}
-
-function whText_(wh: number): string {
-  return `${wh >= 10 ? Math.round(wh) : wh.toFixed(1)} Wh`;
-}
-
 /** Battery energy a timed action will cost at the present draw (empty when nothing runs off a battery or it rounds to nothing) */
 function energyText_(plant: PhysicalPlantManager, seconds: number): string {
-  const wh = (plant.getBatteryDrawW() * seconds) / 3600;
+  const text = batteryText(plant, seconds);
 
-  return wh >= 0.05 ? ` &middot; about ${whText_(wh)} of battery` : '';
+  return text ? ` &middot; ${text}` : '';
 }

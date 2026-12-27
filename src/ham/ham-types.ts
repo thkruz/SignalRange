@@ -19,6 +19,7 @@ export type ConnectorFamily =
   | 'UHF' // PL-259 plug / SO-239 jack
   | 'N'
   | 'USB-A'
+  | 'USB-MICRO-B'
   | 'USB-C'
   | 'POWERPOLE' // Anderson 30 A, genderless
   | 'BATTERY-CONTACTS' // handheld pack contacts, only mates with its own pack
@@ -29,7 +30,7 @@ export type ConnectorFamily =
 
 export type ConnectorGender = 'plug' | 'jack' | 'genderless';
 
-export type PortRole = 'rf' | 'dc-in' | 'dc-out' | 'usb-host' | 'usb-device' | 'audio' | 'data' | 'probe' | 'test-point';
+export type PortRole = 'rf' | 'dc-in' | 'dc-out' | 'usb-host' | 'usb-device' | 'audio' | 'data' | 'probe' | 'test-point' | 'clock';
 
 export interface PortDef {
   id: string;
@@ -37,6 +38,8 @@ export interface PortDef {
   family: ConnectorFamily;
   gender: ConnectorGender;
   role: PortRole;
+  /** A cap is fitted: nothing connects here */
+  covered?: boolean;
 }
 
 /** A frequency range in MHz, inclusive */
@@ -65,6 +68,10 @@ export interface HamCapabilityProfile {
   ports: readonly PortDef[];
   power: HamPowerSpec;
   features: HamFeatureSet;
+  /** Which simulated front end receives for this SDR (default the RTL-SDR dongle) */
+  receiverModel?: 'rtlsdr' | 'hackrf';
+  /** Input power that damages the receiver, dBm */
+  maxInputDbm?: number;
 }
 
 export type HamDeviceKind =
@@ -86,6 +93,11 @@ export type HamDeviceKind =
   | 'coax'
   | 'dc-lead'
   | 'adapter'
+  | 'usb-cable'
+  /** 50 ohm termination */
+  | 'termination'
+  /** 30 dB pad */
+  | 'attenuator'
   | 'audio-interface'
   | 'circuit-board'
   | 'noise-source'
@@ -151,6 +163,9 @@ export interface DmrChannel {
 }
 
 /** Operator-adjustable radio settings (union over radio kinds; unused fields stay default) */
+/** Where the player may put an antenna */
+export type AntennaPlace = 'bench' | 'sill' | 'mast';
+
 export interface RadioSettings {
   vfoMHz: number;
   mode: HamMode;
@@ -181,6 +196,9 @@ export interface RadioSettings {
   activeDmrChannel: number | null;
   /** SDR frequency correction, ppm */
   ppm: number;
+  /** Wideband SDR gain controls, dB (the dongle uses rfGainDb) */
+  lnaDb?: number;
+  vgaDb?: number;
   /** SDR display centre, Hz. Default: the tuned receive frequency */
   displayCenterHz?: number;
   /** SDR spectrum bin count. Default 512 (resolution bandwidth = span / bins) */
@@ -341,6 +359,7 @@ export type ReceptionImpairment =
   | 'no-power'
   | 'no-antenna'
   | 'usb-disconnected'
+  | 'receiver-stopped'
   | 'fading'
   | 'desense';
 

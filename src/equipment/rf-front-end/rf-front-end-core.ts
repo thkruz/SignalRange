@@ -9,6 +9,7 @@ import { GPSDOModuleCore } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-
 import { defaultGpsdoState, GPSDOState } from '@app/equipment/rf-front-end/gpsdo-module/gpsdo-state';
 import { ReferenceDisturbances } from '@app/equipment/rf-front-end/gpsdo-module/reference-disturbance';
 import { HPAModuleCore, HPAState } from '@app/equipment/rf-front-end/hpa-module/hpa-module-core';
+import { type OldHpaProtection, type OldHpaWarmup, withOldHpaSave } from '@app/equipment/rf-front-end/hpa-module/hpa-old-save';
 import { LNBModuleCore, LNBState } from '@app/equipment/rf-front-end/lnb-module/lnb-module-core';
 import { NotchFilterModuleCore, NotchFilterState } from '@app/equipment/rf-front-end/notch-filter-module/notch-filter-module-core';
 import { OMTModule, OMTState } from '@app/equipment/rf-front-end/omt-module/omt-module';
@@ -20,6 +21,7 @@ import { clonePlainData } from '@app/simulation/clone-plain-data';
 import { Rng } from '@app/simulation/rng';
 import { SignalPathManager } from '@app/simulation/signal-path-manager';
 import { SimClock } from '@app/simulation/sim-clock';
+import { isCableLost, isWithoutPower } from '@app/site3d/faults/fault-state';
 import { Hertz, IfFrequency, IfSignal, RfFrequency } from '@app/types';
 import {
   type AgcMemory,
@@ -29,12 +31,15 @@ import {
   Gpsdo,
   type GpsdoMemory,
   type HpaMemory,
+  type HpaOptions,
   type LnbMemory,
   type OmtMemory,
+  type ReceiveIfSegment,
   type ReceiveLine,
   type RfCableLosses,
   type RfCarrier,
   RfFrontEnd,
+  type RfFrontEndEvent,
   type RfFrontEndInput,
   type RfFrontEndRestore,
   type RfFrontEndSnapshot,
@@ -59,6 +64,20 @@ export interface RFFrontEndState {
   gpsdo: GPSDOState;
   /** Cable/waveguide losses per segment, dB (Phase 19.6; every segment defaults to 0) */
   cables?: RfCableLosses;
+  /** The HPA takes commands at the rack only. Absent = Remote. Held here because klgs has no control place on its HPA. */
+  isHpaLocal?: boolean;
+  /** Most drive the HPA input takes without an alarm, dBm composite. Absent = no input alarm. */
+  hpaInputLimitDbm?: number;
+  /** Continuous output the HPA maker guarantees at the flange, dBm. For reference: neither saturation nor a limit. */
+  hpaRatedOutputDbm?: number;
+  /** Upper stop of HPA level control, dBm composite at the flange. Absent = no limit. */
+  hpaOutputLimitDbm?: number;
+  /** Forward power that switches the HPA output off and latches, dBm composite at the flange. Absent = no trip. */
+  hpaTripDbm?: number;
+  /** Only in old saves. The amplifier keeps its trip in its own memory now. */
+  hpaProtection?: OldHpaProtection;
+  /** HPA heater warm-up from cold, seconds. Absent = the HPA is ready as soon as it has power. */
+  hpaWarmupS?: number;
   /** Device memory, present in saves only (see `saveState`) */
   deviceMemory?: RfFrontEndMemory;
 }
@@ -78,11 +97,16 @@ export interface RfFrontEndMemory {
   lnb: LnbMemory;
   agc: AgcMemory;
   gpsdo: GpsdoMemory;
+  /** Only in old saves. It is in `hpa` now. */
+  hpaWarmup?: OldHpaWarmup;
 }
 
 /** The modules that keep a memory */
 const MEMORY_KEYS = ['omt', 'buc', 'hpa', 'lnb', 'agc', 'gpsdo'] as const;
 const MODULE_KEYS = [...MEMORY_KEYS, 'filter', 'notchFilter', 'coupler'] as const;
+
+/** The receive IF cables that a room fault can take away */
+const IF_SEGMENTS: readonly ReceiveIfSegment[] = ['lnbToFilter', 'filterToAgc', 'analyzerA', 'analyzerB'];
 
 /** Developer mode shortens the GPSDO warm-up. Outside it the unit's own duration applies, whatever a save holds. */
 const DEVELOPER_WARMUP_S = 20;
@@ -91,6 +115,13 @@ function applyWarmupDuration({ gpsdo }: RfFrontEnd): void {
   // Read without building a SimulationManager: no manager yet means no developer mode
   if (window.signalRange?.simulationManager?.isDeveloperMode) gpsdo.state.warmupDurationS = DEVELOPER_WARMUP_S;
   else delete gpsdo.state.warmupDurationS;
+}
+
+/** Device memory with the amplifier part of an old save where the amplifier looks for it */
+function withHpaMemory(memory: Partial<RfFrontEndMemory> | undefined, protection: OldHpaProtection | undefined): Partial<RfFrontEndMemory> | undefined {
+  const hpa = withOldHpaSave(memory?.hpa, { protection, warmup: memory?.hpaWarmup }, memory?.runMs ?? null);
+
+  return hpa ? { ...memory, hpa } : memory;
 }
 
 /**
@@ -141,6 +172,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   transmitters: Transmitter[] = [];
   /** Ground station this front end belongs to (set by GroundStation; GNSS threat scoping) */
   groundStationId: string | null = null;
+  /** The A or B of its units in the station's rooms */
+  roomTag?: string;
 
   constructor(state?: Partial<RFFrontEndState>, teamId: number = 1, serverId: number = 1) {
     // Note: parentId is required for BaseEquipment but may not be used in core
@@ -167,7 +200,9 @@ export abstract class RFFrontEndCore extends BaseEquipment {
       ...copyModuleStates_(state),
     };
 
-    this.device = this.buildDevice_(this.state_, this.state_.deviceMemory);
+    const { deviceMemory } = this.state_;
+    this.continueClock_(deviceMemory);
+    this.device = this.buildDevice_(this.state_, withHpaMemory(deviceMemory, this.state_.hpaProtection));
 
     // Subclass creates appropriate module types
     this.createModules();
@@ -176,7 +211,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     this.signalPathManager = new SignalPathManager(this);
 
     // Expose debug function on window for console access
-    (window as any).debugSignalPath = this.debugSignalPath.bind(this);
+    if (__DEV_HOOKS__) (window as any).debugSignalPath = this.printSignalPath_.bind(this);
 
     // Register event handlers
     this.followClock_();
@@ -198,7 +233,38 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
       ...this.device.states,
       cables: this.state_.cables,
+      isHpaLocal: this.isHpaLocal,
     };
+  }
+
+  get hpaInputLimitDbm(): number | null {
+    return this.state_.hpaInputLimitDbm ?? null;
+  }
+
+  get hpaRatedOutputDbm(): number | null {
+    return this.state_.hpaRatedOutputDbm ?? null;
+  }
+
+  get hpaOutputLimitDbm(): number | null {
+    return this.state_.hpaOutputLimitDbm ?? null;
+  }
+
+  get hpaTripDbm(): number | null {
+    return this.state_.hpaTripDbm ?? null;
+  }
+
+  /** Warm-up of the HPA from cold, seconds. Null = it has none. */
+  get hpaWarmupS(): number | null {
+    return this.state_.hpaWarmupS || null;
+  }
+
+  /** True while the HPA is in Local: the rack has control and console commands are refused */
+  get isHpaLocal(): boolean {
+    return this.state_.isHpaLocal === true;
+  }
+
+  set isHpaLocal(isLocal: boolean) {
+    this.state_.isHpaLocal = isLocal;
   }
 
   /** The state plus device memory, for saves and checkpoints */
@@ -227,7 +293,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   /** Steps the front end on its own. In a ground station the chain steps the device between `beforeStep` and `afterStep`. */
   update(): void {
     this.beforeStep();
-    this.device.update(this.deviceInput());
+    for (const event of this.device.update(this.deviceInput())) this.onDeviceEvent(event);
     this.afterStep();
   }
 
@@ -235,8 +301,6 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   beforeStep(): void {
     this.device.cables = this.state_.cables ?? {};
     applyWarmupDuration(this.device);
-    // The HPA has no supply of its own
-    if (!this.device.buc.state.isPowered) this.device.hpa.state.isPowered = false;
   }
 
   /** Lets the modules, the violation check and the alarms react to the step */
@@ -264,7 +328,7 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /** What the rest of the station gives the front end this step */
   deviceInput(): RfFrontEndInput {
-    const { antenna, groundStationId } = this;
+    const { antenna, groundStationId, roomTag } = this;
     return {
       antenna: antenna && {
         isPowered: antenna.state.isPowered,
@@ -278,12 +342,35 @@ export abstract class RFFrontEndCore extends BaseEquipment {
         xpdDb: antenna.config?.xpd_dB,
       },
       transmit: { carriers: this.modemCarriers(false), loopbackCarriers: this.modemCarriers(true) },
-      gnss: { isSignalAvailable: !this.device.gpsdo.isGnssOutage, disturbance: ReferenceDisturbances.forStation(groundStationId) },
+      gnss: {
+        isSignalAvailable: !this.device.gpsdo.isGnssOutage && !isCableLost(groundStationId, `gpsdo.${this.roomTag}:Antenna input`),
+        disturbance: ReferenceDisturbances.forStation(groundStationId),
+      },
       plant: {
-        isLnbSupplyPowered: plantPowers('lnb'),
+        isLnbSupplyPowered: plantPowers('lnb') && !isWithoutPower(groundStationId, 'lnb'),
         preLnaLossDb: plantPreLnaLossDb(groundStationId),
         postLnaLossDb: plantPostLnaLossDb(groundStationId),
+        ...(isWithoutPower(groundStationId, 'agc') && { isAgcSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `rack-buc.${roomTag}`) && { isBucSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `hpa.${roomTag}`) && { isHpaSupplyPowered: false }),
+        ...(isWithoutPower(groundStationId, `gpsdo.${roomTag}`) && { isGpsdoSupplyPowered: false }),
       },
+      ...this.lostCables_(),
+    };
+  }
+
+  /** The cables of the front end that a fault took away. Nothing in a whole station. */
+  private lostCables_(): Pick<RfFrontEndInput, 'references' | 'openIfSegments'> {
+    const { groundStationId } = this;
+    const references = {
+      ...(isCableLost(groundStationId, 'buc:10 MHz') && { buc: false }),
+      ...(isCableLost(groundStationId, 'lnb:10 MHz') && { lnb: false }),
+    };
+    const openIfSegments = IF_SEGMENTS.filter((segment) => isCableLost(groundStationId, segment));
+
+    return {
+      ...(Object.keys(references).length > 0 && { references }),
+      ...(openIfSegments.length > 0 && { openIfSegments }),
     };
   }
 
@@ -304,6 +391,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     return this.transmitters.flatMap((tx) =>
       tx.state.modems
         .filter((modem) => modem.isTransmitting && !modem.isFaulted && !!modem.isLoopback === isLoopback && !tx.isModemInIntermittentDropout(modem))
+        // A modem that starts again after a power loss is keyed already, and sends nothing yet
+        .filter((modem) => !modem.isBooting && (isLoopback || !isCableLost(tx.roomStation, `tx-modem.${modem.modem_number}:Transmit IF out (J7)`)))
         .map((modem) => modem.ifSignal)
     );
   }
@@ -313,10 +402,29 @@ export abstract class RFFrontEndCore extends BaseEquipment {
    */
   private buildDevice_(states: Pick<RFFrontEndState, (typeof MODULE_KEYS)[number]>, memory?: Partial<RfFrontEndMemory>): RfFrontEnd {
     // Missing memory is what the devices' own constructors accept; the snapshot type only covers complete saves
-    const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot);
+    const device = new RfFrontEnd(this.context_, { ...this.deviceSave_(states, memory), links: null } as unknown as RfFrontEndSnapshot, {
+      hpa: this.hpaOptions_(),
+    });
     this.afterDeviceLoad_(device);
 
     return device;
+  }
+
+  /** Something the front end reported in the last step */
+  onDeviceEvent(event: RfFrontEndEvent): void {
+    this.hpaModule?.handleDeviceEvent(event);
+  }
+
+  /** What the station fits to its amplifier. A setting it does not have leaves that part out. */
+  private hpaOptions_(): HpaOptions {
+    const { hpaInputLimitDbm, hpaOutputLimitDbm, hpaTripDbm, hpaWarmupS } = this;
+
+    return {
+      limitDbm: hpaOutputLimitDbm ?? undefined,
+      tripDbm: hpaTripDbm ?? undefined,
+      inputLimitDbm: hpaInputLimitDbm ?? undefined,
+      warmup: hpaWarmupS === null ? undefined : { coldMs: hpaWarmupS * 1000 },
+    };
   }
 
   /** Module states and memories in the form the klgs front end takes */
@@ -372,6 +480,8 @@ export abstract class RFFrontEndCore extends BaseEquipment {
   sync(data: Partial<RFFrontEndState>): void {
     const given = MODULE_KEYS.filter((key) => data[key]);
     if (given.length > 0) this.restoreDevice_(clonePlainData(data));
+    // Only a whole save has a uuid. One from before this field was taken with the HPA in Remote.
+    if (data.isHpaLocal !== undefined || data.uuid !== undefined) this.isHpaLocal = data.isHpaLocal === true;
 
     const modules = {
       omt: this.omtModule,
@@ -398,10 +508,15 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
     let memory: Partial<RfFrontEndMemory> | undefined = data.deviceMemory;
     if (memory?.runMs !== undefined) {
-      this.clockOffsetMs_ = memory.runMs - SimClock.runMs();
+      this.continueClock_(memory);
     } else {
       const { deviceMemory } = this.saveState;
       memory = { ...deviceMemory };
+      if (data.uuid !== undefined) {
+        // A whole save from before device memory: the amplifier's trip and warm-up start from its settings
+        const { trip: _trip, limiter: _limiter, warmup: _warmup, ...hpa } = this.device.hpa.snapshot().memory as HpaMemory;
+        memory.hpa = hpa;
+      }
       if (data.gpsdo) {
         // The GPSDO's timers belong to its old state: start those the new state calls for
         const { isGnssOutage } = this.device.gpsdo;
@@ -410,8 +525,13 @@ export abstract class RFFrontEndCore extends BaseEquipment {
     }
 
     // Every load goes back into the running devices, which keep what is on their lines until the next step
-    this.device.restore(this.deviceSave_(states, memory));
+    this.device.restore(this.deviceSave_(states, withHpaMemory(memory, data.hpaProtection)));
     this.afterDeviceLoad_(this.device);
+  }
+
+  /** Times in a save count from its own run clock, so that clock goes on */
+  private continueClock_(memory: Partial<RfFrontEndMemory> | undefined): void {
+    if (memory?.runMs !== undefined) this.clockOffsetMs_ = memory.runMs - SimClock.runMs();
   }
 
   /**
@@ -510,9 +630,10 @@ export abstract class RFFrontEndCore extends BaseEquipment {
 
   /**
    * Debug signal path - prints frequency, power, and noise at each stage
-   * Call from browser console: window.debugSignalPath()
+   * Call from the browser console of a development build: window.debugSignalPath()
    */
-  public debugSignalPath(): void {
+  private printSignalPath_(): void {
+    if (!__DEV_HOOKS__) return;
     console.log('%c=== Signal Path Debug ===', 'font-weight: bold; font-size: 14px;');
 
     const antennaSignals = this.antenna?.state.rxSignalsIn ?? [];
@@ -607,12 +728,12 @@ export abstract class RFFrontEndCore extends BaseEquipment {
  * Severity of an RF front-end module alarm string, the one rule the ticker,
  * the Dashboard and the BUC / HPA / LNB card LEDs share (Phase 32 D14,
  * nats-r7-s13-F1): a reference acquisition is info (a transient, phase 27),
- * over-temperature, high current and not-operational are errors, everything
+ * over-temperature, a high power trip, high current and not-operational are errors, everything
  * else ("BUC cooling fault", "HPA overdrive") is a warning.
  */
 export function classifyRfAlarmSeverity(message: string): AlarmStatus['severity'] {
   const lower = message.toLowerCase();
-  if (lower.includes('over-temperature') || lower.includes('high current') || lower.includes('not operational')) {
+  if (lower.includes('over-temperature') || lower.includes('high power trip') || lower.includes('high current') || lower.includes('not operational')) {
     return 'error';
   }
   if (lower.includes('acquiring')) {

@@ -117,7 +117,7 @@ const SCENARIO_16_OBJECTIVES: Scenario16Objective[] = [
     id: 'diagnose-hpa-overdrive',
     title: 'Diagnose HPA Overdrive',
     type: 'quiz',
-    correctAnswer: 'The output is too close to saturation, so IMD products are rising and the amplifier is at risk',
+    correctAnswer: 'The output is too close to compression (P1dB), so IMD products are rising and the amplifier is at risk',
   },
   {
     id: 'correct-hpa-backoff',

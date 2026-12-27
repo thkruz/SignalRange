@@ -20,12 +20,22 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * morning pass is confirmed before anything is armed.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1024: Implement organizational security policies and procedures
+ *   - T1084: Identify anomalous network activity
+ *   - T1228: Maintain baseline system security
+ *   - T1241: Document cybersecurity incidents
+ *   - T1250: Perform cyber defense incident triage
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *   - T1569: Administer system and network user accounts
+ *   - T1578: Monitor system and server configurations
+ *   - T1579: Maintain system and server configurations
+ *
  * Primary Codes:
- *   - T1567: Implement system security configurations
  *   - S0838: Skill in identifying anomalous activities
  *   - K0645: Knowledge of standard operating procedures
  * Supporting Codes:
- *   - T0431: Verify configuration against the baseline
  *   - S0648: Skill in detecting anomalies
  *   - S0842: Skill in recording operational events
  */
@@ -38,7 +48,7 @@ galwayDrifted.receivers![0].modems![0] = {
 export const natsEuScenario26Data: ScenarioData = {
   id: 'nats-eu-scenario26',
   url: 'nats-eu/scenarios/nats-eu-scenario26',
-  imageUrl: 'nats-eu/26/card.png',
+  imageUrl: 'nats-eu/26/card.webp',
   number: 26,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -111,7 +121,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'the-baseline',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645'],
       title: 'What the Baseline Is For',
       description: 'Before you touch anything, say what the recorded baseline is and why it’s a security control rather than a convenience.',
       groundStation: 'GW-01',
@@ -124,7 +134,7 @@ export const natsEuScenario26Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The daybook holds a recorded configuration for every unit on the station. What is it for?',
             options: [
-              'It is the known-good state: what the station looks like untouched. Any difference is an authorised, logged change, or drift',
+              'It is the known-good state: what the station looks like untouched. Any difference is an authorized, logged change, or drift',
               'It is a convenience for restoring settings after a power cut, and nobody has to check the live station against it from day to day',
               'It is the vendor’s factory default, kept for warranty purposes, so the live station is allowed to differ from it whenever it needs to',
               'It is the customer’s frequency plan, and the station is allowed to differ from it as operations need, without anyone recording why',
@@ -133,7 +143,7 @@ export const natsEuScenario26Data: ScenarioData = {
             explanation:
               'A baseline is only a control if somebody checks it. Every difference between it and the live station is either a change with a ticket behind it or drift, and drift is how a compromise shows up before anything else does. The sweep makes that comparison every shift.',
             pointPenalty: 5,
-            documentLine: 'Baseline: the recorded known-good configuration; every difference is an authorised change or drift.',
+            documentLine: 'Baseline: the recorded known-good configuration; every difference is an authorized change or drift.',
           },
           mustMaintain: false,
         },
@@ -143,7 +153,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'check-against-baseline',
-      nice: ['T0431', 'S0838'],
+      nice: ['T0431', 'S0838', 'T1578'],
       title: 'Check the Receiver',
       description: 'Read RX modem 1 on RX Analysis and compare it with the baseline on the sheet. Then open the audit log, find out who last touched it, and sign the review off.',
       groundStation: 'GW-01',
@@ -165,7 +175,7 @@ export const natsEuScenario26Data: ScenarioData = {
             options: [
               'RX modem 1 is at 1410 MHz; the baseline says 1414. The vendor account logged in at 03:09 and changed it at 03:12 with no change ticket',
               'Nothing differs; 1410 is within the modem’s tuning tolerance of 1414, so the live station matches the baseline and needs no further check',
-              'RX modem 1 is at 1410 MHz and the log shows the site lead changed it at 22:04, so the change is authorised and needs no ticket',
+              'RX modem 1 is at 1410 MHz and the log shows the site lead changed it at 22:04, so the change is authorized and needs no ticket',
               'The bandwidth is wrong; the frequency is fine, so the finding is a width setting on the modem and not a retune of the receiver',
             ],
             correctIndex: 0,
@@ -182,7 +192,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'call-the-drift',
-      nice: ['S0838', 'S0648', 'K0645'],
+      nice: ['S0838', 'S0648', 'T1250'],
       title: 'Call the Drift',
       description:
         'With the modem read on the console and the log entry in front of you, make the call. Don’t flag anything yet, because the call is graded on the state of the log as it stands.',
@@ -201,14 +211,14 @@ export const natsEuScenario26Data: ScenarioData = {
           description: 'Drift or Change',
           params: {
             character: Character.SYSTEM,
-            prompt: 'Charlie, by text: "Is the modem 1 change drift or an authorised change, and what are you doing about it before 06:10?"',
+            prompt: 'Charlie, by text: "Is the modem 1 change drift or an authorized change, and what are you doing about it before 06:10?"',
             evidence: ['modem-read'],
             decisionOptions: [
               {
                 label:
-                  'Drift, unauthorised: no ticket, wrong account, wrong hour. Restore 1414 from the baseline, flag the entries, disable the vendor account and refer it to Group Security',
+                  'Drift, unauthorized: no ticket, wrong account, wrong hour. Restore 1414 from the baseline, flag the entries, disable the vendor account and refer it to Group Security',
                 correctWhen: { fact: 'config-drifted', is: true },
-                consequence: { log: 'RX modem 1 drift called as unauthorised change by svc-vendor; restore and hold ordered' },
+                consequence: { log: 'RX modem 1 drift called as unauthorized change by svc-vendor; restore and hold ordered' },
               },
               {
                 label: 'No drift: the log has nothing unacknowledged against the configuration, so carry on with the sweep and the pass',
@@ -218,8 +228,8 @@ export const natsEuScenario26Data: ScenarioData = {
               {
                 label: 'Accept it as the new baseline: a vendor account made the change, so there must have been a reason. Update the daybook to 1410',
                 feedback:
-                  'A baseline that updates itself to whatever the station currently says isn’t a baseline. The vendor account isn’t authorised to retune a receiver, there’s no ticket, and 1410 doesn’t lock the video. The reason has to come from a person with a name.',
-                consequence: { pointDelta: -5, log: 'Baseline overwritten to 1410 without authorisation' },
+                  'A baseline that updates itself to whatever the station currently says isn’t a baseline. The vendor account isn’t authorized to retune a receiver, there’s no ticket, and 1410 doesn’t lock the video. The reason has to come from a person with a name.',
+                consequence: { pointDelta: -5, log: 'Baseline overwritten to 1410 without authorization' },
               },
               {
                 label: 'Reset the modem to factory defaults and reconfigure it from scratch, so nothing from the overnight change is left on it',
@@ -238,9 +248,10 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'restore-the-baseline',
-      nice: ['T1567', 'T0431'],
+      nice: ['T1567', 'T1579', 'T1228'],
       title: 'Restore the Baseline',
-      description: 'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory.',
+      description:
+        'Set RX modem 1 back to 1414 MHz, using the value on the sheet rather than your memory. Someone changed this station through the console, so check the transmitter at the rack: read TX modem 1 on its own display.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['call-the-drift'],
       conditions: [
@@ -250,13 +261,38 @@ export const natsEuScenario26Data: ScenarioData = {
           params: { frequency: 1414e6, frequencyTolerance: 0.5e6, modemNumber: 1 },
           mustMaintain: false,
         },
+        {
+          type: 'unit-read',
+          description: 'TX Modem 1 Read at Rack 1',
+          next: 'Go to Rack 1 and read TX modem 1.',
+          params: { part: 'tx-modem.1' },
+          mustMaintain: false,
+        },
+        {
+          type: 'status-check',
+          description: 'Transmitter Compared',
+          params: {
+            character: Character.SYSTEM,
+            question: 'What does TX modem 1 show, and does it match the sheet?',
+            options: [
+              '1405 MHz, as on the sheet',
+              '1410 MHz, so it was changed together with the receiver',
+              '1414 MHz, the same as the receiver, as it should be',
+              '1465 MHz, left over from the last SAR-3 contact',
+            ],
+            correctIndex: 0,
+            explanation: 'The sheet says 1,405 MHz and the unit agrees. The console was the way in, so a reading that doesn’t pass through it is worth the walk.',
+            pointPenalty: 5,
+          },
+          mustMaintain: false,
+        },
       ],
       conditionLogic: 'AND',
       points: 15,
     },
     {
       id: 'flag-the-change',
-      nice: ['S0838', 'S0842'],
+      nice: ['S0838', 'S0842', 'T1084'],
       title: 'Flag the Entries',
       description: 'Flag the vendor login and the frequency change in the audit log so the sweep record carries both.',
       groundStation: 'GW-01',
@@ -270,7 +306,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'hold-the-account',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569', 'T1024'],
       title: 'Hold the Vendor Account',
       description: 'Disable the vendor maintenance account on the Security console until the change has a name and a ticket behind it.',
       groundStation: 'GW-01',
@@ -283,7 +319,7 @@ export const natsEuScenario26Data: ScenarioData = {
       id: 'confirm-access',
       nice: ['K0645', 'K1032'],
       title: 'Confirm the Access Request',
-      description: 'Before the first transmit of the morning, confirm what authorises GW-01 to take the 06:10 pass and who has confirmed it.',
+      description: 'Before the first transmit of the morning, confirm what authorizes GW-01 to take the 06:10 pass and who has confirmed it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['hold-the-account'],
       conditions: [
@@ -295,8 +331,8 @@ export const natsEuScenario26Data: ScenarioData = {
             question: 'The sheet lists an access request for the 06:10 SAR-1 pass. What do you confirm before keying anything, and against what?',
             options: [
               'That the request (SAR-2027-0429-011) names GW-01, SAR-1, the 06:08-06:17 window and the planned frequencies, and that Rotterdam confirmed it for today',
-              'That the pass is on the board, because the board is the authorisation and it shows everything the station is allowed to do, and nothing else is needed',
-              'That the customer wants the imagery, because the station’s licence covers the rest of what is needed to take the pass, so no request has to be checked',
+              'That the pass is on the board, because the board is the authorization and it shows everything the station is allowed to do, and nothing else is needed',
+              'That the customer wants the imagery, because the station’s license covers the rest of what is needed to take the pass, so no request has to be checked',
               'Nothing on a receive pass, because access requests only matter once the BUC is keyed up and the station is transmitting, which a receive pass never does',
             ],
             correctIndex: 0,
@@ -313,7 +349,7 @@ export const natsEuScenario26Data: ScenarioData = {
     },
     {
       id: 'log-the-sweep',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log the Sweep',
       description: 'Write one line for the daybook and one for Group Security. The sweep isn’t done until it’s written.',
       groundStation: 'GW-01',

@@ -31,6 +31,14 @@ interface DcView {
   sig: string;
 }
 
+/** What the supply's own meter shows */
+export function supplyReadout(dc: NonNullable<ReturnType<HamStationManager['dcSystem']>>): { volts: string; amps: string } {
+  const me = dc.measure();
+  const on = dc.state.sourceConnected;
+
+  return { volts: on ? `${fmt(me.vSource, 1)} V` : '0.0 V', amps: on ? `${fmt(me.currentA, 1)} A` : '0.0 A' };
+}
+
 export class DcPanel implements StationPanel {
   readonly id = 'dc';
   readonly title = 'DC power';
@@ -113,10 +121,10 @@ export class DcPanel implements StationPanel {
       const dc = m.dcSystem(v.id);
       if (!dc) continue;
       const s = dc.state;
-      const me = dc.measure();
+      const shown = supplyReadout(dc);
       v.source.checked = s.sourceConnected;
-      setText(v.volts, s.sourceConnected ? `${fmt(me.vSource, 1)} V` : '0.0 V');
-      setText(v.amps, s.sourceConnected ? `${fmt(me.currentA, 1)} A` : '0.0 A');
+      setText(v.volts, shown.volts);
+      setText(v.amps, shown.amps);
       if (v.soc) setText(v.soc, `${Math.round(dc.batterySoc() * 100)} %`);
       if (v.wh) setText(v.wh, `${fmt(s.battery.energyWh, 1)} Wh`);
       setText(v.fuse, s.fuseOut ? `${s.fuseRatingA} A, pulled` : s.fuseBlown ? `${s.fuseRatingA} A BLOWN` : `${s.fuseRatingA} A ok`);

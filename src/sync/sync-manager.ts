@@ -12,6 +12,7 @@ import { OpsLogState } from '@app/ops-log/ops-log-types';
 import type { Equipment } from '@app/pages/sandbox/equipment';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { collectManagerStatesViaHook, type ManagerStates } from './manager-state-types';
+import { migrateSave, NewerSaveError, SAVE_SCHEMA_VERSION } from './save-schema';
 import type { StorageProvider } from './storage-provider';
 
 /**
@@ -165,7 +166,7 @@ export class SyncManager {
    */
   private buildAppStateObject(): AppState {
     if (!this.equipment) {
-      return { equipment: undefined };
+      return { schemaVersion: SAVE_SCHEMA_VERSION, equipment: undefined };
     }
 
     // Get objective states and scenario timer from SimulationManager if available
@@ -196,11 +197,12 @@ export class SyncManager {
     }
 
     return {
+      schemaVersion: SAVE_SCHEMA_VERSION,
       objectiveStates,
       scenarioTimeRemaining,
       opsLogState,
       managerStates: collectManagerStatesViaHook(),
-      groundStationStates: this.groundStations.map(savedStation),
+      groundStationStates: this.groundStations.map((station) => station.saveState),
       equipment: {
         spectrumAnalyzersState: this.equipment.spectrumAnalyzers?.map((sa) => sa.state),
         antennasState: this.equipment.antennas?.map((a) => a.state),
@@ -214,8 +216,18 @@ export class SyncManager {
   /**
    * Sync equipment from storage state
    */
-  private syncFromStorage(state: AppState): void {
-    if (!this.equipment || !state.equipment) {
+  private syncFromStorage(stored: AppState): void {
+    if (!this.equipment || !stored.equipment) {
+      return;
+    }
+
+    let state: AppState;
+    try {
+      state = migrateSave(stored);
+    } catch (error) {
+      if (!(error instanceof NewerSaveError)) throw error;
+      // Another tab runs a newer version. This copy only mirrors the running mission, so do without it.
+      Logger.warn('Stored equipment state ignored:', error.message);
       return;
     }
 
@@ -306,6 +318,8 @@ export class SyncManager {
  * AppState interface (should match your existing type)
  */
 export interface AppState {
+  /** Shape of this save, see save-schema.ts. Saves from before versions existed have none. */
+  schemaVersion?: number;
   objectiveStates?: ObjectiveState[];
   scenarioTimeRemaining?: number;
   opsLogState?: OpsLogState;
@@ -318,20 +332,5 @@ export interface AppState {
     antennasState?: AntennaState[];
     transmittersState?: TransmitterState[];
     receiversState?: ReceiverState[];
-  };
-}
-
-/** A station's state with each front end's device memory, so a restored chain picks up its pending locks and timers */
-function savedStation(gs: GroundStation): GroundStationState {
-  return {
-    ...gs.state,
-    equipment: {
-      // A sync can replace the live state objects between ticks. Reusing the
-      // station's previous aggregate here would undo a just-committed retune
-      // when LocalStorageProvider notifies this tab about its own save.
-      ...gs.state.equipment,
-      spectrumAnalyzers: gs.spectrumAnalyzers.map((sa) => sa.state),
-      rfFrontEnds: gs.rfFrontEnds.map((rf) => rf.saveState),
-    },
   };
 }

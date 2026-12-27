@@ -59,8 +59,22 @@ export class AntennaUIBasic extends AntennaCore {
 
     const tempId = `antenna-basic-temp`;
     this.powerSwitch_ = PowerSwitch.create(`${tempId}-power-switch`, tempState.isPowered, true, true);
-    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value));
-    this.elKnob_ = RotaryKnob.create(`${tempId}-el-knob`, this.state.targetElevation, ...elControlRangeDeg(this.config), 0.1, (value) => this.handleElevationChange(value));
+    this.azKnob_ = RotaryKnob.create(`${tempId}-az-knob`, this.state.targetAzimuth, ...azControlRangeDeg(this.config), 0.1, (value) => this.handleAzimuthChange(value), undefined, {
+      label: 'Antenna azimuth command',
+      unit: 'degrees',
+    });
+    this.elKnob_ = RotaryKnob.create(
+      `${tempId}-el-knob`,
+      this.state.targetElevation,
+      ...elControlRangeDeg(this.config),
+      0.1,
+      (value) => this.handleElevationChange(value),
+      undefined,
+      {
+        label: 'Antenna elevation command',
+        unit: 'degrees',
+      }
+    );
 
     super.build(parentId);
   }

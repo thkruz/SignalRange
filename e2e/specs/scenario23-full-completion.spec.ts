@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
-import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
+import { readUnit, sitDown, standUp } from '../utils/room-helpers';
+import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, finishReading, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
@@ -16,7 +17,7 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  * Spec also asserts the ACU-fault UI gating: program-track button disabled,
  * MANUAL button still usable.
  */
-type ObjectiveType = 'quiz' | 'select-station' | 'click-tab' | 'set-manual-mode' | 'configure-speca' | 'verify-acu-gating' | 'ops-log' | 'auto';
+type ObjectiveType = 'quiz' | 'select-station' | 'click-tab' | 'set-manual-mode' | 'configure-speca' | 'verify-acu-gating' | 'ops-log' | 'read-acu' | 'auto';
 
 interface Scenario23Objective {
   id: string;
@@ -139,6 +140,12 @@ const SCENARIO_23_OBJECTIVES: Scenario23Objective[] = [
     correctAnswer: "TIDEMARK-1 is a well-behaved GEO bird that barely moves, so a fixed point holds - NOT on AURORA-7's inclined figure-8",
   },
   {
+    id: 'read-the-acu-panel',
+    title: 'Read the ACU Front Panel',
+    type: 'read-acu',
+    correctAnswer: 'It is powered, it says AUTOMATION FAULT and MANUAL, and its position matches ACU Control',
+  },
+  {
     id: 'it-coordination-quiz',
     title: 'Coordinate the Repair',
     type: 'quiz',
@@ -225,10 +232,7 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
 
     case 'click-tab':
       await missionControlPage.selectTab(objective.tabId!);
-      // Observation-gated conditions latch only after the default dwell on
-      // the tab (DEFAULT_OBSERVATION_DWELL_SECONDS); leaving at once would
-      // reset the read and strand the objective.
-      await simAdvance(page, 3000);
+      await finishReading(page, objective.id);
       break;
 
     case 'set-manual-mode':
@@ -246,6 +250,15 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
     case 'ops-log':
       await typeOpsLogEntry(page, objective.logText!);
       break;
+
+    case 'read-acu': {
+      await standUp(page);
+      const readout = await readUnit(page, 'Antenna control unit', { until: () => waitForQuizToAppear(page) });
+      await expect(readout).toContainText('AUTOMATION FAULT');
+      await answerQuizByText(page, objective.correctAnswer!);
+      await sitDown(page);
+      break;
+    }
 
     case 'auto':
       await simAdvance(page, (objective.autoWaitSeconds ?? 5) * 1000);

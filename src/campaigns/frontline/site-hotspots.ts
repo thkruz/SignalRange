@@ -1,47 +1,11 @@
 /**
- * @file site-hotspots - Hotspot and probe-point coordinates for the Frontline site view
- * @description ONE FILE TO EDIT when a hotspot sits in the wrong place. Every
- * coordinate is image-relative (0..1 from the top-left of the painted image).
- * A `rect` is { x, y, w, h }; a `path` is a polyline with a stroke `width`
- * (a fraction of the image width). Images are the R2-synced webp files under
- * public/assets/campaigns/frontline/physical/.
+ * @file site-hotspots - Hotspots and close-ups of the Frontline site
+ * @description The things and close-ups of the site: ids, labels, plant parts and `requires`. The 3D view places them; the coordinates here are not drawn.
  */
 
-import type { CloseupDef, CloseupId, SceneLayer, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
-
-const DIR = '/assets/campaigns/frontline/physical';
-
-/** The painted image of each site view */
-export const SITE_IMAGES: Record<SiteView, string> = {
-  inside: `${DIR}/site-inside.webp`,
-  outside: `${DIR}/site-outside.webp`,
-};
-/** Width / height of each cropped site image (sets the overlay viewBox) */
-export const SITE_ASPECT: Record<SiteView, number> = {
-  inside: 1792 / 1034,
-  outside: 1792 / 877,
-};
+import type { CloseupDef, CloseupId, SiteHotspot, SiteView } from '@app/physical/ui/site-types';
 
 const rect = (x: number, y: number, w: number, h: number): SiteHotspot['shapes'] => [{ kind: 'rect', x, y, w, h }];
-
-/** Silhouette mattes for the camp scenes (SAM 3 cut-outs of site-inside / site-outside; doors and the inside flap are plain rounded rects) */
-const CAMP_MASKS: Record<string, SiteHotspot['mask']> = {
-  'site-in-router': { file: `${DIR}/mask-camp-in-router.webp`, bbox: [0.2076, 0.4807, 0.0709, 0.06] },
-  'site-in-vsat-modem': { file: `${DIR}/mask-camp-in-vsat-modem.webp`, bbox: [0.2762, 0.4574, 0.0681, 0.0609] },
-  'site-in-laptop': { file: `${DIR}/mask-camp-in-laptop.webp`, bbox: [0.3421, 0.3191, 0.144, 0.1867] },
-  'site-in-power-station': { file: `${DIR}/mask-camp-in-power-station.webp`, bbox: [0.2143, 0.6412, 0.1071, 0.2698] },
-  'site-in-power-strip': { file: `${DIR}/mask-camp-in-power-strip.webp`, bbox: [0.3186, 0.8975, 0.0965, 0.0832] },
-  'site-in-cable-entry': { file: `${DIR}/mask-camp-in-cable-entry.webp`, bbox: [0.2958, 0.2708, 0.0469, 0.175] },
-  'site-in-door': { file: `${DIR}/mask-camp-in-door.webp`, bbox: [0.7188, 0.0251, 0.2031, 0.646] },
-  'site-out-skylink-dish': { file: `${DIR}/mask-camp-out-skylink-dish.webp`, bbox: [0.1295, 0.3751, 0.0692, 0.1802] },
-  'site-out-vsat-dish': { file: `${DIR}/mask-camp-out-vsat-dish.webp`, bbox: [0.25, 0.2611, 0.0725, 0.2406] },
-  'site-out-vsat-lnb': { file: `${DIR}/mask-camp-out-vsat-lnb.webp`, bbox: [0.3036, 0.3273, 0.0151, 0.0319] },
-  'site-out-generator': { file: `${DIR}/mask-camp-out-generator.webp`, bbox: [0.2539, 0.5382, 0.106, 0.1995] },
-  'site-out-cable-entry': { file: `${DIR}/mask-camp-out-cable-entry.webp`, bbox: [0.3934, 0.4914, 0.0642, 0.1254] },
-  'site-out-door': { file: `${DIR}/mask-camp-out-door.webp`, bbox: [0.4637, 0.358, 0.1027, 0.3295] },
-  'site-out-skylink-cable': { file: `${DIR}/mask-camp-out-skylink-cable.webp`, bbox: [0.1814, 0.5701, 0.0513, 0.041] },
-  'site-out-vsat-ifl': { file: `${DIR}/mask-camp-out-vsat-ifl.webp`, bbox: [0.2734, 0.3683, 0.0318, 0.1642] },
-};
 
 const SITE_HOTSPOTS_BASE: SiteHotspot[] = [
   // ------------------------------------------------------------ inside
@@ -207,19 +171,10 @@ const SITE_HOTSPOTS_BASE: SiteHotspot[] = [
   },
 ];
 
-export const SITE_HOTSPOTS: SiteHotspot[] = SITE_HOTSPOTS_BASE.map((h) => (CAMP_MASKS[h.id] ? { ...h, mask: CAMP_MASKS[h.id] } : h));
+export const SITE_HOTSPOTS: SiteHotspot[] = SITE_HOTSPOTS_BASE;
 
 /** The hotspots of one view */
 export const hotspotsForView = (view: SiteView): SiteHotspot[] => SITE_HOTSPOTS.filter((h) => h.view === view);
-
-/**
- * Forward site (M07, FW2): ONE wide outdoor view, painted by art-review/c6/forward/master-final-noeurosat-1536.png.
- * The webp is that master cropped to x 0..1536, y 208..960 (1536x752), so it fills the site stage like the camp
- * outside painting; forward hotspot pixels below are read off the full 1536x1024 master. The EuroSat gear (dish,
- * LNB, IFL, modem) is not in the base image: it is an inventory-driven scene layer (FORWARD_SCENE_LAYERS).
- */
-export const FORWARD_SITE_IMAGE = `${DIR}/site-forward.webp`;
-export const FORWARD_SITE_ASPECT = 1536 / 752;
 
 /** Master-pixel row of the game crop's top edge, and the crop height */
 export const FWD_Y0 = 208;
@@ -227,8 +182,6 @@ export const FWD_H = 752;
 const fx = (x: number): number => Math.round((x / 1536) * 10000) / 10000;
 const fy = (y: number): number => Math.round(((y - FWD_Y0) / FWD_H) * 10000) / 10000;
 type PxBox = [number, number, number, number];
-/** Image-relative [x, y, w, h] of a master pixel box */
-const pxBbox = (x0: number, y0: number, x1: number, y1: number): [number, number, number, number] => [fx(x0), fy(y0), fx(x1) - fx(x0), fy(y1) - fy(y0)];
 /** Rect from master-image pixels (x0, y0, x1, y1) */
 const frect = (x0: number, y0: number, x1: number, y1: number): SiteHotspot['shapes'] => rect(fx(x0), fy(y0), fx(x1) - fx(x0), fy(y1) - fy(y0));
 /** A pixel box minus holes, as a list of rects (hotspots must not overlap, so a box with a part cut out becomes several rects) */
@@ -290,20 +243,6 @@ const IFL_ARM_CARVE: PxBox = [1280, 774, 1332, 820];
  * are in the site inventory. No hotspots for the drone, the drone ground station, the jerry can, the spares crate or
  * the table (no plant parts). The modem has no scene hotspot (it is a region of the router close-up).
  */
-/** Silhouette mattes for the hover glow (SAM 3 cut-outs of site-forward.webp, bbox image-relative); cable masks cover only the visible runs the hotspot paths trace */
-const FORWARD_MASKS: Record<string, SiteHotspot['mask']> = {
-  'site-fwd-generator': { file: `${DIR}/mask-forward-generator.webp`, bbox: [0.1569, 0.3644, 0.1139, 0.1809] },
-  'site-fwd-power-station': { file: `${DIR}/mask-forward-power-station.webp`, bbox: [0.1693, 0.5386, 0.1458, 0.363] },
-  'site-fwd-laptop': { file: `${DIR}/mask-forward-laptop.webp`, bbox: [0.3796, 0.613, 0.1035, 0.1755] },
-  'site-fwd-power-box': { file: `${DIR}/mask-forward-power-box.webp`, bbox: [0.3652, 0.7354, 0.1309, 0.2221] },
-  'site-fwd-router': { file: `${DIR}/mask-forward-router.webp`, bbox: [0.5716, 0.6582, 0.1126, 0.2473] },
-  'site-fwd-skylink-dish': { file: `${DIR}/mask-forward-skylink-dish.webp`, bbox: [0.4941, 0.4362, 0.0996, 0.1888] },
-  'site-fwd-vsat-dish': { file: `${DIR}/mask-forward-vsat-dish.webp`, bbox: [0.8203, 0.6077, 0.1003, 0.1848] },
-  'site-fwd-vsat-lnb': { file: `${DIR}/mask-forward-vsat-lnb.webp`, bbox: [0.8346, 0.7035, 0.0273, 0.0572] },
-  'site-fwd-skylink-cable': { file: `${DIR}/mask-forward-skylink-cable.webp`, bbox: [0.4844, 0.5439, 0.0905, 0.3271] },
-  'site-fwd-vsat-ifl': { file: `${DIR}/mask-forward-vsat-ifl.webp`, bbox: [0.7728, 0.7593, 0.0885, 0.0971] },
-};
-
 const FORWARD_HOTSPOTS_BASE: SiteHotspot[] = [
   {
     id: 'site-fwd-generator',
@@ -426,19 +365,7 @@ const FORWARD_HOTSPOTS_BASE: SiteHotspot[] = [
   },
 ];
 
-export const FORWARD_HOTSPOTS: SiteHotspot[] = FORWARD_HOTSPOTS_BASE.map((h) => (FORWARD_MASKS[h.id] ? { ...h, mask: FORWARD_MASKS[h.id] } : h));
-
-/**
- * Painted layers over the forward scene, shown by the site inventory (not by weather or faults). The base image has
- * no EuroSat gear; `requires` lists the plant ids that must exist. bbox is image-relative [x, y, w, h].
- */
-export const FORWARD_SCENE_LAYERS: SceneLayer[] = [
-  { id: 'eurosat', file: `${DIR}/site-forward-eurosat.webp`, bbox: pxBbox(1186, 654, 1428, 960), requires: ['vsat-dish'] },
-  { id: 'eurosat-modem', file: `${DIR}/site-forward-eurosat-modem.webp`, bbox: pxBbox(970, 796, 1015, 841), requires: ['vsat-modem'] },
-];
-
-/** Scene layers whose gear is in the site inventory */
-export const forwardSceneLayers = (has: (id: string) => boolean): SceneLayer[] => FORWARD_SCENE_LAYERS.filter((l) => l.requires.every(has));
+export const FORWARD_HOTSPOTS: SiteHotspot[] = FORWARD_HOTSPOTS_BASE;
 
 /** True when every plant id the hotspot depends on exists on this site */
 export const hotspotAvailable = (spot: SiteHotspot, has: (id: string) => boolean): boolean => [...spot.partIds, ...(spot.requires ?? [])].every(has);
@@ -454,7 +381,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   router: {
     id: 'router',
     title: 'SkyLink router',
-    image: `${DIR}/cu-router.webp`,
     aspect: 3 / 2,
     regions: [
       { id: 'cu-router', target: 'skylink-router', label: 'SkyLink router', shape: { kind: 'rect', x: 0.39, y: 0.34, w: 0.4, h: 0.15 } },
@@ -468,7 +394,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   modem: {
     id: 'modem',
     title: 'VSAT modem',
-    image: `${DIR}/cu-modem.webp`,
     aspect: 3 / 2,
     regions: [
       { id: 'cu-modem', target: 'vsat-modem', label: 'VSAT modem', shape: { kind: 'rect', x: 0.31, y: 0.38, w: 0.43, h: 0.16 } },
@@ -482,7 +407,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   laptop: {
     id: 'laptop',
     title: 'Laptop',
-    image: `${DIR}/cu-laptop.webp`,
     aspect: 3 / 2,
     regions: [{ id: 'cu-laptop', target: 'laptop', label: 'Laptop (opens the SkyLink app)', shape: { kind: 'rect', x: 0.15, y: 0.1, w: 0.68, h: 0.78 }, opensApp: true }],
     probes: [],
@@ -491,7 +415,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'power-station': {
     id: 'power-station',
     title: 'Power station',
-    image: `${DIR}/cu-power-station.webp`,
     aspect: 3 / 2,
     regions: [
       { id: 'cu-power-station', target: 'power-station', label: 'Power station', shape: { kind: 'rect', x: 0.3, y: 0.08, w: 0.48, h: 0.35 } },
@@ -505,7 +428,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'power-strip': {
     id: 'power-strip',
     title: 'Power strip',
-    image: `${DIR}/cu-power-strip.webp`,
     aspect: 3 / 2,
     regions: [
       { id: 'cu-strip', target: 'power-strip', label: 'Power strip (fed by the power station)', shape: { kind: 'rect', x: 0.25, y: 0.75, w: 0.48, h: 0.09 } },
@@ -519,7 +441,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'flap-in': {
     id: 'flap-in',
     title: 'Cable entry flap (inside)',
-    image: `${DIR}/cu-flap-in.webp`,
     aspect: 3 / 2,
     regions: [],
     probes: [],
@@ -547,7 +468,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'skylink-dish': {
     id: 'skylink-dish',
     title: 'SkyLink dish',
-    image: `${DIR}/cu-skylink-dish.webp`,
     aspect: 3 / 2,
     regions: [{ id: 'cu-skylink-panel', target: 'skylink-dish', label: 'SkyLink panel', shape: { kind: 'rect', x: 0.25, y: 0.12, w: 0.5, h: 0.6 } }],
     probes: [{ id: 'cu-skylink-plug', target: 'skylink-cable:dish', label: 'SkyLink cable plug at the mast base', x: 0.515, y: 0.755 }],
@@ -556,7 +476,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'vsat-dish': {
     id: 'vsat-dish',
     title: 'VSAT dish',
-    image: `${DIR}/cu-vsat-dish.webp`,
     aspect: 3 / 2,
     regions: [
       {
@@ -574,7 +493,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   lnb: {
     id: 'lnb',
     title: 'VSAT LNB',
-    image: `${DIR}/cu-lnb.webp`,
     aspect: 3 / 2,
     regions: [{ id: 'cu-vsat-lnb', target: 'vsat-lnb', label: 'LNB', shape: { kind: 'rect', x: 0.5, y: 0.05, w: 0.35, h: 0.55 } }],
     probes: [
@@ -586,7 +504,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   generator: {
     id: 'generator',
     title: 'Generator',
-    image: `${DIR}/cu-generator.webp`,
     aspect: 3 / 2,
     regions: [
       {
@@ -611,7 +528,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'flap-out': {
     id: 'flap-out',
     title: 'Cable entry flap (outside)',
-    image: `${DIR}/cu-flap-out.webp`,
     aspect: 3 / 2,
     regions: [],
     probes: [],
@@ -643,7 +559,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'skylink-cable': {
     id: 'skylink-cable',
     title: 'SkyLink cable run',
-    image: `${DIR}/cu-skylink-cable.webp`,
     aspect: 3 / 2,
     regions: [],
     probes: [],
@@ -665,7 +580,6 @@ export const CLOSEUPS: Record<CloseupId, CloseupDef> = {
   'vsat-ifl': {
     id: 'vsat-ifl',
     title: 'VSAT IFL cable run',
-    image: `${DIR}/cu-vsat-ifl.webp`,
     aspect: 3 / 2,
     regions: [],
     probes: [],
@@ -698,10 +612,10 @@ const cr = (x0: number, y0: number, x1: number, y1: number): { kind: 'rect'; x: 
 const cp = (x: number, y: number): { x: number; y: number } => ({ x: Math.round((x / 1536) * 1000) / 1000, y: Math.round((y / 1024) * 1000) / 1000 });
 
 /**
- * Forward-art close-ups (FS1, FW2). Same ids and targets as the camp CLOSEUPS; `forward: true` switches off every
- * camp weather painting and fault layer (they are painted for the camp images). The power-box close-up replaces
- * the camp power-strip one (id 'power-strip'). The router has two paintings (FORWARD_ROUTER_EUROSAT, picked by the
- * site inventory), the skylink-cable close-up is forward art. The EuroSat dish, LNB and IFL have forward art too (FW6).
+ * Forward-site close-ups (FS1, FW2). Same ids and targets as the camp CLOSEUPS; `forward: true` switches off every
+ * camp fault. The power-box close-up replaces
+ * the camp power-strip one (id 'power-strip'). The router has two versions (FORWARD_ROUTER_EUROSAT, picked by the
+ * site inventory). The EuroSat dish, LNB and IFL have close-ups too (FW6).
  * Not here: flap-in/out (no tent) and modem (a region of the router close-up).
  * Regions never overlap: a body region stops short of its sub-regions (WP9 rule).
  */
@@ -715,7 +629,6 @@ const ROUTER_BASE_PROBES: CloseupDef['probes'] = [{ id: 'cu-router-cable', targe
 const FORWARD_ROUTER: CloseupDef = {
   id: 'router',
   title: 'SkyLink router case',
-  image: `${DIR}/cu-fwd-router.webp`,
   aspect: 3 / 2,
   forward: true,
   regions: ROUTER_BASE_REGIONS,
@@ -729,7 +642,7 @@ const FORWARD_ROUTER: CloseupDef = {
 export const FORWARD_ROUTER_EUROSAT: CloseupDef = {
   ...FORWARD_ROUTER,
   title: 'SkyLink router and EuroSat modem case',
-  image: `${DIR}/cu-fwd-router-eurosat.webp`,
+  eurosat: true,
   regions: [
     ...ROUTER_BASE_REGIONS,
     { id: 'cu-modem', target: 'vsat-modem', label: 'EuroSat modem', shape: cr(920, 413, 1320, 635) },
@@ -744,7 +657,6 @@ export const FORWARD_ROUTER_EUROSAT: CloseupDef = {
 const FORWARD_CABLE: CloseupDef = {
   id: 'skylink-cable',
   title: 'SkyLink cable run',
-  image: `${DIR}/cu-fwd-skylink-cable.webp`,
   aspect: 3 / 2,
   forward: true,
   regions: [{ id: 'cu-skylink-cable', target: 'skylink-cable', label: 'SkyLink cable (25 m power + data)', shape: cr(0, 340, 760, 1024) }],
@@ -756,14 +668,13 @@ const FORWARD_CABLE: CloseupDef = {
 };
 
 /** Same wall with the EuroSat modem in the back pocket (S11 on); regions and probes are identical */
-export const FORWARD_CABLE_EUROSAT: CloseupDef = { ...FORWARD_CABLE, image: `${DIR}/cu-fwd-skylink-cable-eurosat.webp` };
+export const FORWARD_CABLE_EUROSAT: CloseupDef = { ...FORWARD_CABLE, eurosat: true };
 
 export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   router: FORWARD_ROUTER,
   laptop: {
     id: 'laptop',
     title: 'Laptop',
-    image: `${DIR}/cu-fwd-laptop.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [{ id: 'cu-laptop', target: 'laptop', label: 'Laptop (opens the SkyLink app)', shape: cr(395, 0, 1145, 700), opensApp: true }],
@@ -773,7 +684,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   'power-strip': {
     id: 'power-strip',
     title: 'Power box',
-    image: `${DIR}/cu-fwd-power-box.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [
@@ -788,7 +698,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   'power-station': {
     id: 'power-station',
     title: 'Power station',
-    image: `${DIR}/cu-fwd-power-station.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [
@@ -803,7 +712,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   generator: {
     id: 'generator',
     title: 'Generator',
-    image: `${DIR}/cu-fwd-generator.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [
@@ -817,7 +725,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   'skylink-dish': {
     id: 'skylink-dish',
     title: 'SkyLink terminal',
-    image: `${DIR}/cu-fwd-skylink-dish.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [{ id: 'cu-skylink-panel', target: 'skylink-dish', label: 'SkyLink panel', shape: cr(400, 0, 1165, 520) }],
@@ -827,7 +734,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   'vsat-dish': {
     id: 'vsat-dish',
     title: 'EuroSat dish',
-    image: `${DIR}/cu-fwd-vsat-dish.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [
@@ -840,7 +746,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   lnb: {
     id: 'lnb',
     title: 'EuroSat LNB',
-    image: `${DIR}/cu-fwd-lnb.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [{ id: 'cu-vsat-lnb', target: 'vsat-lnb', label: 'LNB', shape: cr(715, 110, 1080, 560) }],
@@ -853,7 +758,6 @@ export const FORWARD_CLOSEUPS: Partial<Record<CloseupId, CloseupDef>> = {
   'vsat-ifl': {
     id: 'vsat-ifl',
     title: 'EuroSat IFL cable run',
-    image: `${DIR}/cu-fwd-vsat-ifl.webp`,
     aspect: 3 / 2,
     forward: true,
     regions: [],

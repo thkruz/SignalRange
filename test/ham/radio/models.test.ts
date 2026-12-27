@@ -16,14 +16,38 @@ describe('rf-geometry', () => {
 });
 
 describe('link-model', () => {
-  it('adds a diffraction penalty beyond the radio horizon', () => {
-    const near = linkLoss({ freqHz: 146e6, tx: { xKm: 10, yKm: 0, heightM: 10 }, rx: { xKm: 0, yKm: 0, heightM: 10 } });
-    const far = linkLoss({ freqHz: 146e6, tx: { xKm: 40, yKm: 0, heightM: 10 }, rx: { xKm: 0, yKm: 0, heightM: 10 } });
-    expect(radioHorizonKm(10, 10)).toBeCloseTo(26.05, 1);
-    expect(near.beyondHorizon).toBe(false);
-    expect(far.beyondHorizon).toBe(true);
-    expect(far.pathLossDb - near.pathLossDb).toBeGreaterThan(12 + 20);
+  const at = (km: number, h: number, freqHz = 146e6, polarization: 'V' | 'H' = 'V') =>
+    linkLoss({ freqHz, polarization, tx: { xKm: km, yKm: 0, heightM: h }, rx: { xKm: 0, yKm: 0, heightM: h } });
+
+  it('is free space while the ground is clear of the path', () => {
+    const near = at(1, 60);
+    expect(near.diffractionDb).toBe(0);
     expect(near.bearingDeg).toBeCloseTo(90, 3);
+  });
+
+  it('follows the plane-earth loss inside the horizon with low antennas', () => {
+    // 40 log d - 20 log(h1 h2) is the textbook result for a low path over flat ground
+    for (const [km, h] of [
+      [6, 10],
+      [8.5, 10],
+    ]) {
+      const l = at(km, h);
+      expect(l.beyondHorizon).toBe(false);
+      expect(Math.abs(l.pathLossDb - (40 * Math.log10(km * 1000) - 20 * Math.log10(h * h)))).toBeLessThan(4);
+    }
+  });
+
+  it('keeps getting steeper beyond the radio horizon, with no step at it', () => {
+    expect(radioHorizonKm(10, 10)).toBeCloseTo(26.05, 1);
+    expect(at(26, 10).beyondHorizon).toBe(false);
+    expect(at(26.2, 10).beyondHorizon).toBe(true);
+    expect(at(26.2, 10).pathLossDb - at(26, 10).pathLossDb).toBeLessThan(0.5);
+    expect(at(60, 10).diffractionDb - at(40, 10).diffractionDb).toBeGreaterThan(5);
+  });
+
+  it('stays at free space where the method does not reach', () => {
+    expect(at(40, 10, 7e6).diffractionDb).toBe(0);
+    expect(at(40, 0).diffractionDb).toBe(0);
   });
 
   it('clamps distance and applies polarization mismatch', () => {

@@ -8,7 +8,7 @@ import type { dB, dBm, Hertz, IfFrequency, MHz } from '@app/types';
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { Degrees } from 'ootk';
 import { vermontGroundStation } from './ground-stations';
-import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
+import { spindrift10Satellite, tidemark1Satellite, tidemark2Satellite } from './satellites';
 
 /**
  * NATS Level 21: "Hostile RF"
@@ -22,15 +22,18 @@ import { ses10Satellite, tidemark1Satellite, tidemark2Satellite } from './satell
  *   makes discrimination meaningful).
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0081: Diagnose network connectivity problems
+ *   - T0153: Monitor network capacity and performance
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
  *   - K0926: Knowledge of signal jamming tools and techniques
  *   - S0615: Skill in protecting a network against malware
  *   - S0648: Skill in detecting anomalies
  *
  * Supporting Codes:
- *   - T0081: Diagnose network connectivity problems
  *   - S0593: Skill in handling incidents
- *   - T0153: Monitor network capacity and performance
  *   - K0751: Knowledge of system threats
  *
  * Premise: An intermittent, broadband-ish interferer rides the TIDEMARK-2
@@ -65,7 +68,7 @@ export const scenario21Data: ScenarioData = {
   id: 'nats-scenario21',
   prerequisiteScenarioIds: ['nats-scenario20'],
   url: 'nats/scenarios/nats-scenario21',
-  imageUrl: 'nats/21/card.png',
+  imageUrl: 'nats/21/card.webp',
   number: 21,
   title: 'Hostile RF',
   subtitle: 'Suspected Intentional Interference',
@@ -178,7 +181,7 @@ export const scenario21Data: ScenarioData = {
         ],
       },
     ],
-    satellites: [tidemark2Satellite, tidemark1Satellite, ses10Satellite],
+    satellites: [tidemark2Satellite, tidemark1Satellite, spindrift10Satellite],
     interferenceEvents: [
       {
         id: 'tm2-hostile',
@@ -575,7 +578,7 @@ export const scenario21Data: ScenarioData = {
     },
     {
       id: 'configure-notch',
-      nice: ['S0593', 'K0737'],
+      nice: ['S0593', 'K0737', 'T1567'],
       title: 'Apply the Notch Filter',
       description:
         'On the Notch Filter card, set Notch 1 to 1470 MHz IF, about 12 MHz above the 1458 MHz carrier center, with a width of 8 MHz and a depth of 30 dB. Enable it, then press Apply Changes.',

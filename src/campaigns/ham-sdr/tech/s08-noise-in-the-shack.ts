@@ -22,10 +22,10 @@ const SPARE_INSTALLED = 'install:spare-supply';
 export const hamTechS08Data: ScenarioData = {
   id: 'ham-tech-s08',
   url: 'ham-sdr/scenarios/ham-tech-s08',
-  imageUrl: 'home-sdr/8/card.png',
+  imageUrl: 'home-sdr/cards/s08.webp',
   number: 8,
   title: 'Noise in the Shack',
-  subtitle: 'Measure your own equipment before you blame the neighbours',
+  subtitle: 'Measure your own equipment before you blame the neighbors',
   duration: '30-35 min',
   difficulty: 'intermediate',
   missionType: 'Station Session',
@@ -40,6 +40,7 @@ export const hamTechS08Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'record-pattern',
+        nice: ['T1611'],
         title: 'Record the Noise Pattern',
         description: 'Leave the tuning, gain and bandwidth alone and record the receiver noise. Every later reading is compared with this one.',
         points: 10,
@@ -47,6 +48,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'battery-baseline',
+        nice: ['T0237', 'T1506'],
         title: 'Try the Battery Baseline',
         description: 'Power off the suspect supply and the laptop charger, then record again with the same settings. Compare the two readings.',
         points: 15,
@@ -59,6 +61,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'isolate-source',
+        nice: ['T0237', 'S0672'],
         title: 'Isolate the Source',
         description: 'Turn things back on one at a time and record after each. Find which one brings the noise back.',
         points: 20,
@@ -78,6 +81,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'locate-direction',
+        nice: ['K0925', 'S0842'],
         title: 'Locate the Strongest Direction',
         description: 'Power the suspect supply back on. Turn the Yagi in steps and record the noise at four or more headings. Then explain the weaker second peak.',
         points: 20,
@@ -88,6 +92,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'substitute-supply',
+        nice: ['T1589'],
         title: 'Substitute the Noisy Supply',
         description: 'Swap in the spare supply, leave every receiver setting alone and record again. The noise should drop without any change to the gain.',
         points: 15,
@@ -102,6 +107,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'compare-audio',
+        nice: ['T0237', 'S0889'],
         title: 'Compare Two Audio Problems',
         description:
           'In a separate test, send the Test tone intent to Riley twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain turned up to 9. Read her two reports: one problem follows the power, the other follows the gain. Then answer the worksheet.',
@@ -114,6 +120,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'check-audio',
+        nice: ['T1589', 'T1092'],
         title: 'Check the Outgoing Audio',
         description:
           'Set the radio back to 15 W with the mic gain at 5 and call Riley on 146.550. Apply the remedy the evidence supports, send again at the same power until she says the audio is clean, then finish with your call sign.',
@@ -125,6 +132,7 @@ export const hamTechS08Data: ScenarioData = {
       },
       {
         id: 'name-the-symptom',
+        nice: ['K0761'],
         title: 'Name the Symptom',
         description: 'Decide which problem causes distorted transmit audio and which one raises the receive noise.',
         points: 5,

@@ -1,0 +1,26 @@
+{
+  "campaigns": { "nats": 12, "nats-eu": 40, "ham-sdr": 9, "frontline": 12 },
+  "roles": {
+    "Network Operations": 0.3,
+    "System Administration": 0.4,
+    "Technical Support": 0.35,
+    "Incident Response": 0.35,
+    "Defensive Cybersecurity": 0.25
+  },
+  "exceptions": {
+    "campaigns": {
+      "ccs": "Campaign 4 comes in v2.1.0 (#484)",
+      "signal-hunter": "Campaign 5 comes in v2.1.0 (#484)",
+      "constellation-sandbox": "Sandbox, v2.1.0 (#484)",
+      "perf": "Performance measurement scene, not a mission"
+    },
+    "scenarios": {
+      "nats-sandbox": "Free-play sandbox, no scored steps",
+      "nats-eu-sandbox": "Free-play sandbox, no scored steps",
+      "ham-sdr-sandbox": "Free-play sandbox, no scored steps",
+      "frontline-sandbox": "Free-play sandbox, no scored steps",
+      "frontline-sandbox-forward": "Free-play sandbox, no scored steps",
+      "frontline-sandbox-forward-eurosat": "Free-play sandbox, no scored steps"
+    }
+  }
+}

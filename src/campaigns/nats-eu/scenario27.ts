@@ -18,6 +18,13 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * have caused.
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T1024: Implement organizational security policies and procedures
+ *   - T1241: Document cybersecurity incidents
+ *   - T1260: Perform real-time cyber defense incident handling
+ *   - T1531: Determine compliance with local network usage policies and procedures
+ *   - T1569: Administer system and network user accounts
+ *
  * Primary Codes:
  *   - K0803: Knowledge of supply chain risk management principles and practices
  *   - K0721: Knowledge of threats to information systems
@@ -25,13 +32,12 @@ import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './dr
  * Supporting Codes:
  *   - S0838: Skill in identifying anomalous activities
  *   - K0741: Knowledge of system availability measures
- *   - T1567: Implement system security configurations
  *   - S0842: Skill in recording operational events
  */
 export const natsEuScenario27Data: ScenarioData = {
   id: 'nats-eu-scenario27',
   url: 'nats-eu/scenarios/nats-eu-scenario27',
-  imageUrl: 'nats-eu/27/card.png',
+  imageUrl: 'nats-eu/27/card.webp',
   number: 27,
   isDisabled: false,
   difficulty: 'intermediate',
@@ -40,7 +46,7 @@ export const natsEuScenario27Data: ScenarioData = {
   subtitle: 'Security Drill 3/4',
   duration: '15 min',
   missionType: 'Security Drill',
-  description: `08:00, Galway, Friday. The ACU vendor’s technician is on site for the annual service and has been in the equipment room since 07:30. The audit log has two entries from the last twenty minutes that were not on the service plan: a USB device mounted on the M&C workstation, and an ACU firmware image staged from it.<br><br>Nothing has installed yet. The drill is what you do in the next ten minutes: the transfer rule, how a firmware image earns trust, and why the machine that moves the dish gets none of the shortcuts a laptop gets.`,
+  description: `08:00, Galway, Friday. The ACU vendor’s technician is on site for the annual service and has been in the equipment room since 07:30. Charlie is staying with the technician, so you work from the console. The audit log has two entries from the last twenty minutes that were not on the service plan: a USB device mounted on the M&C workstation, and an ACU firmware image staged from it.<br><br>Nothing has installed yet. The drill is what you do in the next ten minutes: the transfer rule, how a firmware image earns trust, and why the machine that moves the dish gets none of the shortcuts a laptop gets.`,
   equipment: DRILL_EQUIPMENT,
   settings: {
     isSync: true,
@@ -111,7 +117,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'review-the-log',
-      nice: ['S0838', 'K0803'],
+      nice: ['S0838', 'K0803', 'T1531'],
       title: 'Find What Is Off the Plan',
       description: 'Open the Security console and compare the morning’s entries with ticket MNT-0430. Two entries aren’t on it, so find them and name the rule each one breaks.',
       groundStation: 'GW-01',
@@ -144,7 +150,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'call-the-media',
-      nice: ['K0803', 'K0721', 'S0838'],
+      nice: ['K0803', 'S0838', 'T1260'],
       title: 'Call It',
       description:
         'Flag the USB entry so the record shows you saw it, but leave the firmware entry alone until you’ve made the call, because the call is graded on the log as it stands. Then decide what happens to the image.',
@@ -255,7 +261,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'hold-the-technician',
-      nice: ['T1567', 'K0645'],
+      nice: ['K0645', 'T1569', 'T1024'],
       title: 'Suspend the Technician’s Account',
       description: 'Disable the escorted vendor account until the image is verified and the ticket is amended. The fan can wait.',
       groundStation: 'GW-01',
@@ -330,7 +336,7 @@ export const natsEuScenario27Data: ScenarioData = {
     },
     {
       id: 'log-the-event',
-      nice: ['S0842', 'K0645'],
+      nice: ['S0842', 'K0645', 'T1241'],
       title: 'Log the Event',
       description: 'Write one entry for Group Security with the times, the hold and what verification is waiting on.',
       groundStation: 'GW-01',
@@ -346,7 +352,7 @@ export const natsEuScenario27Data: ScenarioData = {
               '07:41 USB mounted, 07:44 image staged; {{at:obj:flag-the-firmware|08:05}} hold ordered, account suspended, Group Security told',
               'Vendor tried to install firmware and was told no, so there is nothing to record about the visit',
               'Firmware installed after the technician confirmed that it was the service release, and the fan replaced too, all within the ticket',
-              'Event closed, with the workstation reimaged and the media destroyed before anyone could analyse what was on either one',
+              'Event closed, with the workstation reimaged and the media destroyed before anyone could analyze what was on either one',
             ],
             correctIndex: 0,
             explanation:

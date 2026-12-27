@@ -102,7 +102,7 @@ describe('antenna module exports', () => {
     it('should export ANTENNA_CONFIGS object', () => {
       expect(ANTENNA_CONFIGS).toBeDefined();
       expect(ANTENNA_CONFIGS.C_BAND_9M_VORTEK).toBeDefined();
-      expect(ANTENNA_CONFIGS.C_BAND_9M_VORTEK.name).toBe('Vortek / Global Mechanics 9m C-Band');
+      expect(ANTENNA_CONFIGS.C_BAND_9M_VORTEK.name).toBe('Kruczek Labs Vertigo 9m C-Band');
     });
   });
 

@@ -1,0 +1,28 @@
+[
+  {
+    "version": "2.0.0",
+    "image": {
+      "src": "/images/whats-new/2.0.0.webp",
+      "alt": "A room in the Vermont station. The antenna stands in the snow outside the window."
+    },
+    "intro": "You're not stuck at the desk anymore.",
+    "items": [
+      {
+        "title": "Walk the station",
+        "text": "Get up, cross the room and open the racks in Vermont and Galway."
+      },
+      {
+        "title": "Build it on Riley's bench",
+        "text": "Connect real-looking antennas, cables and a receiver, then play five new missions."
+      },
+      {
+        "title": "Work in the field",
+        "text": "Frontline Signals now fills your screen, and you pick up the gear yourself."
+      },
+      {
+        "title": "Play your way",
+        "text": "New setup, clearer status lights and better keyboard control."
+      }
+    ]
+  }
+]

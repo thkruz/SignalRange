@@ -2,8 +2,9 @@ import { expect, Page, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { waitForObjectiveComplete } from '../utils/ham-sdr-helpers';
 import { answerSystemQuiz, closeWorkingDocumentIfOpen, setRxModemFrequency } from '../utils/nats-eu-helpers';
+import { readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { domClick } from '../utils/signal-hunter-helpers';
-import { answerDecision, dismissDialogIfPresent, waitForSimulationReady } from '../utils/simulation-helpers';
+import { answerDecision, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
 import { advanceUntil, simAdvance } from '../utils/test-clock';
 
 /**
@@ -11,7 +12,7 @@ import { advanceUntil, simAdvance } from '../utils/test-clock';
  * completion. RX modem 1 is staged at 1410 against a 1414 baseline; the log
  * carries the vendor change. The drift is read on RX Analysis, the log
  * reviewed, the call graded on config-drifted BEFORE anything is flagged,
- * the baseline restored, the entries flagged, the account held, the access
+ * the baseline restored and TX modem 1 read at Rack 1, the entries flagged, the account held, the access
  * request confirmed, the sweep logged.
  */
 test.describe('nats-eu Scenario 26 Full Completion', () => {
@@ -81,9 +82,14 @@ test.describe('nats-eu Scenario 26 Full Completion', () => {
     await waitForObjectiveComplete(missionControl, 'Call the Drift');
   });
 
-  test('[restore-the-baseline] sets RX modem 1 back to 1414', async () => {
+  test('[restore-the-baseline] sets RX modem 1 back to 1414 and reads TX modem 1 at Rack 1', async () => {
     await setRxModemFrequency(page, missionControl, 1414);
     await expect(page.locator('#frequency-input')).toHaveValue('1414');
+    await standUp(page);
+    const readout = await readUnit(page, 'Transmit modem 1', { until: () => waitForQuizToAppear(page) });
+    await expect(readout).toContainText('1405.0000 MHz');
+    await answerSystemQuiz(page, '1405 MHz, as on the sheet');
+    await sitDown(page);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Restore the Baseline');
   });

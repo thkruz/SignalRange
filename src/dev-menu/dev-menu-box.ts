@@ -13,17 +13,12 @@ import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { Header } from '@app/pages/layout/header/header';
 import { ScenarioSelectionPage } from '@app/pages/scenario-selection';
 import { PluginManager } from '@app/plugins/plugin-manager';
+import { Router } from '@app/router';
 import { SettingsManager } from '@app/settings/settings-manager';
 import { achievementCatalog } from '@app/user-account/achievement-catalog';
 import { achievementToast } from '@app/user-account/achievement-toast';
+import { devFlag, setDevFlag } from './dev-flags';
 import './dev-menu.css';
-
-declare global {
-  interface Window {
-    AUTO_CLOSE_DIALOGS?: boolean;
-    UNLOCK_ALL_SCENARIOS?: boolean;
-  }
-}
 
 /**
  * Singleton draggable box for developer menu
@@ -72,7 +67,7 @@ export class DevMenuBox extends DraggableBox {
   }
 
   private getUnlockScenariosChecked_(): string {
-    return window.UNLOCK_ALL_SCENARIOS ? 'checked' : '';
+    return devFlag('UNLOCK_ALL_SCENARIOS') ? 'checked' : '';
   }
 
   protected override placeOnFirstOpen(box: HTMLElement): void {
@@ -81,11 +76,11 @@ export class DevMenuBox extends DraggableBox {
   }
 
   private getForceEngButtonChecked_(): string {
-    return window.FORCE_ENGINEERING_BUTTON ? 'checked' : '';
+    return devFlag('FORCE_ENGINEERING_BUTTON') ? 'checked' : '';
   }
 
   protected getBoxContentHtml(): string {
-    const autoSkipChecked = window.AUTO_CLOSE_DIALOGS ? 'checked' : '';
+    const autoSkipChecked = devFlag('AUTO_CLOSE_DIALOGS') ? 'checked' : '';
 
     return html`
       <div class="dev-menu">
@@ -105,11 +100,17 @@ export class DevMenuBox extends DraggableBox {
           </div>
         </div>
         <div class="dev-menu__section">
+          <h3 class="dev-menu__heading">Stations</h3>
+          <button id="dev-level-editor" type="button" class="btn btn-secondary w-100">Level editor</button>
+          <button id="dev-level-editor-gw" type="button" class="btn btn-secondary w-100 mt-1">Level editor: Galway</button>
+          <button id="dev-level-editor-shack" type="button" class="btn btn-secondary w-100 mt-1">Level editor: radio bench</button>
+          <button id="dev-level-editor-yard" type="button" class="btn btn-secondary w-100 mt-1">Level editor: radio yard</button>
+          <button id="dev-level-editor-camp" type="button" class="btn btn-secondary w-100 mt-1">Level editor: camp</button>
+        </div>
+        <div class="dev-menu__section">
           <h3 class="dev-menu__heading">Objectives</h3>
           <div class="dev-menu__actions">
-          <button id="dev-complete-objective" class="btn btn-primary w-100">
-            Complete Current Objective
-          </button>
+          ${__DEV_HOOKS__ ? '<button id="dev-complete-objective" class="btn btn-primary w-100">Complete Current Objective</button>' : ''}
           <button id="dev-uncomplete-objective" class="btn btn-warning w-100">
             Uncomplete Last Objective
           </button>
@@ -234,7 +235,25 @@ export class DevMenuBox extends DraggableBox {
     const autoSkipToggle = getEl('dev-auto-skip') as HTMLInputElement;
     const unlockScenariosToggle = getEl('dev-unlock-scenarios') as HTMLInputElement;
     const forceEngButtonToggle = getEl('dev-force-eng-button') as HTMLInputElement;
-    const completeObjectiveBtn = getEl('dev-complete-objective');
+    // Without a page load: `window.DEVELOPER_MODE` set in the console would be gone after one
+    getEl('dev-level-editor')?.addEventListener('click', () => {
+      this.close();
+      Router.getInstance().navigate('/level-editor/vt-01');
+    });
+    getEl('dev-level-editor-gw')?.addEventListener('click', () => {
+      this.close();
+      Router.getInstance().navigate('/level-editor/gw-01');
+    });
+    for (const [button, scene] of [
+      ['shack', 'ham-shack'],
+      ['yard', 'ham-yard'],
+      ['camp', 'c6-camp'],
+    ]) {
+      getEl(`dev-level-editor-${button}`)?.addEventListener('click', () => {
+        this.close();
+        Router.getInstance().navigate(`/level-editor/${scene}`);
+      });
+    }
     const uncompleteObjectiveBtn = getEl('dev-uncomplete-objective');
     const missionTimerInput = getEl('dev-mission-timer-value') as HTMLInputElement;
     const setMissionTimerBtn = getEl('dev-set-mission-timer');
@@ -244,7 +263,6 @@ export class DevMenuBox extends DraggableBox {
     this.domCache_.set('autoSkipToggle', autoSkipToggle);
     this.domCache_.set('unlockScenariosToggle', unlockScenariosToggle);
     this.domCache_.set('forceEngButtonToggle', forceEngButtonToggle);
-    this.domCache_.set('completeObjectiveBtn', completeObjectiveBtn);
     this.domCache_.set('uncompleteObjectiveBtn', uncompleteObjectiveBtn);
     this.domCache_.set('missionTimerInput', missionTimerInput);
     this.domCache_.set('setMissionTimerBtn', setMissionTimerBtn);
@@ -275,10 +293,8 @@ export class DevMenuBox extends DraggableBox {
       this.handleForceEngButtonToggle_(forceEngButtonToggle.checked);
     });
 
-    // Complete current objective button
-    completeObjectiveBtn.addEventListener('click', () => {
-      this.handleCompleteObjective_();
-    });
+    // Test builds only: a completed objective in production would go into the saved progress of a real account
+    if (__DEV_HOOKS__) getEl('dev-complete-objective').addEventListener('click', () => this.handleCompleteObjective_());
 
     // Uncomplete last objective button
     uncompleteObjectiveBtn.addEventListener('click', () => {
@@ -311,12 +327,12 @@ export class DevMenuBox extends DraggableBox {
   }
 
   private handleAutoSkipToggle_(checked: boolean): void {
-    window.AUTO_CLOSE_DIALOGS = checked;
+    setDevFlag('AUTO_CLOSE_DIALOGS', checked);
     console.log(`[DevMenu] Auto-skip dialogs: ${checked ? 'enabled' : 'disabled'}`);
   }
 
   private handleUnlockScenariosToggle_(checked: boolean): void {
-    window.UNLOCK_ALL_SCENARIOS = checked;
+    setDevFlag('UNLOCK_ALL_SCENARIOS', checked);
     console.log(`[DevMenu] Unlock all scenarios: ${checked ? 'enabled' : 'disabled'}`);
 
     // Refresh scenario selection page if it exists
@@ -328,7 +344,7 @@ export class DevMenuBox extends DraggableBox {
   }
 
   private handleForceEngButtonToggle_(checked: boolean): void {
-    window.FORCE_ENGINEERING_BUTTON = checked;
+    setDevFlag('FORCE_ENGINEERING_BUTTON', checked);
     console.log(`[DevMenu] Force engineering button: ${checked ? 'enabled' : 'disabled'}`);
 
     // Refresh header ENG button visibility
@@ -340,9 +356,10 @@ export class DevMenuBox extends DraggableBox {
   }
 
   private handleCompleteObjective_(): void {
+    if (!__DEV_HOOKS__) return;
     try {
       const manager = ObjectivesManager.getInstance();
-      const success = manager.forceCompleteCurrentObjective();
+      const success = manager.forceCompleteCurrentObjective?.() ?? false;
       if (success) {
         console.log('[DevMenu] Completed current objective');
       } else {
@@ -432,17 +449,17 @@ export class DevMenuBox extends DraggableBox {
     // Update checkboxes to reflect current state
     const autoSkipToggle = this.domCache_.get('autoSkipToggle') as HTMLInputElement;
     if (autoSkipToggle) {
-      autoSkipToggle.checked = window.AUTO_CLOSE_DIALOGS ?? false;
+      autoSkipToggle.checked = devFlag('AUTO_CLOSE_DIALOGS');
     }
 
     const unlockScenariosToggle = this.domCache_.get('unlockScenariosToggle') as HTMLInputElement;
     if (unlockScenariosToggle) {
-      unlockScenariosToggle.checked = window.UNLOCK_ALL_SCENARIOS ?? false;
+      unlockScenariosToggle.checked = devFlag('UNLOCK_ALL_SCENARIOS');
     }
 
     const forceEngButtonToggle = this.domCache_.get('forceEngButtonToggle') as HTMLInputElement;
     if (forceEngButtonToggle) {
-      forceEngButtonToggle.checked = window.FORCE_ENGINEERING_BUTTON ?? false;
+      forceEngButtonToggle.checked = devFlag('FORCE_ENGINEERING_BUTTON');
     }
 
     if (cb) {

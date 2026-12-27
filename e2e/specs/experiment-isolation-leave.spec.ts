@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Page, type Request, type Route, test } from '@playwright/test';
-import { addPartByDrag, benchPoint, mouseDrag, station } from '../utils/bench-build-helpers';
+import { station } from '../utils/bench-build-helpers';
+import { openShelf, takeOut } from '../utils/bench3d-helpers';
 
 /**
  * Experiment isolation, signed in: entering an experiment, changing the station, starting audio and LEAVING
@@ -275,12 +276,10 @@ test('leaving an experiment writes nothing, by either Leave path, and re-entry s
   await page.getByRole('button', { name: 'Check code' }).click();
   await page.getByRole('button', { name: 'Start experiment' }).click();
   await expect(page.getByTestId('ham-bench-dev-laptop')).toBeVisible({ timeout: 60000 });
-  await expect(page.getByTestId('ham-bench-drawer-handle')).toBeVisible();
-  const ant = await addPartByDrag(page, 'vertical', await benchPoint(page, 0.45, 0.45));
-  const drawer = await page.getByTestId('ham-bench-drawer').boundingBox();
-  const body = await page.getByTestId(`ham-bench-dev-${ant}`).boundingBox();
-  if (!drawer || !body) throw new Error('drawer or part not drawn');
-  await mouseDrag(page, { x: body.x + body.width / 2, y: body.y + 20 }, { x: drawer.x + drawer.width * 0.6, y: drawer.y + drawer.height / 2 });
+  await expect(page.getByTestId('ham-build')).toBeVisible();
+  const ant = await takeOut(page, 'vertical');
+  await openShelf(page);
+  await page.getByTestId(`ham-build-away-${ant}`).click();
   await expect.poll(async () => (await station(page)).devices.some((d) => d.id === ant)).toBe(false);
   await page.locator('.experiment-session-tag__controls__leave').click();
   await page.getByRole('button', { name: 'Yes, leave' }).click();

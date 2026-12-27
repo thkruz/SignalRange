@@ -16,16 +16,20 @@ import { tidemark1Satellite, tidemark2Satellite } from './satellites';
  * New UI Elements: None - reuses all Phase 1 mechanics
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0237: Troubleshoot system hardware and software
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *   - T1314: Maintain network infrastructure, including software and hardware devices
+ *   - T1538: Resolve customer-reported system incidents and events
+ *   - T1567: Configure system hardware, software, and peripheral equipment
+ *
  * Primary Codes:
- *   - T0531: Troubleshoot hardware/software interoperability problems
  *   - S0677: Skill in recovering failed systems
  *   - S0807: Skill in solving problems
  *
  * Supporting Codes:
- *   - T1538: Resolve customer-reported system incidents
  *   - S0593: Skill in handling incidents
- *   - T0081: Diagnose network connectivity problems
- *   - T1606: Prepare impact reports
  *   - K0645: Knowledge of standard operating procedures (SOPs)
  *   - K0741: Knowledge of system availability measures
  *
@@ -62,7 +66,7 @@ export const scenario16Data: ScenarioData = {
   id: 'nats-scenario16',
   prerequisiteScenarioIds: ['nats-scenario15'],
   url: 'nats/scenarios/nats-scenario16',
-  imageUrl: 'nats/16/card.png',
+  imageUrl: 'nats/16/card.webp',
   number: 16,
   title: 'Cascade Failure',
   subtitle: 'Multi-System Recovery Under Customer Pressure',
@@ -395,7 +399,7 @@ export const scenario16Data: ScenarioData = {
     },
     {
       id: 'diagnose-hpa-overdrive',
-      nice: ['T0081', 'T0531'],
+      nice: ['T0237'],
       title: 'Diagnose HPA Overdrive',
       description: 'Work out what the 2 dB back-off means for the HPA output before you touch any more controls.',
       groundStation: 'VT-01',
@@ -410,14 +414,14 @@ export const scenario16Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The HPA back-off has drifted to 2 dB. What does that mean for the output?',
             options: [
-              'The output is too close to saturation, so IMD products are rising and the amplifier is at risk',
+              'The output is too close to compression (P1dB), so IMD products are rising and the amplifier is at risk',
               'The output is too low, so the amplifier is starving for drive and will trip offline within minutes',
               'The output is correct, because 2 dB is the standard back-off for a full-power uplink on a 36 MHz carrier',
               'The output is muted, because the HPA controller trips the output automatically below 3 dB back-off',
             ],
             correctIndex: 0,
             explanation:
-              "Below 3 dB of back-off, the HPA counts as overdriven. At 2 dB it puts out 58 dBm (631 W) with the IM3 (2-tone) readout near -27 dBc, against 50 dBm (100 W) and about -43 dBc at 10 dB. The IMD products spill into adjacent transponders, and the amplifier wears out early. IMD (intermodulation distortion) is the set of unwanted signals an amplifier makes when it's driven too hard. Restore the back-off to the standard 10 dB margin.",
+              "Below 3 dB of back-off, the HPA counts as overdriven. At 2 dB it's near compression (P1dB, 60 dBm) and puts out 58 dBm (631 W), with the IM3 (2-tone) readout near -27 dBc, against 50 dBm (100 W) and about -43 dBc at 10 dB. The IMD products spill into adjacent transponders, and the amplifier wears out early. IMD (intermodulation distortion) is the set of unwanted signals an amplifier makes when it's driven too hard. Restore the back-off to the standard 10 dB margin.",
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -469,7 +473,7 @@ export const scenario16Data: ScenarioData = {
     // ============================================================
     {
       id: 'wait-for-buc-cooling',
-      nice: ['T1314', 'K0740'],
+      nice: ['K0740', 'T0431'],
       title: 'Allow BUC to Cool',
       description:
         'With the BUC muted, watch the BUC THERMAL readout on TX Chain. The current drops to the 2.6 A idle at once, Trend (1 min) turns negative within about half a minute, and the temperature falls back below the 70°C threshold about a minute after the mute.',
@@ -533,7 +537,7 @@ export const scenario16Data: ScenarioData = {
     },
     {
       id: 'diagnose-lnb-fault',
-      nice: ['T0081', 'S0582'],
+      nice: ['S0582', 'T0237'],
       title: 'Diagnose LNB Reference Unlock',
       description: 'Work out what kind of LNB fault this is before you act on it.',
       groundStation: 'VT-01',
@@ -566,7 +570,7 @@ export const scenario16Data: ScenarioData = {
     },
     {
       id: 'power-cycle-lnb',
-      nice: ['S0677', 'T1567'],
+      nice: ['S0677', 'T0237'],
       title: 'Power Cycle the LNB',
       description: 'Power the LNB off, then back on. The sticky fault clears and the LNB re-acquires the reference, but it needs about 90 s to stabilize thermally after power-on.',
       groundStation: 'VT-01',
@@ -631,7 +635,7 @@ export const scenario16Data: ScenarioData = {
     },
     {
       id: 'unmute-buc-restore-tx',
-      nice: ['S0677', 'T1567'],
+      nice: ['S0677'],
       title: 'Unmute the BUC',
       description: 'With the back-off corrected and the BUC cooled, unmute the BUC first, because the drive comes up before the amplifier.',
       groundStation: 'VT-01',
@@ -846,7 +850,7 @@ export const scenario16Data: ScenarioData = {
     },
     {
       id: 'log-cascade-event',
-      nice: ['T1606', 'K0645'],
+      nice: ['K0645'],
       title: 'Log the Cascade Event',
       description: 'Choose the log entry that records this incident correctly.',
       groundStation: 'VT-01',

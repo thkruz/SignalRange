@@ -51,7 +51,7 @@ export function createPineRidgeBulletinEmitter(): AuthoredEmitter {
     freqMHz: transmission.frequencyHz / 1e6,
     mode: transmission.mode,
     // Same transmitter power and distance as the S1 training signal: a clean, comfortable signal
-    erpDbm: -13,
+    erpDbm: 10.4,
     position: { xKm: 8, yKm: 0, heightM: 20 },
     polarization: 'V',
     bandwidthHz: transmission.occupiedBandwidthHz,
@@ -84,6 +84,7 @@ export const fmVoiceReceiveBandwidth: ExperimentDefinition = {
   defaultParams: {},
   stationFactory: () => ({
     ...createReceiveStation({
+      bench3d: 'shack',
       pauseOnQuiz: false,
       seed: 4101,
       bench: createReadyReceiveBench({

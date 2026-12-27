@@ -163,6 +163,10 @@
   cursor: wait;
 }
 
+#time-skip-overlay-cancel {
+  cursor: pointer;
+}
+
 .time-skip-overlay-card {
   min-width: 22rem;
   padding: 1.5rem 2rem;

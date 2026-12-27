@@ -114,7 +114,7 @@ export interface AntennaConfig {
   windDePointingCoef_deg_per_mps?: number;
 
   // --- ACU Identification ---
-  /** ACU model number (e.g., "Kratos NGC-2200") */
+  /** ACU model number (e.g., "Kruczek Labs KD-3") */
   acuModel?: string;
   /** ACU serial number (e.g., "ACU-01") */
   acuSerialNumber?: string;
@@ -125,9 +125,9 @@ export interface AntennaConfig {
  */
 export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
   // ───────────────────────────────── C-Band (9 m) ─────────────────────────────────
-  // Based on Vertex/General Dynamics 9 m Cassegrain
+  // A commercial 9 m Cassegrain
   C_BAND_9M_VORTEK: {
-    name: 'Vortek / Global Mechanics 9m C-Band',
+    name: 'Kruczek Labs Vertigo 9m C-Band',
     diameter: 9.0,
     // Illumination/spill only; Ruze and blockage are applied separately.
     // Fitted (phase 19.4, DEV-ANT-07) so the gain at the feed flange (aperture
@@ -168,7 +168,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
     rxPhysTemp_K: 290,
   },
 
-  // Based on Antesky Limit-motion 9 m Ku/DBS (covers Ku Tx and high-band DBS Tx)
+  // A limited-motion 9 m Ku/DBS (covers Ku Tx and high-band DBS Tx)
   KU_BAND_9M_LIMIT: {
     name: '9m Ku/DBS Limitek-Motion',
     diameter: 9.0,
@@ -198,7 +198,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
   },
 
   // ───────────────────────────────── X-Band (3 m) ─────────────────────────────────
-  // Based on Antesky 3.0 m X-band Remote Sensing (LEO) — circular pol, fast pedestal
+  // A 3.0 m X-band Remote Sensing (LEO) — circular pol, fast pedestal
   X_BAND_3M_ANTESTAR_RS: {
     name: 'Antestar 3.0m X-band RS',
     diameter: 3.0,
@@ -228,7 +228,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
   },
 
   // ───────────────────────────────── Ku/C-Band (3 m) ───────────────────────────────
-  // Based on Antesky 3.0 m ring-focus VSAT (C/Ku)
+  // A 3.0 m ring-focus VSAT (C/Ku)
   C_BAND_3M_ANTESTAR: {
     name: 'Antestar 3.0m C-Band VSAT',
     diameter: 3.0,
@@ -325,7 +325,7 @@ export const ANTENNA_CONFIGS: Record<ANTENNA_CONFIG_KEYS, AntennaConfig> = {
   },
 
   // ───────────────────────────────── Ku/C-Band (2.4 m) ─────────────────────────────
-  // Based on Antesky 2.4 m ring-focus VSAT (C/Ku), with measured noise temp and XPD
+  // A 2.4 m ring-focus VSAT (C/Ku), with measured noise temp and XPD
   C_BAND_2M4_ANTESTAR: {
     name: 'Antestar 2.4m C-Band VSAT',
     diameter: 2.4,

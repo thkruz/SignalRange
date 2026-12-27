@@ -2,6 +2,7 @@ import { AnalyzerControl } from '@app/equipment/real-time-spectrum-analyzer/anal
 import { BaseControlButton } from '@app/equipment/real-time-spectrum-analyzer/analyzer-control/base-control-button';
 import { Logger } from '@app/logging/logger';
 import { Hertz } from '@app/types';
+import { formatFrequencyMHz } from '@app/utils/format-number';
 import './ac-span-btn.css';
 
 export class ACSpanBtn extends BaseControlButton {
@@ -47,7 +48,7 @@ export class ACSpanBtn extends BaseControlButton {
 
   private handleFullSpanClick(): void {
     // Set to full span on the frequency range
-    // Rohde & Schwarz FPH: 5kHz to 25.5 GHz
+    // Handheld analyzer: 5kHz to 25.5 GHz
     const startFreq = this.analyzerControl.specA.state.minFrequency;
     const stopFreq = this.analyzerControl.specA.state.maxFrequency;
     this.analyzerControl.specA.state.lastSpan = this.analyzerControl.specA.state.span;
@@ -94,6 +95,10 @@ export class ACSpanBtn extends BaseControlButton {
     newVal = Math.round(newVal);
 
     this.adjustValueInHz(newVal as Hertz);
+  }
+
+  override get knobReadout(): string {
+    return this.subMenuSelected === 'set-span' ? `Span ${formatFrequencyMHz(this.analyzerControl.specA.state.span)} MHz` : '';
   }
 
   onMajorTickChange(value: number): void {

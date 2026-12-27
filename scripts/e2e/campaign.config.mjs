@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { START_STATE } from './start-state.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const executablePath = process.env.SR_E2E_BROWSER || 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
@@ -29,6 +30,7 @@ export default defineConfig({
         viewport: { width: 1280, height: 720 },
         baseURL,
         headless: true,
+        storageState: START_STATE,
         launchOptions: {
           executablePath,
           args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],

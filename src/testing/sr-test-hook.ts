@@ -1,10 +1,8 @@
 import { CampaignManager } from '@app/campaigns/campaign-manager';
-import { ScenarioManager } from '@app/scenario-manager';
+import { type MissionRuntime, missionRuntime } from '@app/mission-runtime';
 import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
-import { SimulationManager } from '@app/simulation/simulation-manager';
-import { TimeSkipController } from '@app/simulation/time-skip-controller';
+import { type RoomStep, testRoomSteps } from '@app/site3d/station/room-controls';
 import type { AppState } from '@app/sync/storage';
-import { syncManager } from '@app/sync/storage';
 import { batchPaints, manualClockEnabled } from '@app/testing/manual-clock';
 import { ReplaySession } from '@app/user-account/replay-session';
 
@@ -47,6 +45,8 @@ export interface SrTestApi {
    * which is less than asked when the sim is paused for a reason that stops stepping or the wall cap hit.
    */
   advance(ms: number): Promise<number>;
+  /** Treat a step as active for the working controls of the station rooms */
+  declareRoomStep(step: RoomStep): void;
 }
 
 declare global {
@@ -58,8 +58,16 @@ declare global {
   }
 }
 
+function running(): MissionRuntime {
+  const runtime = missionRuntime();
+  if (!runtime) throw new Error('No mission is open');
+  return runtime;
+}
+
 export function spectrumTrace(groundStationId: string, analyzerIndex = 0, atFrequencyHz?: number): SpectrumTraceSummary | null {
-  const station = SimulationManager.getInstance().groundStations.find((gs) => gs.state.id === groundStationId);
+  const station = running()
+    .SimulationManager.getInstance()
+    .groundStations.find((gs) => gs.state.id === groundStationId);
   const analyzer = station?.spectrumAnalyzers[analyzerIndex];
   const data = analyzer?.spectrumDataProcessor.combinedData;
   if (!analyzer || !data || data.length === 0) return null;
@@ -97,8 +105,8 @@ const BURST_WALL_CAP_MS = 30000;
  * propagation worker is behind. Returns early when the sim cannot step (tab hidden, loading, menu).
  */
 export async function burstAdvance(ms: number): Promise<number> {
-  if (!(ms > 0) || !SimulationManager.hasInstance()) return 0;
-  const sim = SimulationManager.getInstance();
+  if (!(ms > 0) || !missionRuntime()?.SimulationManager.hasInstance()) return 0;
+  const sim = running().SimulationManager.getInstance();
   const startSteps = SimClock.runSteps();
   // Work in whole ticks. A skip can change runMs without running any equipment updates.
   const targetSteps = Math.ceil(ms / FIXED_STEP_MS - 1e-9);
@@ -132,8 +140,8 @@ export function isTestHookEnabled(): boolean {
 }
 
 export function captureCheckpoint(): TestCheckpoint {
-  const scenarioId = ScenarioManager.getInstance().data.id;
-  const state = JSON.parse(JSON.stringify(syncManager.getCurrentState())) as AppState;
+  const scenarioId = running().ScenarioManager.getInstance().data.id;
+  const state = JSON.parse(JSON.stringify(running().syncManager.getCurrentState())) as AppState;
   const completedObjectiveIds = (state.objectiveStates ?? []).filter((o) => o.isCompleted).map((o) => o.objective.id);
 
   return {
@@ -153,13 +161,18 @@ export function captureCheckpoint(): TestCheckpoint {
 export function installTestHook(): void {
   if (!isTestHookEnabled() || typeof window === 'undefined') return;
 
+  const declareRoomStep = (step: RoomStep): void => {
+    testRoomSteps.push(step);
+  };
   window.__srTest = {
     captureCheckpoint,
     spectrumTrace,
     advance: burstAdvance,
+    declareRoomStep,
     steppedMs: () => SimClock.runSteps() * FIXED_STEP_MS,
-    canAdvance: () => SimulationManager.hasInstance() && !SimClock.isPaused('loading') && !SimClock.isPaused('menu') && !SimClock.isPaused('hidden'),
+    canAdvance: () => (missionRuntime()?.SimulationManager.hasInstance() ?? false) && !SimClock.isPaused('loading') && !SimClock.isPaused('menu') && !SimClock.isPaused('hidden'),
     playSkip: () => {
+      const { TimeSkipController } = running();
       if (!manualClockEnabled() || !TimeSkipController.isInitialized() || !TimeSkipController.getInstance().isSkipping) {
         throw new Error('No operator time skip in progress');
       }

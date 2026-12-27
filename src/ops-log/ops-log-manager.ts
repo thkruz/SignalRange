@@ -22,6 +22,9 @@ interface SimClockDevHooks {
   simRunMs?: () => number;
 }
 
+/** Longer than any mission, time skips included */
+const MAX_MISSION_MS = 3 * 24 * 3600 * 1000;
+
 /**
  * Manages operations logging for scenario-based simulations
  */
@@ -60,14 +63,16 @@ export class OpsLogManager {
     // Developer/E2E hooks (see advanceClock JSDoc); same pattern as
     // window.debugSignalPath in RFFrontEndCore. The readers let a spec assert
     // that an operator time skip moved the scenario clock.
-    const devHooks = window as unknown as SimClockDevHooks;
+    if (__DEV_HOOKS__) {
+      const devHooks = window as unknown as SimClockDevHooks;
 
-    devHooks.advanceClock = this.advanceClock.bind(this);
-    devHooks.simClockMs = () => SimClock.nowMs();
-    devHooks.missionElapsedMs = () => SimClock.scenarioElapsedMs();
-    devHooks.missionSkippedMs = () => SimClock.skippedMs();
-    // Run time keeps counting while a brief or quiz holds scenario time (e2e test clock checks)
-    devHooks.simRunMs = () => SimClock.runMs();
+      devHooks.advanceClock = this.advanceClock.bind(this);
+      devHooks.simClockMs = () => SimClock.nowMs();
+      devHooks.missionElapsedMs = () => SimClock.scenarioElapsedMs();
+      devHooks.missionSkippedMs = () => SimClock.skippedMs();
+      // Run time keeps counting while a brief or quiz holds scenario time (e2e test clock checks)
+      devHooks.simRunMs = () => SimClock.runMs();
+    }
 
     // Emit initial time tick
     this.emitTimeTick_();
@@ -111,13 +116,15 @@ export class OpsLogManager {
   static destroy(): void {
     if (OpsLogManager.instance_) {
       OpsLogManager.instance_.eventBus_.off(Events.UPDATE, OpsLogManager.instance_.boundUpdateHandler_);
-      const devHooks = window as unknown as SimClockDevHooks;
+      if (__DEV_HOOKS__) {
+        const devHooks = window as unknown as SimClockDevHooks;
 
-      delete devHooks.advanceClock;
-      delete devHooks.simClockMs;
-      delete devHooks.missionElapsedMs;
-      delete devHooks.missionSkippedMs;
-      delete devHooks.simRunMs;
+        delete devHooks.advanceClock;
+        delete devHooks.simClockMs;
+        delete devHooks.missionElapsedMs;
+        delete devHooks.missionSkippedMs;
+        delete devHooks.simRunMs;
+      }
       OpsLogManager.instance_ = null;
     }
   }
@@ -220,8 +227,13 @@ export class OpsLogManager {
   restoreState(state: OpsLogState): void {
     this.entries_.length = 0;
     this.entries_.push(...state.entries);
-    SimClock.setScenarioNowMs(state.currentTimestampMs);
-    this.lastWholeSecond_ = Math.floor(state.currentTimestampMs / 1000);
+    const startMs = SimClock.nowMs() - SimClock.scenarioElapsedMs();
+    const elapsedMs = state.currentTimestampMs - startMs;
+    // The date of a mission can change after a save. Its time is then days away from the mission, and no event on the
+    // clock would ever come, so the clock begins again
+    const nowMs = elapsedMs >= 0 && elapsedMs < MAX_MISSION_MS ? state.currentTimestampMs : startMs;
+    SimClock.setScenarioNowMs(nowMs);
+    this.lastWholeSecond_ = Math.floor(nowMs / 1000);
     // Reset pause state on restore - ObjectivesManager controls pause state
     SimClock.resume('scenario');
 

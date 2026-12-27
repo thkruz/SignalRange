@@ -15,17 +15,19 @@ import { tidemark1Satellite } from './satellites';
  * New UI Elements: All panels introduced - asset tree, tabs, equipment displays
  *
  * NICE Framework Alignment:
+ * Tasks, each shown by a scored step:
+ *   - T0153: Monitor network capacity and performance
+ *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
+ *
  * Primary Codes:
  *   - K0740: Knowledge of system performance indicators
  *   - K0741: Knowledge of system availability measures
- *   - T0153: Monitor network capacity and performance
  *
  * Supporting Codes:
  *   - K0645: Knowledge of standard operating procedures (SOPs)
  *   - K0773: Knowledge of telecommunications principles and practices
  *   - K1032: Knowledge of satellite-based communication systems and software
  *   - S0421: Skill in operating network equipment
- *   - T0431: Check system hardware availability, functionality, integrity, and efficiency
  *
  * Premise: First day at North Atlantic Teleport Services. Charlie Brooks, senior
  * operator transferring to Europe next month, walks you through a routine health
@@ -48,7 +50,7 @@ import { tidemark1Satellite } from './satellites';
 export const scenario1Data: ScenarioData = {
   id: 'nats-scenario1',
   url: 'nats/scenarios/nats-scenario1',
-  imageUrl: 'nats/1/card.png',
+  imageUrl: 'nats/1/card.webp',
   number: 1,
   title: 'First Day',
   subtitle: 'TIDEMARK-1 Health Check',
@@ -165,16 +167,15 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-gpsdo-status',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying the GPSDO is locked and providing stable timing reference
       // K0741: Knowledge of system availability measures - understanding what "Locked" status
       // indicates about the timing reference availability to downstream equipment
       nice: ['T0431', 'K0741'],
       title: 'GPSDO Status Check',
-      description: "Check that the GPSDO is locked, which means it's providing a stable timing reference.",
+      description:
+        "Check that the GPSDO is locked, which means it's providing a stable timing reference. Then note the time in the command bar, walk to Rack 1 and see whether GPSDO A shows the time you expect.",
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['navigate-gps-timing'],
-      timeLimitSeconds: 3 * 60,
+      timeLimitSeconds: 5 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -198,6 +199,30 @@ export const scenario1Data: ScenarioData = {
             explanation:
               'The green "Locked" indicator means the GPSDO is receiving GPS timing signals and providing a stable 10 MHz reference to all equipment in the rack. Holdover would mean it had lost GPS and was running on its backup oscillator, so the reference would slowly drift.',
             pointPenalty: 10,
+          },
+          mustMaintain: false,
+        },
+        {
+          type: 'unit-read',
+          description: 'GPSDO A Read at Rack 1',
+          next: 'Go to Rack 1 and read GPSDO A.',
+          params: { part: 'gpsdo.A' },
+        },
+        {
+          type: 'status-check',
+          description: 'Clock Compared',
+          params: {
+            question: 'What does the clock on the front of GPSDO A show?',
+            options: [
+              'The same time as the command bar, running in step with it',
+              'The time of the last GPS lock, standing still',
+              'The time since the unit was switched on',
+              'The right time, but about a minute behind',
+            ],
+            correctIndex: 0,
+            explanation:
+              'The unit and the console agree. The console only repeats what the equipment reports, so once in a while you check the equipment itself. A difference would mean one of the two is wrong.',
+            pointPenalty: 5,
           },
           mustMaintain: false,
         },
@@ -239,8 +264,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-lnb',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // confirming the LNB is powered on and thermally stabilized before operations
       // K0740: Knowledge of system performance indicators - interpreting noise temperature
       // as a key metric for receive sensitivity and system health
       // K0773: Knowledge of telecommunications principles and practices - understanding
@@ -340,8 +363,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'identify-beacon',
-      // T0153: Monitor network capacity and performance - locating and confirming
-      // the satellite beacon signal on the spectrum analyzer
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding that the beacon is a satellite telemetry signal used for link verification
       // K0773: Knowledge of telecommunications principles and practices -
@@ -434,8 +455,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-receiver',
-      // T0153: Monitor network capacity and performance - evaluating C/N ratio
-      // to assess link quality and available margin
       // K0740: Knowledge of system performance indicators - understanding C/N
       // thresholds and what constitutes healthy link margin for QPSK
       nice: ['T0153', 'K0740'],
@@ -480,7 +499,7 @@ export const scenario1Data: ScenarioData = {
       // I&Q constellation diagrams to assess QPSK demodulation quality
       // K0740: Knowledge of system performance indicators - recognizing tight clusters
       // as visual confirmation of healthy signal-to-noise conditions
-      nice: ['K0773', 'K0740'],
+      nice: ['K0773', 'K0740', 'T0153'],
       title: 'I&Q Constellation Check',
       description: 'Look at the I&Q constellation diagram to judge the signal quality.',
       groundStation: 'VT-01',
@@ -526,7 +545,7 @@ export const scenario1Data: ScenarioData = {
       // BER, and CRC as indicators of data integrity in the receive chain
       // K0773: Knowledge of telecommunications principles and practices -
       // understanding forward error correction and data validation
-      nice: ['K0740', 'K0773'],
+      nice: ['K0740', 'K0773', 'T0153'],
       title: 'RX Payload Data Check',
       description: 'Read the Payload Data Integrity card to check that the receive data path is healthy.',
       groundStation: 'VT-01',
@@ -596,8 +615,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-hpa-status',
-      // T0431: Check system hardware availability, functionality, integrity, and efficiency -
-      // verifying the HPA operational state and transmit status
       // K0740: Knowledge of system performance indicators - understanding backoff levels
       // as indicators of amplifier operating margin and stress
       nice: ['T0431', 'K0740'],
@@ -713,9 +730,7 @@ export const scenario1Data: ScenarioData = {
       id: 'verify-tracking-mode',
       // K1032: Knowledge of satellite-based communication systems and software -
       // understanding antenna tracking modes and their application to GEO satellites
-      // T0153: Monitor network capacity and performance - verifying antenna is
-      // correctly tracking the target satellite
-      nice: ['K1032', 'T0153'],
+      nice: ['K1032', 'T0431'],
       title: 'Antenna Tracking Status',
       description: 'Check which tracking mode the antenna is using to follow TIDEMARK-1.',
       groundStation: 'VT-01',
@@ -757,7 +772,7 @@ export const scenario1Data: ScenarioData = {
       // understanding polarization alignment requirements for satellite links
       // K0773: Knowledge of telecommunications principles and practices -
       // understanding how polarization mismatch affects signal strength and cross-pol interference
-      nice: ['K1032', 'K0773'],
+      nice: ['K1032', 'K0773', 'T0431'],
       title: 'Polarization Check',
       description: 'Check the antenna polarization angle against what TIDEMARK-1 requires.',
       groundStation: 'VT-01',
@@ -827,8 +842,6 @@ export const scenario1Data: ScenarioData = {
     },
     {
       id: 'verify-alarm-status',
-      // T0153: Monitor network capacity and performance - reviewing aggregated
-      // alarm status to confirm overall system health
       // K0741: Knowledge of system availability measures - understanding alarm
       // dashboard as indicator of system operational status
       nice: ['T0153', 'K0741'],
@@ -945,7 +958,7 @@ export const scenario1Data: ScenarioData = {
       'verify-gpsdo-status': {
         text: `
       <p>
-        Locked. Good start. That green light means we have a stable frequency reference - everything downstream can trust the timing. If you ever see it drop to holdover, you've got maybe twenty minutes before drift becomes a problem. Unlocked means stop what you're doing and fix it.
+        Locked. Good start. That green light means we have a stable frequency reference - everything downstream can trust the timing. If you ever see it drop to holdover, you've got hours before drift becomes a problem, but find out why right away. Unlocked means stop what you're doing and fix it.
       </p>
       <p>
         Now let's check the receive chain. Click the RX Analysis tab.
@@ -978,7 +991,7 @@ export const scenario1Data: ScenarioData = {
         LNB is powered and temperature is stable. That's what you want to see. Cold LNBs drift. Hot LNBs fail. Stable is the goal.
       </p>
       <p>
-        43K noise temperature - that's solid. The lower that number, the less noise the LNB adds to your signal. Under 100K is acceptable for C-band. You start seeing that number climb, it's an early warning. Equipment doesn't fail all at once - it degrades. Your job is to catch it before the customer does.
+        44K noise temperature - that's solid. The lower that number, the less noise the LNB adds to your signal. Under 100K is acceptable for C-band. You start seeing that number climb, it's an early warning. Equipment doesn't fail all at once - it degrades. Your job is to catch it before the customer does.
       </p>
       <p>
         Now before we check the spectrum analyzer, take a look at the Tap Points card. That controls where the analyzer takes its signal from.
@@ -1120,7 +1133,7 @@ export const scenario1Data: ScenarioData = {
         ACU Control is the antenna control unit, and its job is keeping the dish pointed at TIDEMARK-1.
       </p>
       <p>
-        There are different tracking modes. There are different tracking modes. Program-track follows predictions from the satellite's ephemeris, which is its orbit data. Step-track follows the beacon, manual is operator-controlled, and stow parks the antenna safe. What mode are we in?
+        There are different tracking modes. Program-track follows predictions from the satellite's ephemeris, which is its orbit data. Step-track follows the beacon, manual is operator-controlled, and stow parks the antenna safe. What mode are we in?
       </p>
       `,
         character: Character.CHARLIE_BROOKS,

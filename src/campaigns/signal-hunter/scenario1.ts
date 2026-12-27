@@ -329,7 +329,7 @@ export const signalHunterScenario1Data: ScenarioData = {
       nice: ['K1032'],
       title: 'Close the Ellipse',
       description:
-        'Stretch goal: keep capturing through further cycles until you have twelve captures, then press COMPUTE FIX again until the fix closes to within 15 km. A tighter ellipse is fewer square kilometres for the field team to search.',
+        'Stretch goal: keep capturing through further cycles until you have twelve captures, then press COMPUTE FIX again until the fix closes to within 15 km. A tighter ellipse is fewer square kilometers for the field team to search.',
       groundStation: 'PA-22',
       prerequisiteObjectiveIds: ['compute-fix'],
       isOptional: true,

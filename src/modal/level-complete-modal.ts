@@ -18,6 +18,7 @@ import type { DecisionRecord } from './decision-manager';
 import { DialogManager } from './dialog-manager';
 import './level-complete-modal.css';
 import { SceneModal } from '@app/presentation/scene-modal';
+import { holdTab } from '@app/presentation/tab-guard';
 import { preloadArtwork } from '@app/presentation/transitions';
 import type { FieldDiagnosis } from '@app/scoring/field-diagnosis';
 import type { MissionDebrief } from '@app/scoring/mission-debrief';
@@ -314,6 +315,12 @@ export class LevelCompleteModal extends DraggableModal {
   private unsubscribeAuth_(): void {
     this.authSubscription_?.data.subscription.unsubscribe();
     this.authSubscription_ = null;
+  }
+
+  override open(cb?: () => void): void {
+    super.open(cb);
+    const dialog = this.boxEl?.querySelector<HTMLElement>(`#${LevelCompleteModal.id}`);
+    if (dialog) holdTab(dialog);
   }
 
   protected override onOpen(): void {

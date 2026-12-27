@@ -1,13 +1,13 @@
 import { BaseElement } from '@app/components/base-element';
-import { DevMenuBox } from '@app/dev-menu/dev-menu-box';
+import { devFlag, isDeveloperMode } from '@app/dev-menu/dev-flags';
 import { DevMenuService } from '@app/dev-menu/dev-menu-service';
 import { qs } from '@app/engine/utils/query-selector';
 import { EngineeringModeService } from '@app/engineering-mode/engineering-mode-service';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { GameMenu } from '@app/game-menu/game-menu';
+import { loadMissionRuntime, missionRuntime } from '@app/mission-runtime';
 import { Router } from '@app/router';
-import { ScenarioManager } from '@app/scenario-manager';
 import { AudioPreferences } from '@app/sound/audio-preferences';
 import { Auth } from '@app/user-account/auth';
 import { ModalLogin } from '@app/user-account/modal-login';
@@ -310,11 +310,11 @@ export class Header extends BaseElement {
     }
 
     // Show if scenario is advanced OR if force flag is enabled
-    const isForced = window.FORCE_ENGINEERING_BUTTON === true;
+    const isForced = devFlag('FORCE_ENGINEERING_BUTTON');
     let isAdvancedScenario = false;
 
     try {
-      const scenarioData = ScenarioManager.getInstance().data;
+      const scenarioData = missionRuntime()?.ScenarioManager.getInstance().data;
       isAdvancedScenario = scenarioData?.difficulty === 'advanced';
     } catch {
       // ScenarioManager not initialized yet
@@ -335,7 +335,7 @@ export class Header extends BaseElement {
     if (this.devMenuBtn) {
       // Click handler to toggle dev menu
       this.devMenuBtn.addEventListener('click', () => {
-        DevMenuBox.toggle();
+        void loadMissionRuntime().then((runtime) => runtime.DevMenuBox.toggle());
       });
 
       // Listen for dev status changes
@@ -351,9 +351,7 @@ export class Header extends BaseElement {
 
   private updateDevMenuVisibility_(isDev: boolean): void {
     if (this.devMenuBtn) {
-      // Show if user is on whitelist OR if DEVELOPER_MODE is enabled
-      const shouldShow = isDev || window.DEVELOPER_MODE === true;
-      this.devMenuBtn.style.display = shouldShow ? 'flex' : 'none';
+      this.devMenuBtn.style.display = isDev || isDeveloperMode() ? 'flex' : 'none';
     }
   }
 

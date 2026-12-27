@@ -56,8 +56,12 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
     return this.device_.hasRfOutput();
   }
 
+  protected override switchPower_(isPowered: boolean): void {
+    this.device_.setPower(isPowered);
+  }
+
   handlePowerToggle(isPowered?: boolean): void {
-    if (isPowered !== undefined) this.state.isPowered = isPowered;
+    if (isPowered !== undefined) this.switchPower_(isPowered);
   }
 
   handleGainChange(gain: number): void {
@@ -144,8 +148,10 @@ export abstract class BUCModuleCore extends RFFrontEndModule<BUCState> {
   }
 }
 
-function alarmText(condition: BucCondition): string {
+export function alarmText(condition: BucCondition): string {
   switch (condition.code) {
+    case 'buc.no-supply':
+      return 'BUC has no power';
     case 'buc.acquiring-reference':
       return 'BUC acquiring 10 MHz reference';
     case 'buc.not-locked':

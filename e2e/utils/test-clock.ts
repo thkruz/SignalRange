@@ -99,21 +99,41 @@ export async function simAdvance(page: Page, ms: number): Promise<void> {
   while (left > EPSILON_MS) left -= await advanceSlice(page, left);
 }
 
+/** Run both clocks together: the simulated radio measures in real time, and a mission reads it on simulation steps. */
+export async function advanceInRealTime(page: Page, ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= 250) {
+    if (burstWanted()) await page.waitForTimeout(250);
+    await simAdvance(page, 250);
+  }
+}
+
 export interface AdvanceUntilOptions {
   maxMs?: number;
   stepMs?: number;
   message?: string;
+  /** The simulated radio and the save at mission end run in real time, whatever the clock says. After `maxMs`, wait
+   * this much longer in real time while the simulation goes on at normal speed. */
+  realMs?: number;
 }
 
 /** Check now, between slices and at the last permitted tick. The Playwright test
  * timeout remains an independent real-world watchdog. Do not swallow failures. */
 export async function advanceUntil(page: Page, check: () => Promise<boolean>, options: AdvanceUntilOptions = {}): Promise<void> {
-  const { maxMs = 60000, stepMs = 500, message = 'condition' } = options;
+  const { maxMs = 60000, stepMs = 500, message = 'condition', realMs = 0 } = options;
   if (!Number.isFinite(maxMs) || !Number.isFinite(stepMs) || stepMs <= 0 || maxMs < 0) throw new RangeError('Invalid simulation polling interval');
   let spent = 0;
+  let realUntil = 0;
   while (!(await check())) {
+    if (maxMs - spent < EPSILON_MS && realMs > 0) {
+      realUntil ||= Date.now() + realMs;
+      if (Date.now() < realUntil) {
+        await page.waitForTimeout(stepMs);
+        await advanceSlice(page, stepMs);
+        continue;
+      }
+    }
     if (maxMs - spent < EPSILON_MS) throw new Error(`advanceUntil: ${message} not met after ${Number(spent.toFixed(3))} ms of simulation time`);
     spent += await advanceSlice(page, Math.min(stepMs, maxMs - spent));
   }
-  if (process.env.E2E_CLOCK_TRACE) console.log('advanceUntil', message, spent);
+  if (process.env.E2E_CLOCK_TRACE) console.log('advanceUntil', message, spent, realUntil ? `and ${Date.now() - realUntil + realMs} ms real` : '');
 }

@@ -1,7 +1,10 @@
 import type { CampaignData } from '@app/campaigns/campaign-types';
+import { ccsCampaignData } from '@app/campaigns/ccs/campaign-data';
 import { frontlineCampaignData } from '@app/campaigns/frontline/campaign-data';
-import { ccsCampaignData, geolocationCampaignData, hamSdrCampaignData, natsCampaignData } from '@app/campaigns/nats/campaign-data';
+import { hamSdrCampaignData } from '@app/campaigns/ham-sdr/campaign-data';
+import { natsCampaignData } from '@app/campaigns/nats/campaign-data';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
+import { geolocationCampaignData } from '@app/campaigns/signal-hunter/campaign-data';
 import { describe, expect, it } from 'vitest';
 
 /**

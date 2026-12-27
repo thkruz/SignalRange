@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
  * Zero-dependency static server for the prebuilt e2e bundle.
- * Usage: node scripts/e2e/serve-dist.mjs --port 3101 [--dir dist-e2e] [--fallback-dir public]
+ * Usage: node scripts/e2e/serve-dist.mjs --port 3101 [--dir dist-e2e] [--fallback-dir public] [--save-layouts <repo>] [--lan]
+ *
+ * --save-layouts (off without it) lets the level editor save the station layouts of that repository folder and bake their light, from this
+ * machine only (scripts/site3d-layout-save.mjs, site3d-bake-server.mjs). For a trial server; the deployed site has no such thing.
  *
  * Mirrors the rspack dev server: files from --dir, then --fallback-dir (the dev server also serves public/),
  * /auth/callback* -> auth/callback.html, every other extensionless GET -> index.html. Mounts the private
@@ -23,6 +26,8 @@ const opt = (name, def) => {
 const port = Number(opt('port', process.env.SR_DEV_PORT || 3000));
 const dir = path.resolve(root, opt('dir', 'dist-e2e'));
 const fallbackDir = path.resolve(root, opt('fallback-dir', 'public'));
+/** --lan: other devices on the home network can open the game. The routes that write files stay off. */
+const isLan = args.includes('--lan');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -41,7 +46,7 @@ if (!fs.existsSync(path.join(dir, 'index.html'))) {
 
 let privateHandler = null;
 const privateMiddleware = path.join(root, 'src/private/app/dev-middleware.cjs');
-if (fs.existsSync(privateMiddleware)) {
+if (!isLan && fs.existsSync(privateMiddleware)) {
   try {
     const express = require('express');
     const app = express();
@@ -50,6 +55,21 @@ if (fs.existsSync(privateMiddleware)) {
   } catch (e) {
     console.warn(`[serve-dist] private dev-middleware not mounted: ${e.message}`);
   }
+}
+
+let layouts = null;
+if (!isLan && args.includes('--save-layouts')) {
+  const repo = opt('save-layouts');
+  if (!repo || repo.startsWith('--') || !fs.existsSync(path.resolve(repo, 'src/site3d/layout'))) {
+    console.error('[serve-dist] --save-layouts needs a repository folder that has src/site3d/layout');
+    process.exit(1);
+  }
+  const { layoutSave } = await import('../site3d-layout-save.mjs');
+  const { lightBake } = await import('../site3d-bake-server.mjs');
+  const { stationNew } = await import('../site3d-station-new.mjs');
+  const { variantSave } = await import('../site3d-variant-save.mjs');
+  const [save, bake, station, variant] = [layoutSave, lightBake, stationNew, variantSave].map((make) => make({ root: path.resolve(repo) }));
+  layouts = (req, res, next) => save(req, res, () => bake(req, res, () => station(req, res, () => variant(req, res, next))));
 }
 
 const resolveFile = (base, rel) => {
@@ -85,6 +105,7 @@ const serve = (req, res) => {
 const server = http.createServer((req, res) => {
   const p = req.url || '';
   if (privateHandler && /^\/__(author|replay)/u.test(p)) return privateHandler(req, res, () => serve(req, res));
+  if (layouts) return layouts(req, res, () => serve(req, res));
   return serve(req, res);
 });
-server.listen(port, '127.0.0.1', () => console.log(`[serve-dist] ${dir} on http://127.0.0.1:${port}`));
+server.listen(port, isLan ? '0.0.0.0' : '127.0.0.1', () => console.log(`[serve-dist] ${dir} on http://127.0.0.1:${server.address().port}`));

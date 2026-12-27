@@ -37,7 +37,7 @@ const onChannel = (s: { vfoMHz: number; mode: string; offset: string }): boolean
 export const hamTechS03Data: ScenarioData = {
   id: 'ham-tech-s03',
   url: 'ham-sdr/scenarios/ham-tech-s03',
-  imageUrl: 'home-sdr/3/card.png',
+  imageUrl: 'home-sdr/cards/s03.webp',
   number: 3,
   title: 'Your First Contact',
   subtitle: 'Check the station, listen first, then make a simple contact',
@@ -53,6 +53,7 @@ export const hamTechS03Data: ScenarioData = {
     ...chain('review-mission-brief', [
       {
         id: 'confirm-station-privileges',
+        nice: ['K0645'],
         title: 'Confirm the Station Privileges',
         description: 'Check the privilege card and answer the worksheet: where you may transmit, how much power to use, and when to give your call sign.',
         points: 10,
@@ -60,6 +61,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'check-power-connection',
+        nice: ['T0431', 'T1589', 'S0595'],
         title: 'Check the Power Connection',
         description: 'Inspect the handheld and its antenna. Reseat the battery pack so the radio has power, then confirm the antenna is attached.',
         points: 10,
@@ -71,6 +73,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'review-antenna-clearance',
+        nice: ['K0645'],
         title: 'Review the Antenna Clearance',
         description: 'Answer the exposure worksheet about how to hold the radio and which choice lowers your exposure.',
         points: 10,
@@ -78,6 +81,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'listen-before-calling',
+        nice: ['T1567', 'K0645', 'K0925'],
         title: 'Listen Before Calling',
         description:
           'Tune to 146.550 MHz FM simplex and choose a low transmit power. Listen. If two operators are talking, wait until they are done, then keep listening for 10 more seconds with the channel clear before you call.',
@@ -91,6 +95,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'make-first-call',
+        nice: ['K0645', 'K0925'],
         title: 'Make the First Call',
         description:
           'Once the channel is clear, key the radio, call W0SRC with your call sign, and release the key. Then listen for the answer. A call over another conversation is a collision and nobody will answer.',
@@ -99,6 +104,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'exchange-signal-report',
+        nice: ['T1567', 'S0610'],
         title: 'Exchange a Signal Report',
         description:
           'Send your name, your location and a signal report one at a time, releasing the key between transmissions. Wait for Sam to answer each one. If Sam says your audio is distorted, lower the microphone gain to between 4 and 6 and send again until he says it is clean.',
@@ -113,6 +119,7 @@ export const hamTechS03Data: ScenarioData = {
       },
       {
         id: 'close-the-contact',
+        nice: ['K0645'],
         title: 'Close the Contact',
         description: 'Finish with your call sign and release the key. The contact only counts when you identify at the end.',
         points: 25,

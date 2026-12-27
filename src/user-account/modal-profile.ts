@@ -31,6 +31,7 @@ export class ModalProfile extends DraggableModal {
   private returnFocus_: HTMLElement | null = null;
   private accountId_: string | null = null;
   private isDeleted_ = false;
+  private isShown_ = false;
 
   private constructor() {
     super(ModalProfile.id, { title: 'Operator profile' });
@@ -144,6 +145,7 @@ export class ModalProfile extends DraggableModal {
     setMenuPause('profile', true);
     this.returnFocus_ = document.activeElement as HTMLElement | null;
     super.open();
+    this.isShown_ = true;
     const achievementStyle = this.boxEl?.querySelector<HTMLSelectElement>('#profile-achievement-style');
     if (achievementStyle) achievementStyle.value = achievementToast.style;
     this.selectTab_(this.activeTab_);
@@ -155,6 +157,7 @@ export class ModalProfile extends DraggableModal {
     setMenuPause('profile', false);
     ++this.loadGeneration_;
     super.close();
+    this.isShown_ = false;
     this.returnFocus_?.focus();
     if (this.isDeleted_ && this.accountId_) leaveAfterDelete(this.accountId_);
   }
@@ -244,6 +247,11 @@ export class ModalProfile extends DraggableModal {
   /** Nothing of the old record stays on screen; every way out of the window goes to the start page */
   private showDeleted_(): void {
     this.isDeleted_ = true;
+    // Closed while the data was being deleted: a mission would go on without being saved
+    if (!this.isShown_ && this.accountId_) {
+      leaveAfterDelete(this.accountId_);
+      return;
+    }
     ++this.loadGeneration_;
     const status = this.boxEl!.querySelector<HTMLElement>('#profile-status')!;
     const leave = this.boxEl!.querySelector<HTMLButtonElement>('#profile-retry')!;

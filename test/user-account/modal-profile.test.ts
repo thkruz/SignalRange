@@ -232,6 +232,17 @@ describe('operator profile', () => {
       expect(mocks.clearBrowser).toHaveBeenCalledWith('player-a');
     });
 
+    it('leaves the mission when the window was closed before the delete was done', async () => {
+      let done = (): void => undefined;
+      mocks.deleteData.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+      type('DELETE MY DATA');
+      submit();
+      ModalProfile.getInstance().close();
+      expect(mocks.clearBrowser).not.toHaveBeenCalled();
+      done();
+      await vi.waitFor(() => expect(mocks.clearBrowser).toHaveBeenCalledWith('player-a'));
+    });
+
     it('says so when the delete fails, and lets missions save again', async () => {
       mocks.deleteData.mockRejectedValue(new Error('offline'));
       type('DELETE MY DATA');

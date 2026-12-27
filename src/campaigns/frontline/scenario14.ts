@@ -283,6 +283,7 @@ if (settings.physicalPlant) {
     },
     {
       id: 's14-blocked-air',
+      skipIfPassed: true,
       startAfterObjectiveId: 's14-compare-services',
       actions: [{ kind: 'block-airflow', riseC: 35 }],
       logLine: 'SkyLink is passing less traffic. Check the terminal before comparing the two services.',

@@ -215,6 +215,8 @@ export interface PlantEventConfig {
   id: string;
   /** Objective that must be live (active or complete) before the event is due */
   startAfterObjectiveId: string;
+  /** Skip this event if the first sight of its anchor is in a save already past it. */
+  skipIfPassed?: boolean;
   /** Seconds after the anchor, default 0 (fires on activation) */
   offsetS?: number;
   /** Event ids that must have fired first */
@@ -227,7 +229,7 @@ export interface PlantEventConfig {
 }
 
 export interface PlantConfig {
-  /** Forward post commissioning inspection, with one loose mast bond. */
+  /** Forward post commissioning inspection, with one loose generator bond. */
   siteInspection?: boolean;
   /** Station whose RF chain the plant degrades when a connector/cable has no stationId */
   stationId?: string;

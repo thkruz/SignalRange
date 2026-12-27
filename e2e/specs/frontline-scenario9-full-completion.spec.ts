@@ -64,7 +64,12 @@ test.describe('Frontline S9 full completion', () => {
         await modal.locator('[data-target="ground-' + point + '"]').click();
         await expect(modal.locator('#pcu-verbs')).toContainText(point === 'generator' ? 'Loose' : 'Secure');
         await page.screenshot({ path: test.info().outputPath(file), quality: 78 });
-        if (point === 'generator') await modal.locator('[data-bond="fasten"]').click();
+        if (point === 'generator') {
+          await modal.locator('[data-bond="fasten"]').click();
+          await expect(modal.locator('#pcu-verbs')).toContainText('Secure');
+          await simAdvance(page, 1800);
+          await page.screenshot({ path: test.info().outputPath('03-fastened.jpg'), quality: 85 });
+        }
         await closeCloseup(page);
       }
       const sheet = await setPanelOpen(page, /Service paths/u, true);

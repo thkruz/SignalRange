@@ -18,6 +18,7 @@ import { SimClock } from '../../src/simulation/sim-clock';
 import { advanceSimTime } from '../helpers/sim-time';
 
 const station = vi.hoisted(() => ({
+  modem: { modemNumber: 1, isPowered: true, frequency: 1200, fec: '1/2' },
   heaterEnabled: false,
   trackingMode: 'program-track' as string,
   snr: 12 as number | null,
@@ -68,7 +69,7 @@ vi.mock('../../src/simulation/simulation-manager', () => ({
           spectrumAnalyzers: [analyzer],
           receivers: [
             {
-              state: { activeModem: 1, modems: [{ modemNumber: 1, isPowered: true }] },
+              state: { activeModem: 1, modems: [station.modem] },
               getSnrForModem: () => station.snr,
               getSignalsInBandwidth: () => ({ hasLock: station.locked }),
             },
@@ -137,6 +138,8 @@ describe('Phase 27 objective semantics', () => {
     EventBus.destroy();
     ObjectivesManager.destroy();
     resetMissionClock();
+    station.modem.frequency = 1200;
+    station.modem.fec = '1/2';
     station.heaterEnabled = false;
     station.trackingMode = 'program-track';
     station.snr = 12;
@@ -246,7 +249,67 @@ describe('Phase 27 objective semantics', () => {
       expect(resolved.get(objectives[1].conditions[0])).toBe(true);
     });
 
-    it('an objective that activates after a reload still asks for a change', () => {
+    const delayedHeater = () => [
+      objective('first', [{ type: 'receiver-snr-threshold', description: 'C/N', mustMaintain: false, params: { minCNRatio: 9 } }]),
+      objective('heater', [heaterRow], { prerequisiteObjectiveIds: ['first'] }),
+    ];
+
+    it.each([
+      ['entered early', false, false, false, true],
+      ['unchanged at start', true, false, false, false],
+      ['away and back', true, true, false, false],
+      ['scripted event', false, false, true, false],
+    ] as const)('%s', (_, initial, cycle, scripted, expected) => {
+      station.snr = 5;
+      station.heaterEnabled = initial;
+      ObjectivesManager.initialize(delayedHeater());
+      tick();
+      if (cycle) {
+        station.heaterEnabled = false;
+        tick();
+      }
+      if (scripted) {
+        ObjectivesManager.runScriptedEvent(() => {
+          station.heaterEnabled = true;
+        });
+      } else {
+        station.heaterEnabled = true;
+      }
+      station.snr = 10;
+      tick();
+      tick();
+      expect(stateOf('heater').isCompleted).toBe(expected);
+    });
+
+    it('restores credit for early work from a checkpoint', () => {
+      station.snr = 5;
+      ObjectivesManager.initialize(delayedHeater());
+      station.heaterEnabled = true;
+      tick();
+      const saved = JSON.stringify(ObjectivesManager.getInstance().getObjectiveStates());
+      ObjectivesManager.destroy();
+      ObjectivesManager.initialize(delayedHeater());
+      ObjectivesManager.getInstance().restoreState(JSON.parse(saved));
+      station.snr = 10;
+      tick();
+      tick();
+      expect(stateOf('heater').isCompleted).toBe(true);
+    });
+
+    it('credits M04 coding when frequency and coding were applied together', () => {
+      ObjectivesManager.initialize([
+        objective('frequency', [{ type: 'rx-modem-frequency-set', description: 'Frequency', mustMaintain: false, params: { frequency: 1458e6 } }]),
+        objective('coding', [{ type: 'rx-modem-fec-set', description: 'Coding', mustMaintain: false, params: { fec: '3/4' } }], { prerequisiteObjectiveIds: ['frequency'] }),
+      ]);
+      tick();
+      expect(stateOf('coding').isActive).toBe(false);
+      Object.assign(station.modem, { frequency: 1458, fec: '3/4' });
+      tick();
+      tick();
+      expect(stateOf('coding').isCompleted).toBe(true);
+    });
+
+    it('an objective that activates after a legacy reload still asks for a change', () => {
       const objectives = [
         objective('first', [{ type: 'receiver-snr-threshold', description: 'C/N >= 9', mustMaintain: false, params: { minCNRatio: 9 } }]),
         { ...objective('heater', [heaterRow]), prerequisiteObjectiveIds: ['first'] },
@@ -256,6 +319,7 @@ describe('Phase 27 objective semantics', () => {
       tick();
       const saved = structuredClone(ObjectivesManager.getInstance().getObjectiveStates());
       expect(saved[1].isActive).toBe(false);
+      delete saved[1].conditionStates[0].missionStartValue;
       ObjectivesManager.destroy();
 
       station.heaterEnabled = true; // already on when the heater objective opens

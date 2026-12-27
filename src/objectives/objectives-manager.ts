@@ -43,7 +43,16 @@ import { TransecManager } from '@app/transec/transec-manager';
 import { WeatherManager } from '@app/weather/weather-manager';
 import { Milliseconds } from 'ootk';
 import { conditionLabel, tabGateLabel, tabHintLabel } from './condition-label';
-import { holdsAtCompletion, isQuizCondition, isTabGate, observationDwellSeconds, resolveRequiresChange, TIME_GATED_CONDITION_TYPES, valueSnapshot } from './condition-semantics';
+import {
+  holdsAtCompletion,
+  isQuizCondition,
+  isSetTypeCondition,
+  isTabGate,
+  observationDwellSeconds,
+  resolveRequiresChange,
+  TIME_GATED_CONDITION_TYPES,
+  valueSnapshot,
+} from './condition-semantics';
 import { CountdownHold } from './countdown-hold';
 import { EvidenceFactRegistry } from './evidence-facts';
 import { LocatePulse } from './locate-pulse';
@@ -185,6 +194,12 @@ export class ObjectivesManager {
         timePenaltyPoints: 0,
       };
     });
+
+    if (SimulationManager.hasInstance?.() !== false) {
+      this.visitSettings_((cs, value) => {
+        cs.missionStartValue = value;
+      });
+    }
 
     // Subscribe to update loop
     this.eventBus_.on(Events.UPDATE, this.boundUpdateHandler_);
@@ -1297,6 +1312,9 @@ export class ObjectivesManager {
           const needsBaseline = (savedState.isActive || savedState.isCompleted) && this.requiresChange_.get(currentCondState.condition);
           currentCondState.changeArmed = needsBaseline ? (savedCondState.changeArmed ?? true) : undefined;
           currentCondState.changeBaseline = savedCondState.changeBaseline;
+          // Do not substitute the station at reload for the original mission start.
+          currentCondState.missionStartValue = savedCondState.missionStartValue;
+          currentCondState.scriptedValue = savedCondState.scriptedValue;
           currentCondState.lockLostSeen = savedCondState.lockLostSeen;
           currentCondState.unitReadSeconds = savedCondState.unitReadSeconds;
         }
@@ -1792,10 +1810,9 @@ export class ObjectivesManager {
       this.lastObserved_ = undefined;
       let isNowSatisfied = this.evaluateCondition_(conditionState.condition, objectiveState, dtSeconds);
 
-      // B1 requiresChange: already true on the activation frame counts only
-      // after the watched value changes or the row goes false once
+      // Use the same snapshot as at mission start, including boolean switches.
       if (this.requiresChange_.get(conditionState.condition)) {
-        isNowSatisfied = ObjectivesManager.applyRequiresChange_(conditionState, isNowSatisfied, valueSnapshot(this.lastObserved_));
+        isNowSatisfied = ObjectivesManager.applyRequiresChange_(conditionState, isNowSatisfied, valueSnapshot(this.lastObserved_ ?? isNowSatisfied));
       }
 
       // Observation gate: a flagged passive condition does not count from
@@ -1931,21 +1948,55 @@ export class ObjectivesManager {
     cs.passPhaseLatched = undefined;
   }
 
-  /**
-   * B1: gate a raw evaluation on a change since activation. The first
-   * evaluation after activation takes the baseline: a row false then is free
-   * to count; a row true then waits until it goes false once or its watched
-   * value (the observed reading) moves off the baseline.
-   */
+  /** Sample only setting checks. Never run quiz, dwell or completion logic here. */
+  private visitSettings_(visit: (cs: ConditionState, value: string | undefined) => void): void {
+    const previous = this.lastObserved_;
+    for (const state of this.objectiveStates_) {
+      if (!state.objective.groundStation) continue;
+      for (const cs of state.conditionStates) {
+        if (!this.requiresChange_.get(cs.condition) || !isSetTypeCondition(cs.condition.type)) continue;
+        this.lastObserved_ = undefined;
+        const raw = this.evaluateCondition_(cs.condition, state);
+        visit(cs, valueSnapshot(this.lastObserved_ ?? raw));
+      }
+    }
+    this.lastObserved_ = previous;
+  }
+
+  /** Compare only around a scripted write, so unrelated operator work survives the event. */
+  static runScriptedEvent<T>(apply: () => T): T {
+    const manager = ObjectivesManager.instance_;
+    if (!manager) return apply();
+    const before = new Map<ConditionState, string | undefined>();
+    manager.visitSettings_((cs, value) => before.set(cs, value));
+    try {
+      return apply();
+    } finally {
+      manager.visitSettings_((cs, value) => {
+        if (before.get(cs) !== value) cs.scriptedValue = value;
+      });
+    }
+  }
+
+  /** Credit early work once, otherwise retain the activation baseline rule. */
   private static applyRequiresChange_(cs: ConditionState, raw: boolean, snapshot: string | undefined): boolean {
+    if (cs.scriptedValue !== undefined) {
+      if (cs.scriptedValue === snapshot) {
+        cs.changeArmed = false;
+        cs.changeBaseline = snapshot;
+        return false;
+      }
+      cs.scriptedValue = undefined;
+    }
     if (cs.changeArmed === true) {
       return raw;
     }
     if (cs.changeArmed === undefined) {
-      cs.changeArmed = !raw;
+      const enteredEarly = cs.missionStartValue !== undefined && snapshot !== undefined && snapshot !== cs.missionStartValue;
+      cs.changeArmed = !raw || enteredEarly;
       cs.changeBaseline = snapshot;
 
-      return false;
+      return raw && enteredEarly;
     }
     if (!raw || (snapshot !== undefined && cs.changeBaseline !== undefined && snapshot !== cs.changeBaseline)) {
       cs.changeArmed = true;
@@ -2964,11 +3015,12 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.receivers, condition.params, (receiver) => {
           const modemNum = condition.params?.modemNumber ?? receiver.state.activeModem;
           const modem = receiver.state.modems.find((m) => m.modemNumber === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
 
           // Modem frequency is in MHz, target is in Hz
           const modemFreqHz = modem.frequency * 1e6;
           this.observe_(modemFreqHz);
+          if (!modem.isPowered) return false;
           const diff = Math.abs(modemFreqHz - targetFrequency);
           return diff <= tolerance;
         });
@@ -2981,11 +3033,12 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.receivers, condition.params, (receiver) => {
           const modemNum = condition.params?.modemNumber ?? receiver.state.activeModem;
           const modem = receiver.state.modems.find((m) => m.modemNumber === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
 
           // Modem bandwidth is in MHz, target is in Hz
           const modemBwHz = modem.bandwidth * 1e6;
           this.observe_(modemBwHz);
+          if (!modem.isPowered) return false;
           const diff = Math.abs(modemBwHz - targetBandwidth);
           return diff <= tolerance;
         });
@@ -2997,9 +3050,10 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.receivers, condition.params, (receiver) => {
           const modemNum = condition.params?.modemNumber ?? receiver.state.activeModem;
           const modem = receiver.state.modems.find((m) => m.modemNumber === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
 
           this.observe_(modem.modulation);
+          if (!modem.isPowered) return false;
           return modem.modulation === targetModulation;
         });
       }
@@ -3010,9 +3064,10 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.receivers, condition.params, (receiver) => {
           const modemNum = condition.params?.modemNumber ?? receiver.state.activeModem;
           const modem = receiver.state.modems.find((m) => m.modemNumber === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
 
           this.observe_(modem.fec);
+          if (!modem.isPowered) return false;
           return modem.fec === targetFec;
         });
       }
@@ -3024,9 +3079,10 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.transmitters, condition.params, (transmitter) => {
           const modemNum = condition.params?.modemNumber ?? transmitter.state.activeModem;
           const modem = transmitter.state.modems.find((m) => m.modem_number === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
           // Transmitter frequency is in Hz (stored in ifSignal)
           this.observe_(modem.ifSignal.frequency);
+          if (!modem.isPowered) return false;
           const diff = Math.abs(modem.ifSignal.frequency - targetFrequency);
           return diff <= tolerance;
         });
@@ -3039,8 +3095,9 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.transmitters, condition.params, (transmitter) => {
           const modemNum = condition.params?.modemNumber ?? transmitter.state.activeModem;
           const modem = transmitter.state.modems.find((m) => m.modem_number === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
           this.observe_(modem.ifSignal.power);
+          if (!modem.isPowered) return false;
           const diff = Math.abs(modem.ifSignal.power - targetPower);
           return diff <= tolerance;
         });
@@ -3053,8 +3110,9 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.transmitters, condition.params, (transmitter) => {
           const modemNum = condition.params?.modemNumber ?? transmitter.state.activeModem;
           const modem = transmitter.state.modems.find((m) => m.modem_number === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
           this.observe_(modem.ifSignal.bandwidth);
+          if (!modem.isPowered) return false;
           const diff = Math.abs(modem.ifSignal.bandwidth - targetBandwidth);
           return diff <= tolerance;
         });
@@ -3066,8 +3124,9 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.transmitters, condition.params, (transmitter) => {
           const modemNum = condition.params?.modemNumber ?? transmitter.state.activeModem;
           const modem = transmitter.state.modems.find((m) => m.modem_number === modemNum);
-          if (!modem?.isPowered) return false;
+          if (!modem) return false;
           this.observe_(modem.ifSignal.modulation);
+          if (!modem.isPowered) return false;
           return modem.ifSignal.modulation === targetModulation;
         });
       }
@@ -3078,11 +3137,12 @@ export class ObjectivesManager {
         return this.evaluateEquipment_(gs.transmitters, condition.params, (transmitter) => {
           const modemNum = condition.params?.modemNumber ?? transmitter.state.activeModem;
           const modem = transmitter.state.modems.find((m) => m.modem_number === modemNum);
-          if (!modem?.isPowered) {
+          if (!modem) {
             return false;
           }
           const actualFec = modem.ifSignal.fec;
           this.observe_(actualFec);
+          if (!modem.isPowered) return false;
           return actualFec === targetFec;
         });
       }

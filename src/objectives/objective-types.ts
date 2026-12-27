@@ -922,6 +922,10 @@ export interface ConditionState {
   changeArmed?: boolean;
   /** Phase 27 B1: the watched value on the activation frame (valueSnapshot) */
   changeBaseline?: string;
+  /** Initial setting, absent in legacy checkpoints. Switches use their boolean state. */
+  missionStartValue?: string;
+  /** Last value written by a scenario event, ineligible for early credit. */
+  scriptedValue?: string;
   /**
    * Phase 27 B5: seconds a hidden tab-active row has been the only thing
    * (besides quizzes) holding its objective up; the checklist names the tab

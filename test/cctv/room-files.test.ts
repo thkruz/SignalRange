@@ -71,7 +71,11 @@ describe('baked light', () => {
     const day = new Texture();
     const light = { day, white: 1, hasSunPatch: !hasNight, ...(hasNight && { night: { map: new Texture(), white: 2 } }) };
     const material = bakedMaterial(new MeshStandardMaterial(), uniforms, light, false);
-    const shader = { uniforms: {}, vertexShader: '#include <common>', fragmentShader: '#include <common>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>' };
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>',
+      fragmentShader: '#include <common>\nvoid main() {\n#include <lights_fragment_begin>\n#include <lights_fragment_end>',
+    };
     material.onBeforeCompile(shader as never, null as never);
 
     return shader.fragmentShader;

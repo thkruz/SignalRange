@@ -5,9 +5,10 @@
  */
 
 import { noisePicture } from '@app/graphics/noise-picture';
+import { addSimpleLight, type SimpleLight } from '@app/graphics/simple-light';
 import type { Color, Material, Vector3 } from 'three';
 import { Vector4 } from 'three';
-import { FULL, NOISE, type Sky } from './terrain';
+import { FULL, NOISE, SIMPLE_SUN, type Sky } from './terrain';
 
 export interface Surface {
   /** Dust, runs and splashed mud on top of the tiled textures; `height` is how far up the mud goes, meters */
@@ -84,12 +85,38 @@ const GLOW = `#if NUM_DIR_LIGHT_SHADOWS > 0
     reflectedLight.directDiffuse+=through*diffuseColor.rgb*vec3(1.,.95,.78)*.62*RECIPROCAL_PI; }
   #endif`;
 
+/** The same light as above, worked out the short way: baked or sky, sun, and the lamp in the tent */
+const SIMPLE = `${SIMPLE_SUN}
+vec3 simpleLight(vec3 n){
+  vec3 sum=uSky.x>.5?(uPlace.w>.5?vBaked*1.1+vec3(.085,.08,.07):vBaked):getIBLIrradiance(n);
+  if(uPlace.x>.5) sum*=mix(.42,.8,smoothstep(0.,1.6,vObj.y));
+  sum+=simpleSun(n);
+  #if NUM_POINT_LIGHTS > 0
+  IncidentLight lamp;
+  #pragma unroll_loop_start
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    getPointLightInfo( pointLights[ i ], - vViewPosition, lamp );
+    sum += lamp.color * max( dot( n, lamp.direction ), 0. );
+  }
+  #pragma unroll_loop_end
+  #endif
+  return sum*RECIPROCAL_PI; }`;
+const SIMPLE_GLOW = '+simpleSun(-normal)*vec3(1.,.95,.78)*.62*RECIPROCAL_PI';
+/** Mud on the floor, rain and snow change the color; they expect these names */
+const SIMPLE_BEFORE = `float roughnessFactor=1.,metalnessFactor=0.;
+  #ifdef FLAT_SHADED
+  vec3 normal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+  #else
+  vec3 normal=normalize(vNormal)*(gl_FrontFacing?1.:-1.);
+  #endif
+  ${ROUGH}\n${WEATHER}`;
+
 const BEND = `float ph=instanceMatrix[3].x*.6+instanceMatrix[3].z*.4; float bend=position.y*position.y*1.2;
   transformed.x+=bend*(sin(wind*1.7+ph)+.5*sin(wind*4.1+ph*3.)); transformed.z+=bend*.6*sin(wind*2.3+ph*1.7);`;
 
 const after = (text: string, chunk: string, more: string): string => text.replace(`#include <${chunk}>`, `#include <${chunk}>\n${more}`);
 
-function change(s: Shader, surface: Surface): void {
+function change(s: Shader, surface: Surface, simple: SimpleLight): void {
   s.vertexShader = after(s.vertexShader, 'common', VERTEX);
   s.vertexShader = after(
     s.vertexShader,
@@ -105,7 +132,6 @@ function change(s: Shader, surface: Surface): void {
   f = after(f, 'roughnessmap_fragment', ROUGH);
   f = f.replace('#include <lights_physical_fragment>', `${WEATHER}\n#include <lights_physical_fragment>`);
   f = after(f, 'lights_fragment_maps', LIGHT);
-  f = f.replace('#include <fog_fragment>', 'vec3 clear=gl_FragColor.rgb;\n#include <fog_fragment>\nif(uPlace.w>.5) gl_FragColor.rgb=clear;');
   if (surface.wind) s.vertexShader = after(s.vertexShader, 'common', 'uniform float wind;');
   if (surface.glow) {
     const [x, y, z] = surface.glow.toArray().map((v) => (v * 0.03).toFixed(5));
@@ -113,6 +139,8 @@ function change(s: Shader, surface: Surface): void {
     f = after(f, 'lights_fragment_end', GLOW);
   }
   s.fragmentShader = f;
+  addSimpleLight(s, simple, { helpers: SIMPLE, before: SIMPLE_BEFORE, light: `simpleLight(normal)${surface.glow ? SIMPLE_GLOW : ''}` });
+  s.fragmentShader = s.fragmentShader.replaceAll('#include <fog_fragment>', '{ vec3 clear=gl_FragColor.rgb;\n#include <fog_fragment>\nif(uPlace.w>.5) gl_FragColor.rgb=clear; }');
 }
 
 const ONE: { value: number } = { value: 1 };
@@ -131,7 +159,7 @@ export function asSurface(m: Material, surface: Surface, sky: Sky): void {
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    change(s, surface);
+    change(s, surface, sky.simple);
   };
   m.customProgramCacheKey = () => `surface${surface.glow ? ' glow' : ''}${surface.wind ? ' wind' : ''}`;
 }

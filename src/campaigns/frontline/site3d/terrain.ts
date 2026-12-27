@@ -4,6 +4,7 @@
  */
 
 import { noiseGlsl, noisePicture } from '@app/graphics/noise-picture';
+import { addSimpleLight, type SimpleLight } from '@app/graphics/simple-light';
 import * as THREE from 'three';
 import type { SceneLayout } from './world';
 
@@ -37,7 +38,31 @@ export interface Sky {
   snow: { value: number };
   /** 1: the ground from one layer of each picture, for a slow graphics card */
   bare: { value: number };
+  /** 1: light without shine, reflections and soft shadows, for a slow graphics card */
+  simple: SimpleLight;
 }
+
+/** The sun with a hard shadow, on a surface that faces `n` (as the camera sees it) */
+export const SIMPLE_SUN = /* glsl */ `
+vec3 simpleSun(vec3 n) {
+#if NUM_DIR_LIGHTS > 0
+  float open = 1.;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (receiveShadow) {
+#ifdef SHADOWMAP_TYPE_PCF
+    vec3 at = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+    at.z += directionalLightShadows[0].shadowBias;
+    if (all(greaterThan(at.xy, vec2(0.))) && all(lessThan(at, vec3(1.)))) open = texture(directionalShadowMap[0], at);
+#else
+    open = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+#endif
+  }
+#endif
+  return directionalLights[0].color * open * max(dot(n, directionalLights[0].direction), 0.);
+#else
+  return vec3(0.);
+#endif
+}`;
 
 /** Where gravel, mud, grass and wheel tracks are, in three.js x and z: the same shapes in the shader and for stones and plants */
 export interface GroundPlan {
@@ -192,6 +217,15 @@ export function groundMaterial(maps: Record<string, THREE.Texture>, plan: Ground
           float open=clamp(dot(got,vec3(.333))/max(dot(iblIrradiance,vec3(.333)),1e-3),0.,1.);
           iblIrradiance=mix(got,iblIrradiance,far); radiance*=mix(open,1.,far); }`
       );
+    addSimpleLight(s, sky.simple, {
+      helpers: `${SIMPLE_SUN}
+        vec3 simpleGround(vec3 n){ vec2 su=vec2(vG.x,-vG.y)/${SPAN.toFixed(1)}+.5; float far=smoothstep(.42,.495,max(abs(su.x-.5),abs(su.y-.5)));
+          vec3 c0=texture2D(light,su).rgb,c1=texture2D(dullLight,su).rgb; vec3 got=mix(c0*c0,c1*c1,uDull)*${FULL.toFixed(1)}*uGain*uHour;
+          return (mix(got,getIBLIrradiance(n),far)+simpleSun(n))*RECIPROCAL_PI; }`,
+      // Standing water shows the sky
+      before: 'vec3 up=normalize(vNormal); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.17,.18),pool);',
+      light: 'simpleGround(up)',
+    });
   };
   m.customProgramCacheKey = () => `ground${mud}`;
 

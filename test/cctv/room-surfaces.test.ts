@@ -78,3 +78,17 @@ describe('walls and floors with a picture of their relief', () => {
     expect(wall).not.toContain('float reliefLight(');
   });
 });
+
+describe('simple light', () => {
+  it('ends the shader before the costly part, on loose things and on furniture with a picture of its light', () => {
+    const uniforms = roomUniforms();
+    const loose = roomMaterial(named('Steel'), uniforms);
+    for (const m of [loose, bakedMaterial(loose, uniforms, LIGHT, false)]) {
+      const { fragment, uniforms: names } = compiled(m);
+      expect(names).toContain('simple');
+      const [start, end] = [fragment.indexOf('if (simple > .5) {'), fragment.indexOf('#include <lights_physical_fragment>')];
+      expect(start).toBeGreaterThan(0);
+      expect(fragment.slice(start, end)).toContain('return;');
+    }
+  });
+});

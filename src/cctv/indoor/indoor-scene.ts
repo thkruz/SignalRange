@@ -470,7 +470,8 @@ export class IndoorScene {
     this.shapes_.use(this.isPlain_ && !isClose);
   }
 
-  setEffects({ hasContactShading: isOn, isPlain }: Effects): void {
+  setEffects({ hasContactShading: isOn, isPlain, isSimple }: Effects): void {
+    this.uniforms_.simple.value = Number(!!isSimple);
     drawPlain(this.composer_, isPlain);
     this.isPlain_ = isPlain;
     this.shapes_.use(isPlain && !this.isClose_);

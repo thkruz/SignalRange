@@ -193,6 +193,7 @@ export async function buildWorld(mode: SiteMode3d, layout: SceneLayout, renderer
     dull: { value: 0 },
     gain: { value: 1 },
     bare: { value: 0 },
+    simple: { value: 0 },
     tint: { value: new THREE.Color(1, 1, 1) },
     inner: { value: new THREE.Color(1, 1, 1) },
     wet: { value: 0 },

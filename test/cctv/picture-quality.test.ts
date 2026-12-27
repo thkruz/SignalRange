@@ -18,11 +18,11 @@ describe('PictureQuality', () => {
     const seen: string[] = [];
     for (let i = 0; i < 2000; i++) {
       quality.watch(50, 60);
-      const { hasContactShading, isPlain, fps } = quality;
-      const at = `${hasContactShading ? 'shading' : '-'} ${isPlain ? '-' : 'glow'} ${quality.fit(1000, 500).width} ${fps}`;
+      const { hasContactShading, isPlain, isSimple, fps } = quality;
+      const at = `${hasContactShading ? 'shading' : '-'} ${isPlain ? '-' : 'glow'} ${isSimple ? '-' : 'shine'} ${quality.fit(1000, 500).width} ${fps}`;
       if (seen.at(-1) !== at) seen.push(at);
     }
-    expect(seen).toEqual(['shading glow 1000 60', '- glow 1000 60', '- - 1000 60', '- - 800 60', '- - 600 60']);
+    expect(seen).toEqual(['shading glow shine 1000 60', '- glow shine 1000 60', '- - shine 1000 60', '- - - 1000 60', '- - - 800 60', '- - - 600 60']);
   });
 
   it('keeps the full size, for text on screens, where only effects cost 60 pictures a second', () => {
@@ -37,7 +37,7 @@ describe('PictureQuality', () => {
     const quality = new PictureQuality();
     run(quality, 70, 10);
     expect(quality.isBest).toBe(false);
-    run(quality, 16.7, 200);
+    run(quality, 16.7, 400);
     expect(quality.isBest).toBe(true);
   });
 

@@ -160,6 +160,7 @@ export const scenario4Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and are you ready to begin?',
             options: ['Yes, I have read the mission brief and I am ready to proceed.'],
+            reviewHint: 'Review the switchover plan and the target satellite in the mission brief.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -246,6 +247,7 @@ export const scenario4Data: ScenarioData = {
           params: {
             question: 'What satellite is VT-01 currently tracking?',
             options: ['TIDEMARK-1', 'TIDEMARK-2', 'SPINDRIFT-10', 'None - antenna is stowed'],
+            reviewHint: 'Match the current ACU angles with the two sets of coordinates in your brief.',
             correctIndex: 0,
             explanation:
               "The antenna is pointed at Az 153.2°, El 35.2°, which is TIDEMARK-1's position, and the beacon lock is confirmed. TIDEMARK-2 is the next target, not the current one, because the antenna hasn't moved yet. We'll slew it to Az 143.4°, El 31.9°.",
@@ -286,6 +288,7 @@ export const scenario4Data: ScenarioData = {
               'Manual - the antenna is locked in position and cannot be moved remotely',
               'Stow - the antenna is parked and needs to be unstowed first',
             ],
+            reviewHint: 'Check the ACU mode and how it chooses the next pointing position.',
             correctIndex: 0,
             explanation:
               "The antenna is in program-track mode, which points it from ephemeris data, the satellite's predicted positions over time. Right now those predictions are TIDEMARK-1's, so to switch you command new coordinates and the ACU calculates the slew path. Step-track only hunts for peak signal around where it already is, so it wouldn't find a different satellite on its own.",
@@ -355,6 +358,7 @@ export const scenario4Data: ScenarioData = {
               'TIDEMARK-2 is in a lower orbit than TIDEMARK-1 (sub-GEO), so it sits lower in the sky',
               'Wind pushed the antenna off target during the slew (gusts), so it overshot the slot',
             ],
+            reviewHint: 'Compare the two orbital slots and the pointing angles from Vermont.',
             correctIndex: 0,
             explanation:
               "TIDEMARK-1 sits at 53°W and TIDEMARK-2 at 45°W, 8 degrees further east along the GEO arc. Vermont is at 72.6°W, so both slots are east of us and both sit in the south-east sky. Moving 8° east along the arc swings the dish about 10° further east in azimuth (153° to 143°) and drops it about 3° in elevation (35° to 32°). That's because the farther a slot is from the station's own longitude, the further it sits from due south and the lower it rides. Different GEO satellites need different pointing angles from the same station.",
@@ -427,6 +431,7 @@ export const scenario4Data: ScenarioData = {
               '1,074.5 MHz (LO minus RF = 5,250 - 4,175.5)',
               '2,090 MHz (RF divided by two = 4,180 / 2)',
             ],
+            reviewHint: 'Use the LNB mixing rule in your brief and double-check the units.',
             correctIndex: 0,
             explanation:
               "The LNB downconverts by mixing with the local oscillator, so IF = LO - RF = 5,250 - 4,180 = 1,070 MHz. The 1,074.5 MHz option is TIDEMARK-1's beacon IF, and TIDEMARK-2 has its own beacon frequency. Adding LO and RF gives 9,430 MHz, which isn't an IF.",
@@ -545,6 +550,7 @@ export const scenario4Data: ScenarioData = {
               'Above -25 dBm, pinned against the top of the screen',
               'No line at 1,070 MHz: the beacon is not on screen',
             ],
+            reviewHint: 'Read Peak beside Peak Search and compare it with the scale on the plot.',
             correctIndex: 0,
             // Analyzer Peak -43.3 dBm with VT-01 off-air (nats-r3 S4; the AGC
             // lifts the beacon a few dB when there is no carrier in its passband)
@@ -583,6 +589,7 @@ export const scenario4Data: ScenarioData = {
               'Both the antenna pointing and the LNB frequency are correct',
               'Neither, because the beacon is independent of ground equipment',
             ],
+            reviewHint: 'Trace the beacon from the satellite to the analyzer and identify which components it passes through.',
             correctIndex: 2,
             explanation:
               "A stable beacon confirms both. First, the antenna is pointed at the correct satellite. Second, the LNB LO frequency is set correctly to downconvert the beacon RF to the expected IF. If either were wrong, you wouldn't see the beacon at the expected frequency.",
@@ -617,9 +624,10 @@ export const scenario4Data: ScenarioData = {
               'The beacon configures the modem - center frequency, bandwidth and more are read from the analyzer',
               'It is a procedural requirement - a checklist step, sign-off - with no technical purpose',
             ],
+            reviewHint: 'Compare what the beacon tests with what the modem needs for lock.',
             correctIndex: 0,
             explanation:
-              'Seeing the beacon on the spectrum analyzer validates the entire upstream chain. If the modem fails to lock after this, you know the problem is modem configuration, not antenna pointing, LNB settings or cables. That systematic approach takes the guesswork out of troubleshooting.',
+              "Seeing the beacon proves the receive path: pointing, LNB and cables all work. If the modem doesn't lock after this, check two things. Is there a carrier to lock to? Then, do the modem settings match it? You don't need to go back to the antenna. Center the analyzer on the modem's frequency and widen the span: no raised hump means there's no carrier to lock to, and a hump without lock points to the modem settings.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -747,6 +755,7 @@ export const scenario4Data: ScenarioData = {
               'BUC and HPA are powered off - no RF output (cold chain, full restart needed)',
               'BUC and HPA are faulted - no RF output (alarm latched, reset required)',
             ],
+            reviewHint: 'Check the BUC mute indicator and the HPA output switch at Vermont.',
             correctIndex: 0,
             explanation:
               "The transmit chain was placed in a safe state for the switchover, with the BUC muted and the HPA disabled. That's standard procedure when changing satellites, so nothing radiates at the wrong bird while you repoint. ME-02 is handling TIDEMARK-1 traffic, so VT-01 doesn't need to transmit until TIDEMARK-2 is ready.",
@@ -819,6 +828,7 @@ export const scenario4Data: ScenarioData = {
               'Enable both at once, order is irrelevant - the chain settles either way',
               'Press transmit on the modem, nothing else - the modem sequences them itself',
             ],
+            reviewHint: 'Trace the signal from the modem to the amplifier and review the startup procedure.',
             correctIndex: 0,
             explanation:
               "Always enable the signal chain from input to output, with the BUC first and the HPA second. An enabled HPA with no input signal can oscillate or amplify noise. Unmuting the BUC first means the HPA sees a proper signal as soon as it's enabled, which is the same principle as any amplifier chain.",
@@ -923,6 +933,7 @@ export const scenario4Data: ScenarioData = {
               '10 dB is the hardware minimum, below it the modem will not run - we need it to function',
               'The C/N value sets the data rate, higher is faster - we need to know the throughput',
             ],
+            reviewHint: 'Compare the measured C/N with the minimum needed to keep lock during a fade.',
             correctIndex: 0,
             explanation:
               "For QPSK with FEC 3/4 the modem shows a Required Es/N0 of 5.0 dB. Es/N0 is about 0.8 dB above Raw C/N, so the modem acquires lock from about 4.7 dB C/N (5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB offset). It holds lock down to about 3.7 dB. At threshold it still decodes cleanly, but the next 1 dB fade drops lock. With 10+ dB of C/N there's about 6 dB of margin, so the link stays solid even if weather degrades it. Lock without margin is asking for trouble during the first rain fade.",
@@ -957,6 +968,7 @@ export const scenario4Data: ScenarioData = {
               'TX indicator green, RX indicator green, no warning alarms - both chains showing active',
               'Modem showing "Full Duplex", HPA enabled, no warning alarms - mode confirms the link',
             ],
+            reviewHint: 'Check for evidence of a working link in each direction.',
             correctIndex: 0,
             explanation:
               'Full duplex means simultaneous transmit and receive. We confirm it with three checks: the receiver is locked with margin, the HPA is enabled with proper backoff, and there are no warning or critical alarms. The satellite doesn\'t "acknowledge" uplinks, because it\'s a bent-pipe transponder that simply relays what it receives.',
@@ -1167,7 +1179,7 @@ export const scenario4Data: ScenarioData = {
           That's the right way to think about troubleshooting. The beacon on the spectrum analyzer validates everything upstream of that point - antenna, feed, LNB, cables, routing.
         </p>
         <p>
-          If the modem fails to lock after this, you know exactly where the problem is - modem configuration. No need to second-guess the RF path.
+          If the modem doesn't lock after this, the RF path isn't the reason. Check whether there's a carrier to lock to, then check the modem settings.
         </p>
         <p>
           Now configure the receiver modem. The transponder output is at 3,792 MHz RF. With your LO, that's an IF of 1,458 MHz.

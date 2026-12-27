@@ -9,6 +9,7 @@
  * Restore never re-applies actions: the plant state already holds their effects.
  */
 
+import { CountdownHold } from '@app/objectives/countdown-hold';
 import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import type { PlantEnvironment, PlantEventAction, PlantEventConfig, PlantFault } from './physical-plant-types';
@@ -41,6 +42,7 @@ export type PlantFlagValue = string | number | boolean;
 export interface PlantEventState {
   fired: Array<[string, number]>;
   skipped?: string[];
+  quietSince?: Array<[string, number]>;
   anchors: Array<[string, number]>;
   flags: Record<string, PlantFlagValue>;
 }
@@ -49,6 +51,7 @@ export class PlantEventController {
   private readonly events_: PlantEventConfig[];
   private readonly target_: PlantEventTarget;
   private readonly anchors_: ObjectiveAnchors;
+  private readonly quietSince_ = new Map<string, number>();
   private readonly skipped_ = new Set<string>();
   private readonly fired_ = new Map<string, number>();
   private flags_: Record<string, PlantFlagValue> = {};
@@ -87,6 +90,16 @@ export class PlantEventController {
         if (event.requiresFired?.some((id) => !this.fired_.has(id))) {
           continue;
         }
+        if (event.quietSeconds) {
+          if (CountdownHold.isHeld()) {
+            this.quietSince_.delete(event.id);
+            continue;
+          }
+          const since = this.quietSince_.get(event.id) ?? elapsedS;
+          this.quietSince_.set(event.id, since);
+          if (elapsedS - since < event.quietSeconds) continue;
+          this.quietSince_.delete(event.id);
+        }
         ObjectivesManager.runScriptedEvent(() => this.fire_(event, elapsedS));
         firedAny = true;
       }
@@ -115,7 +128,13 @@ export class PlantEventController {
   }
 
   getState(): PlantEventState {
-    return { fired: [...this.fired_], ...(this.skipped_.size > 0 && { skipped: [...this.skipped_] }), anchors: this.anchors_.getState(), flags: { ...this.flags_ } };
+    return {
+      fired: [...this.fired_],
+      ...(this.quietSince_.size > 0 && { quietSince: [...this.quietSince_] }),
+      ...(this.skipped_.size > 0 && { skipped: [...this.skipped_] }),
+      anchors: this.anchors_.getState(),
+      flags: { ...this.flags_ },
+    };
   }
 
   /** Fired ids stay fired and never re-apply; anchors keep their original times */
@@ -125,6 +144,10 @@ export class PlantEventController {
     }
     this.fired_.clear();
     this.skipped_.clear();
+    this.quietSince_.clear();
+    for (const [id, since] of state.quietSince ?? []) {
+      if (Number.isFinite(since)) this.quietSince_.set(id, since);
+    }
     for (const event of this.events_) {
       if (event.skipIfPassed && state.skipped?.includes(event.id)) this.skipped_.add(event.id);
     }

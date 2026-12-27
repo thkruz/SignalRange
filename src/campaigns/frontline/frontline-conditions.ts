@@ -11,7 +11,7 @@ import { type HypothesisEntry, TEST_VERBS } from '@app/physical/evidence-log';
 import { assessHypothesis, type HypothesisSpec } from '@app/physical/evidence-predicates';
 import { type FieldHooks, getActiveField } from '@app/physical/field-hooks';
 import { runHeldReserve } from '@app/physical/run-power';
-import type { ServiceLayer } from '@app/physical/service-types';
+import type { SampleProvenance, ServiceLayer } from '@app/physical/service-types';
 
 type TimedParams = ConditionParams & { fieldTimed?: boolean };
 
@@ -603,7 +603,8 @@ export function sampleAfterEvent(
   layer: ServiceLayer,
   status: 'up' | 'degraded' | 'down',
   eventId: string,
-  description = `${serviceId} ${layer} read after ${eventId}`
+  description = `${serviceId} ${layer} read after ${eventId}`,
+  via?: SampleProvenance
 ): Condition {
   return make(
     `sampleAfterEvent:${serviceId}:${layer}:${status}:${eventId}`,
@@ -613,7 +614,7 @@ export function sampleAfterEvent(
       const firedAt = h?.events?.firedAtS(eventId) ?? null;
       const sample = h?.service?.latest(serviceId, layer);
 
-      return firedAt !== null && sample != null && sample.tS >= firedAt && sample.value === status;
+      return firedAt !== null && sample != null && sample.tS >= firedAt && sample.value === status && (!via || sample.provenance === via);
     },
     true
   );

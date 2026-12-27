@@ -325,7 +325,10 @@ export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
             },
             'EuroSat path marked without the SkyLink-only parts'
           ),
-          samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Baseline readings taken before the report'),
+          {
+            ...samplesCurrent(FORWARD_EUROSAT_SERVICE, ['local', 'registration', 'application'], 'Baseline readings taken before the report'),
+            next: 'check the local network and EuroSat link in NetProbe. For the application, finish a EuroSat run in MissionRunner or ask the remote operator on CH2.',
+          },
           handoverValid('architecture', 'Shared and independent parts of the path recorded'),
         ],
       },

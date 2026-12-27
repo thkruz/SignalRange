@@ -6,6 +6,7 @@
 
 import { frontlineScenario4Data } from '@app/campaigns/frontline/scenario4';
 import { EventBus } from '@app/events/event-bus';
+import { CountdownHold } from '@app/objectives/countdown-hold';
 import type { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { PhysicalPlantService as Service } from '@app/physical/physical-plant-service';
 import { collectManagerStates, restoreManagerStates } from '@app/scenarios/checkpoint-manager-states';
@@ -19,7 +20,12 @@ const objectives = vi.hoisted(() => ({ states: new Map<string, { isActive: boole
 
 vi.mock('@app/simulation/simulation-manager', () => ({
   SimulationManager: {
-    getInstance: () => ({ objectivesManager: { getObjectiveState: (id: string) => objectives.states.get(id) } }),
+    getInstance: () => ({
+      objectivesManager: {
+        getObjectiveState: (id: string) => objectives.states.get(id),
+        getObjectiveStates: () => [...objectives.states].map(([id, state]) => ({ ...state, objective: obj(id) })),
+      },
+    }),
     hasInstance: () => true,
     destroy: () => undefined,
   },
@@ -53,7 +59,7 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
       waitForRecovery(svc);
     },
     's4-recognize-persistence': () => {
-      tick(5);
+      tick(12);
       svc.services?.takeSample('skylink', 'registration', 'local-probe');
       svc.services?.takeSample('skylink', 'application', 'endpoint-report');
     },
@@ -91,6 +97,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  CountdownHold.reset();
   Service.destroy();
   EventBus.destroy();
 });
@@ -116,11 +123,68 @@ describe('M21 S4 completion', () => {
     expect(svc.plant.getFaults().some((f) => f.id === FAULT)).toBe(false);
   });
 
-  it('stages a boot at the start with no fault, and injects the net only once persistence is live', () => {
+  it('keeps the terminal up through a slow first step and waits for a new Up reading', () => {
+    const svc = bootScenario(data);
+    startObjective('s4-identify-recovery');
+    tick(600);
+    expect(svc.events?.hasFired('s4-recovery-start')).toBe(false);
+    expect(svc.services?.takeSample('skylink', 'registration', 'local-probe')?.value).toBe('up');
+    startObjective('s4-observe-recovery');
+    tick(20);
+    expect(svc.services?.takeSample('skylink', 'registration', 'local-probe')?.value).toBe('down');
+    expect(incomplete(svc, 's4-observe-recovery')).toHaveLength(1);
+    tick(100);
+    expect(incomplete(svc, 's4-observe-recovery')).toHaveLength(1);
+    svc.services?.takeSample('skylink', 'registration', 'local-probe');
+    expect(incomplete(svc, 's4-observe-recovery')).toEqual([]);
+  });
+
+  it('leaves a healthy interval after the recovery dialog, including a pending clip', () => {
+    const svc = bootScenario(data);
+    startObjective('s4-recognize-persistence');
+    CountdownHold.set('dialog-pending', true);
+    tick(30);
+    CountdownHold.set('dialog', true);
+    CountdownHold.set('dialog-pending', false);
+    tick(60);
+    expect(svc.events?.hasFired('s4-obstruction')).toBe(false);
+    CountdownHold.set('dialog', false);
+    tick(8);
+    expect(svc.events?.hasFired('s4-obstruction')).toBe(false);
+    tick(4);
+    expect(svc.events?.hasFired('s4-obstruction')).toBe(true);
+  });
+
+  it('accepts an old completed restart without rebooting again during observation', () => {
+    const svc = bootScenario(data);
+    startObjective('s4-observe-recovery');
+    tick(120);
+    const saved = JSON.parse(JSON.stringify(svc.getState()));
+    saved.events.anchors = [['s4-identify-recovery', 0]];
+    Service.destroy();
+    const again = bootScenario(data);
+    again.restoreState(saved);
+    tick(2);
+    expect(again.services?.takeSample('skylink', 'registration', 'local-probe')?.value).toBe('up');
+    expect(incomplete(again, 's4-observe-recovery')).toEqual([]);
+  });
+
+  it('skips an absent restart in saves past observation', () => {
+    const svc = bootScenario(data);
+    const state = JSON.parse(JSON.stringify(svc.getState()));
+    states.set('s4-observe-recovery', { isActive: false, isCompleted: true });
+    startObjective('s4-recognize-persistence');
+    svc.restoreState(state);
+    tick(2);
+    expect(svc.events?.hasFired('s4-recovery-start')).toBe(false);
+    expect(svc.services?.takeSample('skylink', 'registration', 'local-probe')?.value).toBe('up');
+  });
+
+  it('stages a boot during observation and injects the net just once', () => {
     const svc = bootScenario(data);
     expect(svc.plant.getFaults().some((f) => f.id === FAULT)).toBe(false);
-    startObjective('s4-identify-recovery');
-    tick(2);
+    startObjective('s4-observe-recovery');
+    tick(12);
     expect(svc.events?.hasFired('s4-recovery-start')).toBe(true);
     expect(svc.services?.layers('skylink').find((l) => l.layer === 'registration')?.status).toBe('down');
     tick(200);
@@ -128,7 +192,7 @@ describe('M21 S4 completion', () => {
     expect(svc.plant.getFaults().some((f) => f.id === FAULT)).toBe(false);
     expect(svc.events?.hasFired('s4-obstruction')).toBe(false);
     startObjective('s4-recognize-persistence');
-    tick(2);
+    tick(12);
     expect(svc.plant.getFaults().filter((f) => f.id === FAULT)).toHaveLength(1);
     tick(300);
     expect(svc.plant.getFaults().filter((f) => f.id === FAULT)).toHaveLength(1);
@@ -136,7 +200,7 @@ describe('M21 S4 completion', () => {
 
   it('does not complete the observation while the terminal is still starting, and a restart resets it', () => {
     const svc = bootScenario(data);
-    startObjective('s4-identify-recovery');
+    startObjective('s4-observe-recovery');
     tick(20);
     svc.services?.takeSample('skylink', 'registration', 'local-probe');
     expect(incomplete(svc, 's4-observe-recovery')).toEqual(['Registration came back without another restart']);
@@ -154,14 +218,13 @@ describe('M21 S4 completion', () => {
 
   it('needs the persistent symptoms read after the obstruction', () => {
     const svc = bootScenario(data);
-    startObjective('s4-identify-recovery');
+    startObjective('s4-observe-recovery');
     waitForRecovery(svc);
     startObjective('s4-recognize-persistence');
-    tick(2);
-    expect(incomplete(svc, 's4-recognize-persistence')).toEqual([
-      'Registration read down after the recovery had finished',
-      'Application read down after the recovery had finished',
-    ]);
+    tick(12);
+    expect(incomplete(svc, 's4-recognize-persistence')).toEqual(['Registration read down after the recovery had finished', 'Remote operator reported the application down on CH2']);
+    svc.services?.takeSample('skylink', 'application', 'workload-run');
+    expect(incomplete(svc, 's4-recognize-persistence')).toContain('Remote operator reported the application down on CH2');
     acts(svc)['s4-recognize-persistence']();
     expect(incomplete(svc, 's4-recognize-persistence')).toEqual([]);
   });
@@ -227,7 +290,7 @@ describe('M21 S4 completion', () => {
 
     const blind = bootScenario(data);
     startObjective('s4-recognize-persistence');
-    tick(2);
+    tick(12);
     blind.plant.goOutside();
     blind.plant.removeNet('skylink-dish');
     blind.plant.returnInside();

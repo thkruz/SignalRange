@@ -753,6 +753,10 @@ export class FieldRecords implements RecordReader {
     return this.deps_.equipment ?? null;
   }
 
+  noticeRead(id: string): boolean {
+    return this.deps_.equipment?.isRead(id) ?? false;
+  }
+
   requestDecision(requestId: string): { status: 'pending' | 'approved' | 'rejected'; decidedAtS?: number } | null {
     const r = this.deps_.equipment?.getRequest(requestId);
 

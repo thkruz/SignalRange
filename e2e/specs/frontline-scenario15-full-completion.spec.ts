@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { powerSetMode, readBatteryWh, recordsFileRequest } from '../utils/frontline-forward-helpers';
+import { powerSetMode, readBatteryWh, recordsFileRequest, recordsOpenReply } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   answerStatusCheck,
@@ -156,7 +156,8 @@ test.describe('Frontline S15 full completion', () => {
           evidence: { cites: ALL },
         });
         await recordsFileRequest(page, 's15-investigation-referral');
-        await advanceClock(page, 2000);
+        await advanceClock(page, 20000);
+        await recordsOpenReply(page, 's15-request-reply', 'The source of the interruptions is still unknown.');
         await waitForObjective(page, 's15-submit-referral');
       });
 

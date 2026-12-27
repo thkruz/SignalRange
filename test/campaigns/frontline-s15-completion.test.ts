@@ -156,7 +156,9 @@ function acts(svc: PhysicalPlantService): Record<string, () => void> {
         })
       );
       expect(svc.records?.equipment?.submitCorrection(S15_REFERRAL)?.ok).toBe(true);
-      tick(2);
+      tick(20);
+      expect(incomplete(svc, 's15-submit-referral')).toContain('Reply opened in the Notice inbox');
+      svc.records?.equipment?.markRead('s15-request-reply@1');
     },
   };
 }

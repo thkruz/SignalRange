@@ -25,6 +25,7 @@ export interface ModemPlantReader {
   laptopOn(): boolean;
   /** Powered, finished starting, and in run mode: the app can talk to it */
   modemReachable(): boolean;
+  runningSinceS?(): number;
   restarts(): Array<{ tS: number; downtimeS: number }>;
   powerDrawW(): number;
 }
@@ -112,7 +113,6 @@ export class ModemAppModel {
   private handledRestarts_ = 0;
   private speedTests_: SpeedTestRecord[] = [];
   private cached_: ModemSnapshot | null = null;
-  private wasReachable_ = false;
 
   constructor(private readonly deps_: ModemAppModelDeps) {}
 
@@ -121,19 +121,13 @@ export class ModemAppModel {
     const { plant } = this.deps_;
     const now = plant.nowS();
     const reachable = plant.modemReachable();
-    if (reachable && !this.wasReachable_) {
-      this.runSinceS_ = now;
-    }
-    if (!reachable) {
-      this.runSinceS_ = null;
-    }
-    this.wasReachable_ = reachable;
+    this.runSinceS_ = reachable ? (plant.runningSinceS?.() ?? this.runSinceS_ ?? now) : null;
     // A restart whose time was spent in a clock skip never showed as unreachable: take it from the action log
     const restarts = plant.restarts();
     if (restarts.length > this.handledRestarts_) {
       const last = restarts[restarts.length - 1];
       this.handledRestarts_ = restarts.length;
-      if (reachable) {
+      if (reachable && !plant.runningSinceS) {
         this.runSinceS_ = Math.max(this.runSinceS_ ?? 0, last.tS + last.downtimeS);
       }
     }
@@ -187,7 +181,6 @@ export class ModemAppModel {
     this.handledRestarts_ = state.handledRestarts;
     this.speedTests_ = state.speedTests.map((r) => ({ ...r }));
     this.cached_ = state.cached ? copySnapshot(state.cached) : null;
-    this.wasReachable_ = this.deps_.plant.modemReachable();
   }
 
   private link_(): ModemLinkState {
@@ -249,6 +242,7 @@ export class ModemAppModel {
 /** The slice of the plant manager the reader needs (structural, so tests need no plant) */
 export interface ModemPlantSurface {
   getTimeSeconds(): number;
+  runningSinceS?(partId: string, initialUptimeS: number): number;
   isPartPowered(id: string): boolean;
   getPartState(id: string): { powered: boolean; rebooting: boolean; mode?: string; starting?: boolean } | null;
   getLoadW(id: string): number;
@@ -261,6 +255,8 @@ export function plantModemReader(plant: ModemPlantSurface, modemId = MODEM_PART_
   return {
     nowS: () => plant.getTimeSeconds(),
     laptopOn: () => plant.isPartPowered(laptopId),
+    // As on SkyLink, an already running terminal has an hour of pre-shift uptime.
+    runningSinceS: plant.runningSinceS ? () => plant.runningSinceS!(modemId, 3600) : undefined,
     modemReachable: () => {
       const s = plant.getPartState(modemId);
 

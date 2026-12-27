@@ -18,7 +18,7 @@ export interface RecordsPanelDeps {
 }
 
 const FIELD_LABEL: Record<RecordField, string> = { serial: 'Serial', accountId: 'Account', configVersion: 'Config version' };
-const KIND_LABEL: Record<string, string> = { 'ground-capacity': 'Ground capacity', 'remote-mobility': 'Remote mobility', maintenance: 'Maintenance' };
+const KIND_LABEL: Record<string, string> = { 'ground-capacity': 'Ground capacity', 'remote-mobility': 'Remote mobility', maintenance: 'Maintenance', reply: 'Request reply' };
 const STATUS_LABEL: Record<string, string> = { pending: 'Waiting for an answer', approved: 'Approved', rejected: 'Rejected' };
 const FIELDS: RecordField[] = ['serial', 'accountId', 'configVersion'];
 
@@ -38,7 +38,6 @@ export class FieldRecordsPanel {
   private built_ = false;
   private key_: string | null = null;
   private msg_ = '';
-  private readonly read_ = new Set<string>();
   /** Chosen target value per request id (defaults to the authored one) */
   private readonly picks_ = new Map<string, string>();
 
@@ -84,7 +83,7 @@ export class FieldRecordsPanel {
     const ledger = this.ledger_();
     if (!ledger) return false;
     const res = ledger.submitCorrection(requestId, to ?? this.picks_.get(requestId));
-    if (res.ok) this.msg_ = 'Request filed. The reply can take a few minutes of site time. It appears here when it comes.';
+    if (res.ok) this.msg_ = 'Request filed. Look for the reply in the Notice inbox.';
     else if ('reason' in res && res.reason === 'already-filed') this.msg_ = 'That request is already filed.';
     else if ('reason' in res && res.reason === 'no-change') this.msg_ = 'That would not change the record.';
     else this.msg_ = 'That request is not available.';
@@ -96,7 +95,7 @@ export class FieldRecordsPanel {
 
   /** `noticeKey` is `<id>@<version>` as printed on the Mark as read button */
   markRead(noticeKey: string): void {
-    this.read_.add(noticeKey);
+    this.ledger_()?.markRead(noticeKey);
     this.key_ = null;
     this.sync();
   }
@@ -104,7 +103,7 @@ export class FieldRecordsPanel {
   unreadCount(): number {
     const ledger = this.ledger_();
 
-    return (ledger?.deliveredNotices() ?? []).filter((n) => !this.read_.has(`${n.id}@${n.version}`)).length;
+    return (ledger?.deliveredNotices() ?? []).filter((n) => !ledger?.isRead(n.id)).length;
   }
 
   // ---------------------------------------------------------------- events
@@ -164,7 +163,7 @@ export class FieldRecordsPanel {
         .requests()
         .map((r) => `${r.id}${r.status}`)
         .join(','),
-      notices.map((n) => `${n.id}@${n.version}${this.read_.has(`${n.id}@${n.version}`) ? 'r' : 'u'}`).join(','),
+      notices.map((n) => `${n.id}@${n.version}${ledger.isRead(n.id) ? 'r' : 'u'}`).join(','),
     ].join('#');
     if (key === this.key_) return;
     this.key_ = key;
@@ -220,13 +219,13 @@ export class FieldRecordsPanel {
     const field = FIELD_LABEL[cfg.field as CorrectionField].toLowerCase();
     const filed = ledger.getRequest(requestId);
     if (filed?.referral) {
-      return `<div class="frp-req" data-frp-req="${rid}">Referral sent at ${clock(filed.submittedAtS)}. <b data-frp="req-status-${rid}">${filed.status === 'pending' ? 'Waiting for the specialist' : STATUS_LABEL[filed.status]}</b></div>`;
+      return `<div class="frp-req" data-frp-req="${rid}">Request sent at ${clock(filed.submittedAtS)}. <b data-frp="req-status-${rid}">${filed.status === 'pending' ? 'Waiting for an answer' : STATUS_LABEL[filed.status]}</b></div>`;
     }
     if (filed) {
       return `<div class="frp-req" data-frp-req="${rid}">Correction filed at ${clock(filed.submittedAtS)}: change ${field} from ${escapeHtml(filed.from)} to ${escapeHtml(filed.to)}. <b data-frp="req-status-${rid}">${STATUS_LABEL[filed.status]}</b></div>`;
     }
     if (cfg.referral) {
-      return `<div class="frp-req" data-frp-req="${rid}">Send the incident package to the specialist <button type="button" class="frp-pencil-btn" data-rp-act="request" data-rp-req="${rid}">Send referral</button></div>`;
+      return `<div class="frp-req" data-frp-req="${rid}"><span class="frp-slip-title">Request</span>${escapeHtml(cfg.note ?? 'Request a specialist review of the incident package.')} <button type="button" class="frp-pencil-btn" data-rp-act="request" data-rp-req="${rid}">Send request</button></div>`;
     }
     const rec = ledger.getRecord(cfg.unitId);
     const inst = ledger.getInstalled(cfg.unitId);
@@ -249,12 +248,14 @@ export class FieldRecordsPanel {
       ? sorted
           .map((n) => {
             const ver = `${n.id}@${n.version}`;
-            const isRead = this.read_.has(ver);
+            const isRead = this.ledger_()?.isRead(n.id);
             const kind = KIND_LABEL[n.kind] ?? humanize(n.kind);
             const mark = isRead ? '' : ` <span class="frp-badge">new</span>`;
-            const btn = isRead ? '' : `<button type="button" class="frp-pencil-btn" data-rp-act="read" data-rp-notice="${escapeHtml(ver)}">Mark read</button>`;
+            const btn = isRead
+              ? ''
+              : `<button type="button" class="frp-pencil-btn" data-rp-act="read" data-rp-notice="${escapeHtml(ver)}">${n.kind === 'reply' ? 'Open reply' : 'Mark read'}</button>`;
 
-            return `<div class="frp-notice${isRead ? '' : ' frp-new'}" data-frp-notice="${escapeHtml(n.id)}"><div><b>${escapeHtml(kind)}</b> from ${escapeHtml(humanize(n.providerId))}, version ${n.version}, ${clock(n.issuedAtS)}${mark}</div><div>${escapeHtml(n.text)}</div>${btn}</div>`;
+            return `<div class="frp-notice${isRead ? '' : ' frp-new'}" data-frp-notice="${escapeHtml(n.id)}"><div><b>${escapeHtml(kind)}</b> from ${escapeHtml(humanize(n.providerId))}, version ${n.version}, ${clock(n.issuedAtS)}${mark}</div>${n.kind === 'reply' && !isRead ? '' : `<div>${escapeHtml(n.text)}</div>`}${btn}</div>`;
           })
           .join('')
       : '<div class="frp-none">No notices yet.</div>';

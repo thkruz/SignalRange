@@ -426,6 +426,10 @@ export function handoverCurrent(formId: string, description = 'Handover certifie
  * reading) in the evidence log. The log writes the entry as the player acts, so this is the
  * recorded assessment of each site fact, not a click on a close-up.
  */
+export function correctionReplyRead(noticeId: string): Condition {
+  return make(`correctionReplyRead:${noticeId}`, 'Reply opened in the Notice inbox', () => hooks()?.records?.noticeRead?.(noticeId) === true, true);
+}
+
 /** The player filed this correction request (any answer) */
 export function correctionFiled(requestId: string, description = `Correction ${requestId} filed`): Condition {
   return make(`correctionFiled:${requestId}`, description, () => hooks()?.records?.requestDecision?.(requestId) != null, true);

@@ -269,8 +269,8 @@ if (scenarioSettings.physicalPlant) {
     },
     {
       id: S12_EVENT_RESPONSE,
-      startAfterObjectiveId: 's12-refer-incident',
-      offsetS: 45,
+      startAfterRequestId: S12_REFERRAL,
+      offsetS: 20,
       actions: [{ kind: 'respond-request', requestId: S12_REFERRAL, status: 'approved' }],
       logLine: 'The specialist accepts the incident package.',
     },

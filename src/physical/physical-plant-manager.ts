@@ -973,6 +973,13 @@ export class PhysicalPlantManager {
     return this.config_.site?.mode ?? 'camp';
   }
 
+  /** Clock origin for a running unit. Boot and mode timers also survive a checkpoint. */
+  runningSinceS(partId: string, initialUptimeS = 0): number {
+    const ready = Math.max(this.rebootUntilS_.get(partId) ?? -Infinity, this.startingUntilS_.get(partId) ?? -Infinity);
+
+    return ready >= this.startS_ ? ready : this.startS_ - initialUptimeS;
+  }
+
   /** Scenario seconds now (the clock the log stamps use) */
   getTimeSeconds(): number {
     return this.deps_.now();

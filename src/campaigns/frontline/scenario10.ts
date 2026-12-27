@@ -4,7 +4,17 @@ import type { HandoverFormConfig } from '@app/physical/field-records';
 import type { RequirementCard } from '@app/physical/workload-types';
 import { SKYLINK_SERVICE } from './camp-field-config';
 import { applyForwardField, FORWARD_PROVIDER, FORWARD_SKYLINK_ACCOUNT, FORWARD_SKYLINK_UNIT } from './forward-field-config';
-import { correctionApproved, correctionFiled, diagramSelection, eventFired, handoverValid, sampleAfterEvent, samplesCurrent, workloadVerified } from './frontline-conditions';
+import {
+  correctionApproved,
+  correctionFiled,
+  correctionReplyRead,
+  diagramSelection,
+  eventFired,
+  handoverValid,
+  sampleAfterEvent,
+  samplesCurrent,
+  workloadVerified,
+} from './frontline-conditions';
 import { withNextLines } from './next-lines';
 import { pick, reading } from './report-choices';
 import { createFrontlineSettings, type FrontlineScenarioData } from './scenario-support';
@@ -14,12 +24,12 @@ import { withPlaces } from './step-places';
  * C6 S10: objective-anchored ground-service capacity restriction, with healthy local equipment.
  * No real provider performance claim, policy workaround, or aircraft operation is modeled.
  * The restriction remains active through completion and S11. This is distinct from the S13 remote mobility restriction.
- * Events are objective-anchored (restriction 20 s into the first objective, notice on the notice objective, the contact's
- * answer on the request objective), so a slow player or a checkpoint reload cannot miss or duplicate them. The restriction
+ * The restriction and notice follow objectives. The reply follows filing by 20 seconds. The restriction
  * leaves 25 percent of the allowance (20/3 Mbps): the status report task still runs and the camera feed task cannot.
  */
 export const S10_EVENT_RESTRICTION = 's10-capacity-restriction';
 export const S10_EVENT_NOTICE = 's10-notice-delivered';
+export const S10_REPLY_NOTICE = 's10-request-reply';
 export const S10_EVENT_ACK = 's10-request-acknowledged';
 export const S10_NOTICE = 's10-capacity-notice';
 export const S10_REQUEST = 's10-alternative-equipment';
@@ -237,8 +247,29 @@ if (scenarioSettings.physicalPlant) {
         issuedOnDelivery: true,
         text: 'SkyLink service notice. The ground-service capacity allowance for the forward post account has been reduced under provider policy, effective from the onset in the service history. Registration is unchanged. The notice reports no fault in customer equipment.',
       },
+      {
+        id: S10_REPLY_NOTICE,
+        version: 1,
+        providerId: FORWARD_PROVIDER,
+        affects: { accountId: FORWARD_SKYLINK_ACCOUNT },
+        kind: 'reply',
+        issuedAtS: 0,
+        issuedOnDelivery: true,
+        text: 'Request received. The service contact is reviewing alternative equipment for the forward post. Your SkyLink terminal and its account stay as commissioned. Keep the ground capacity restriction in your handover.',
+      },
     ],
-    requests: [{ id: S10_REQUEST, unitId: FORWARD_SKYLINK_UNIT, field: 'accountId', to: 'alternative-service', responseEventId: S10_EVENT_ACK }],
+    requests: [
+      {
+        id: S10_REQUEST,
+        unitId: FORWARD_SKYLINK_UNIT,
+        field: 'accountId',
+        to: 'alternative-service',
+        responseEventId: S10_EVENT_ACK,
+        referral: true,
+        replyNotice: S10_REPLY_NOTICE,
+        note: 'Request alternative equipment for the forward post.',
+      },
+    ],
   };
   scenarioSettings.physicalPlant.events = [
     {
@@ -256,7 +287,8 @@ if (scenarioSettings.physicalPlant) {
     },
     {
       id: S10_EVENT_ACK,
-      startAfterObjectiveId: 's10-file-request',
+      startAfterRequestId: S10_REQUEST,
+      offsetS: 20,
       actions: [{ kind: 'respond-request', requestId: S10_REQUEST, status: 'approved' }],
       logLine: 'The service contact acknowledges the equipment request.',
     },
@@ -398,6 +430,7 @@ export const frontlineScenario10Data: FrontlineScenarioData = withPlaces(
           handoverValid('package', 'Evidence package filed'),
           correctionFiled(S10_REQUEST, 'Alternative-equipment request filed'),
           correctionApproved(S10_REQUEST, 'Request acknowledged'),
+          correctionReplyRead(S10_REPLY_NOTICE),
         ],
       },
     ],

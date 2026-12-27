@@ -23,6 +23,7 @@ import type { TerminalSkin } from './terminal-skin';
 export interface TerminalPlantReader {
   nowS(): number;
   dishStatus(): SkylinkStatus;
+  runningSinceS?(initialUptimeS: number): number;
   powerDrawW(): number;
   /** GNSS state of the terminal (E5). Absent: the model reports a valid location. */
   gnss?(): TerminalGnss;
@@ -239,7 +240,8 @@ export class TerminalAppModel {
     if (this.lastTickS_ === null) {
       this.lastTickS_ = now;
       this.lastSampleS_ = now;
-      this.uptimeStartS_ = now - (this.warmUptimeS_ ?? this.deps_.initialUptimeS ?? 0);
+      const initial = this.warmUptimeS_ ?? this.deps_.initialUptimeS ?? 0;
+      this.uptimeStartS_ ??= plant.runningSinceS?.(initial) ?? now - initial;
     }
     const dt = Math.max(0, now - this.lastTickS_);
     const status = plant.dishStatus();
@@ -498,6 +500,10 @@ export class TerminalAppModel {
     const base = lasting ? { downMbps: 0, upMbps: 0, latencyMs: null as number | null } : this.takeNumbers_();
     const loss = this.lossPct_ ?? 0;
     const interval = Math.max(1, skin.sampleIntervalS);
+    const initial = Math.max(spanS, this.deps_.initialUptimeS ?? 0);
+    this.uptimeStartS_ = plant.runningSinceS?.(initial) ?? now - initial;
+    this.warmUptimeS_ = Math.max(0, now - this.uptimeStartS_);
+    spanS = Math.min(spanS, this.warmUptimeS_);
     const count = Math.floor(spanS / interval);
     for (let k = count; k >= 1; k--) {
       const wave = Math.sin((k / count) * Math.PI * 3 + rand());
@@ -511,8 +517,6 @@ export class TerminalAppModel {
       });
     }
     this.deps_.obstruction?.backfill(spanS, rand);
-    this.warmUptimeS_ = Math.max(spanS, this.deps_.initialUptimeS ?? 0);
-    this.uptimeStartS_ = now - this.warmUptimeS_;
     if (lasting && obs.outage) {
       this.open_ = { startS: now - spanS, key: causeLabelFor(obs.outage).key };
     }
@@ -712,12 +716,19 @@ function round1(x: number): number {
 
 /** Adapt the plant manager to the model's reader (structural; `getLoadW` is the dish draw) */
 export function plantTerminalReader(
-  plant: { getTimeSeconds(): number; skylinkStatus(): SkylinkStatus; getLoadW(partId: string): number; getGnssState?(): TerminalGnss },
+  plant: {
+    getTimeSeconds(): number;
+    runningSinceS?(partId: string, initialUptimeS: number): number;
+    skylinkStatus(): SkylinkStatus;
+    getLoadW(partId: string): number;
+    getGnssState?(): TerminalGnss;
+  },
   dishId = 'skylink-dish'
 ): TerminalPlantReader {
   return {
     nowS: () => plant.getTimeSeconds(),
     dishStatus: () => plant.skylinkStatus(),
+    runningSinceS: plant.runningSinceS ? (initial) => plant.runningSinceS!(dishId, initial) : undefined,
     powerDrawW: () => plant.getLoadW(dishId),
     gnss: plant.getGnssState ? () => plant.getGnssState?.() as TerminalGnss : undefined,
   };

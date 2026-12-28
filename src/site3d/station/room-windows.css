@@ -6,8 +6,9 @@
  * StationRoom writes in-rooms and data-room-seat on the body. Do not ask with body:has(.station-room...) here: the
  * browser then styles the whole page again after every change of any text (6 ms each on a console page).
  */
-body.in-rooms[data-room-seat='standing'] #quiz-modal {
-  display: flex;
+body.in-rooms[data-room-seat='standing'] #quiz-modal:not([style*='display: none']) {
+  /* showEl writes display:block inline. The answers need a shrinking flex item. */
+  display: flex !important;
   flex-direction: column;
   top: auto !important;
   bottom: var(--room-band-bottom, 124px) !important;
@@ -17,7 +18,7 @@ body.in-rooms[data-room-seat='standing'] #quiz-modal {
   max-width: none !important;
   height: auto !important;
   min-height: min(var(--room-band, 40%), 236px) !important;
-  max-height: var(--room-band, 40%) !important;
+  max-height: calc(var(--mc-viewport-height, 100vh) - var(--room-band-bottom, 124px) - 12px) !important;
   overflow: clip;
   outline: none;
   transform: translate(calc(-50% + var(--moved-x, 0px)), var(--moved-y, 0px));
@@ -97,11 +98,20 @@ body.in-rooms[data-room-seat='standing'] :is(#quiz-modal, [id^='draggable-html-b
 }
 
 body.in-rooms[data-room-seat='standing'] #quiz-modal .draggable-box__content {
-  flex: 1;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #ddd #333;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
   overflow-y: auto;
+}
+
+/* On systems with overlay scrollbars, show the scroll direction in the title too. */
+body.in-rooms[data-room-seat='standing'] #quiz-modal.has-more-below .draggable-box__title::after {
+  content: ' ↓ Scroll for more';
+  margin-left: 1rem;
+  font-size: 15px;
 }
 
 /* The question on the left, its answers on the right */
@@ -151,7 +161,7 @@ body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-option-single {
   grid-column: 1 / -1;
 }
 
-/* The box has one height, so the answer to an answer needs no space kept for it */
+/* Reserve space only for visible feedback. */
 body.in-rooms[data-room-seat='standing'] #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice) {
   min-height: 0 !important;
   font-size: 18px;

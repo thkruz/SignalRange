@@ -642,7 +642,7 @@ export const scenario10Data: ScenarioData = {
       conditions: [
         {
           type: 'receiver-snr-threshold',
-          description: 'C/N Held Above 9 dB',
+          description: 'C/N Held Above 9 dB for 30 s',
           params: { modemNumber: 1, minCNRatio: 9 },
           mustMaintain: true,
           maintainDuration: 30,

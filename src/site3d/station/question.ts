@@ -10,6 +10,12 @@ const ANSWERED = '.quiz-modal-overlay';
 export class RoomQuestion {
   private box_: HTMLElement | null = null;
   private button_: HTMLButtonElement | null = null;
+  private observer_?: ResizeObserver;
+  private readonly showOverflow_ = (): void => {
+    const content = this.box_?.querySelector<HTMLElement>('.draggable-box__content');
+    this.box_?.classList.toggle('has-more-below', !!content && content.scrollHeight > content.clientHeight + content.scrollTop + 1);
+  };
+
   private text_ = '';
   private wasShowing_ = false;
   private isFolded_ = false;
@@ -56,14 +62,24 @@ export class RoomQuestion {
 
   /** The box as it was before the rooms */
   dispose(): void {
-    this.box_?.classList.remove('is-folded');
+    this.observer_?.disconnect();
+    this.box_?.querySelector('.draggable-box__content')?.removeEventListener('scroll', this.showOverflow_);
+    this.box_?.classList.remove('is-folded', 'has-more-below');
     this.button_?.remove();
   }
 
   private find_(): void {
     const box = document.querySelector<HTMLElement>('#quiz-modal');
     if (!box || box === this.box_) return;
+    this.dispose();
     this.box_ = box;
+    const content = box.querySelector('.draggable-box__content');
+    if (content && typeof ResizeObserver !== 'undefined') {
+      this.observer_ = new ResizeObserver(this.showOverflow_);
+      this.observer_.observe(content);
+      if (content.firstElementChild) this.observer_.observe(content.firstElementChild);
+      content.addEventListener('scroll', this.showOverflow_);
+    }
     box.tabIndex = -1;
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-label', 'Question');

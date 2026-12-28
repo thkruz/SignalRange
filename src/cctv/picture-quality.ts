@@ -11,16 +11,16 @@ const JUST_MISSES_60_MS = 18.5;
 
 /**
  * What Automatic chooses from to keep 60 pictures a second. First goes what is only a matter of looks: contact shading, then
- * the glow and the finest edges, then shine and reflections. The size goes last, because a smaller picture makes small text
- * on screens and labels unreadable: a tenth as soon as 60 is missed at all, more only where the pace is a good deal worse (`slowMs`).
+ * the glow and the finest edges, then shine and reflections. The size goes last, but soon: where the graphics chip is the
+ * limit it is what helps. Displays stay readable at 0.6; the last step waits for a clear miss, because the smallest print is lost there.
  */
 const STEPS: readonly AutoStep[] = [
   { settings: { ...PRESETS.high, density: 1.5 }, preset: 'high', slowMs: MISSES_60_MS },
   { settings: { ...PRESETS.high, density: 1, contactShading: false }, preset: 'medium', slowMs: MISSES_60_MS },
   { settings: MEDIUM, preset: 'medium', slowMs: MISSES_60_MS },
   { settings: LOW, preset: 'low', slowMs: JUST_MISSES_60_MS },
-  { settings: { ...LOW, scale: 0.9 }, preset: 'low', slowMs: 24 },
-  { settings: { ...LOW, scale: 0.8 }, preset: 'potato', slowMs: 40 },
+  { settings: { ...LOW, scale: 0.9 }, preset: 'low', slowMs: JUST_MISSES_60_MS },
+  { settings: { ...LOW, scale: 0.7 }, preset: 'potato', slowMs: MISSES_60_MS },
   { settings: { ...LOW, scale: 0.6 }, preset: 'potato', slowMs: 0 },
 ];
 const SMALLEST = STEPS[STEPS.length - 1];

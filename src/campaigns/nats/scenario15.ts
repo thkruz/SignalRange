@@ -196,6 +196,7 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Have you reviewed the brief and the RedSky notice?',
             options: ['Brief reviewed. Notice acknowledged. Starting coordination check.'],
+            reviewHint: 'Compare the coordination notice with the SeaLink channel assignment.',
             correctIndex: 0,
             explanation: "RedSky's uplink window opens at 09:22, and they want our confirmation by 09:20. That's enough time for a clean check if you keep moving.",
             pointPenalty: 0,
@@ -248,6 +249,7 @@ export const scenario15Data: ScenarioData = {
             // Read off the coordination notice in the brief, not the stem (nats-r3-s15-F2)
             question: "Read RedSky's coordination notice in the brief. What RF range will their carrier occupy?",
             options: ['5957 - 5965 MHz', '5961 - 5969 MHz', '5953 - 5969 MHz', '5957 - 5961 MHz'],
+            reviewHint: 'Use the notified center and half the occupied bandwidth on each side.',
             correctIndex: 0,
             explanation:
               'Their carrier is centered on 5961 MHz and is 8 MHz wide, so it spans 5961 plus or minus 4 MHz, which is 5957 to 5965 MHz. The upper edge, 5965, is the one that faces our carrier.',
@@ -276,6 +278,7 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Read our SeaLink carrier on the TIDEMARK-3 frequency plan in the brief. What RF range does it occupy?',
             options: ['5967 - 6003 MHz', '5949 - 6021 MHz', '5985 - 6021 MHz', '5967 - 5985 MHz'],
+            reviewHint: 'Find the assigned center and bandwidth, then calculate both channel edges.',
             correctIndex: 0,
             explanation:
               'Our SeaLink carrier is centered on 5985 MHz and is 36 MHz wide, so it spans 5985 plus or minus 18 MHz, which is 5967 to 6003 MHz. The lower edge, 5967, is the one that faces RedSky.',
@@ -304,6 +307,7 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "From the two occupied ranges, what is the edge-to-edge guard band between RedSky's upper edge and our lower edge?",
             options: ['2 MHz', '4 MHz', '24 MHz', '0 MHz - we overlap'],
+            reviewHint: 'Compare the nearest occupied edges in the same frequency units.',
             correctIndex: 0,
             explanation:
               "5967 minus 5965 leaves a 2 MHz gap between RedSky's upper edge and our lower edge. Cross-pol isolation (V-pol against H-pol) adds margin on top of that, but the frequency gap itself is tight.",
@@ -337,6 +341,7 @@ export const scenario15Data: ScenarioData = {
               "Raise our TX power now - a stronger SeaLink carrier holds its margin against RedSky's V-pol",
               'Confirm clear as-is - 2 MHz guard plus 28 dB cross-pol isolation is sufficient at any drive',
             ],
+            reviewHint: 'Review what the isolation figure represents and what still needs checking on your transmitter.',
             correctIndex: 0,
             explanation:
               "The guard-band math is necessary but not enough. Polarization isolation only buys margin if our own spectrum is clean, so the next step is to inspect the transmit chain for anything that spills into RedSky's slot.",
@@ -432,6 +437,7 @@ export const scenario15Data: ScenarioData = {
               'Modem reads 1490 MHz: the TIDEMARK-3 downlink IF - the TX modem was set to the receive frequency',
               'Modem reads 983 MHz: 7000 - 983 = 6017 MHz, the TIDEMARK-2 slot - 32 MHz above the coordinated carrier',
             ],
+            reviewHint: 'Use the live IF reading and the conversion rule in the question.',
             correctIndex: 0,
             explanation:
               'TX modem 1 reads 1015.0 MHz and is 36 MHz wide. On this chain RF = BUC LO - IF, so 7000 - 1015 = 5985 MHz, the TP-1 center on the coordination sheet. That puts the carrier at 5967 to 6003 MHz, exactly what the guard-band math assumed.',
@@ -472,6 +478,7 @@ export const scenario15Data: ScenarioData = {
               'Operating in the linear region - a modulated carrier at 5 dB backoff generates no third-order IMD',
               'Operating at the design point - backoff sets output power only and has no bearing on adjacent emissions',
             ],
+            reviewHint: "Compare both readings with the amplifier's linear operating range.",
             correctIndex: 0,
             explanation:
               'The panel reads 5 dB back-off and an IM3 of about -33 dBc, which is 10 dB worse than the -43 dBc you get at the standard 10 dB. Five dB is marginal for a modulated carrier, because third-order IMD grows quickly as the HPA nears compression (P1dB), so more energy spills past the carrier edges and adjacent-channel power rises.',
@@ -506,6 +513,7 @@ export const scenario15Data: ScenarioData = {
               'BUC LO drift under heavy HPA drive smears the carrier, pushing modulation energy just outside the carrier edges',
               'Feed horn re-radiation under high drive couples energy into adjacent passbands just outside the carrier edges',
             ],
+            reviewHint: 'Consider what happens to the different frequency components passing through a nonlinear amplifier.',
             correctIndex: 0,
             explanation:
               'Near compression (P1dB) the HPA stops behaving linearly, so the spectral components of the carrier mix with each other and produce IMD. The dominant third-order products fall just outside the carrier edges and weaken as you move farther from the carrier.',
@@ -543,6 +551,7 @@ export const scenario15Data: ScenarioData = {
               'Retune our TIDEMARK-3 carrier away from RedSky - widens the guard band past any IMD skirt we produce',
               'Engage a notch filter on the RX side at 5961 MHz - keeps their carrier out of our demodulator',
             ],
+            reviewHint: 'Compare how each control affects spectral spread and continuity of service.',
             correctIndex: 0,
             explanation:
               "Backoff is the right lever because it linearizes the amplifier, suppresses IMD, and can be reversed later. Cutting power would kill the customer's service. Retuning would mean renegotiating the SLA, the customer's service agreement. A notch filter on the receive side does nothing for the neighbor.",
@@ -642,6 +651,7 @@ export const scenario15Data: ScenarioData = {
               'Output 50 dBm (100 W), back-off 10 dB, IM3 still about -33 dBc - back-off moves power, not IMD',
               'Output -- dBm, HPA disabled - raising the back-off took the amplifier offline',
             ],
+            reviewHint: 'Read the new output, backoff and distortion figures on the amplifier itself.',
             correctIndex: 0,
             explanation:
               "The ALC dropped the output 5 dB to 50 dBm, and the IM3 readout fell about 10 dB, from about -33 to -43 dBc, because third-order products fall about 2 dB for every dB of back-off. The HPA is still on and still carrying SeaLink. The other readings would mean the change didn't take, or that the amplifier went offline.",
@@ -759,6 +769,7 @@ export const scenario15Data: ScenarioData = {
               'Wideband carrier now twice as wide - the backoff change spread the modulation energy across the whole 36 MHz transponder',
               'Beacon gone from the span - the HPA backoff change affects the beacon before it affects the carrier',
             ],
+            reviewHint: 'Compare the receive path and frequency with the equipment you adjusted.',
             correctIndex: 0,
             explanation:
               'Backing the HPA off from 5 to 10 dB drops its output 5 dB (55 to 50 dBm, 316 to 100 W) and pulls the IM3 (2-tone) readout down about 10 dB, from about -33 to -43 dBc. Nothing about that change removes the carrier or widens it, so the customer link stays up with cleaner edges.',
@@ -818,6 +829,7 @@ export const scenario15Data: ScenarioData = {
               'Cannot confirm. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions still under review. Recommend delaying your 5961 MHz uplink.',
               'Confirmed clear. TP-1 carrier retuning to 5950 MHz H-pol for wider margin, adjacent emissions unchanged. Proceed 5961 MHz V-pol as scheduled.',
             ],
+            reviewHint: 'Distinguish the measurements you can verify locally from those RedSky must confirm.',
             correctIndex: 0,
             explanation:
               "A good coordination reply states your occupied band, confirms that adjacent-channel emissions are below the neighbor's threshold, and clears them to proceed. The other replies mute our carrier, withhold clearance, or claim a retune we haven't made.",
@@ -856,6 +868,7 @@ export const scenario15Data: ScenarioData = {
               'RedSky 0922 slot - notice confirmed. TP-1 HPA backoff held at 5 dB, cross-pol isolation judged sufficient. RedSky cleared for 5961 MHz V-pol, SeaLink nominal.',
               'RedSky 0922 slot - notice confirmed. TP-1 carrier muted for the RedSky window to clear adjacent IMD. RedSky cleared for 5961 MHz V-pol, SeaLink down.',
             ],
+            reviewHint: 'Check occupied edges, amplifier readings and coordination status against the notice.',
             correctIndex: 0,
             explanation:
               "A good log entry records what we did, why we did it and what we cleared, so the next shift has the full context if RedSky's uplink behaves unexpectedly. The other entries record a decision we didn't make or an outage we didn't cause.",

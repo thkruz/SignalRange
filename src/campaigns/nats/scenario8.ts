@@ -218,6 +218,7 @@ export const scenario8Data: ScenarioData = {
               'Wait for the morning shift: log the ticket, keep monitoring and let the day crew investigate',
               'Power cycle everything: reboot the LNB, BUC, HPA and modems, then see if the dropouts stop',
             ],
+            reviewHint: 'Check the night shift brief for the escalation criteria and your first diagnostic checks.',
             correctIndex: 0,
             explanation:
               'Working through the system in order is the professional approach, because it finds the fault without making anything worse. Calling Dana or waiting for the day crew just delays the fix on a fault you have the skills to investigate yourself. Power cycling everything would also hide which part was failing.',
@@ -276,6 +277,7 @@ export const scenario8Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What alarm does the Dashboard show?',
             options: ['LNB Reference Unlocked', 'BUC Over-Temperature', 'HPA Output Power Fault', 'No active alarms'],
+            reviewHint: 'Match the current Dashboard alarm to its equipment and status.',
             correctIndex: 0,
             explanation:
               "The LNB is reporting a reference unlock, which means it isn't locked to the GPSDO's 10 MHz reference. Without that lock its frequency can drift and receive performance suffers. The BUC and HPA aren't alarming, and the Dashboard isn't clear.",
@@ -321,6 +323,7 @@ export const scenario8Data: ScenarioData = {
               'The LNB alarm is a false positive - a locked GPSDO means the LNB must be locked too',
               'The GPSDO needs a restart - the LNB will re-lock once the reference is re-acquired',
             ],
+            reviewHint: "Compare the reference source's lock indication with the indication at the consumer.",
             correctIndex: 0,
             explanation:
               "The GPSDO is generating a valid 10 MHz reference, but the LNB still shows unlocked, so the problem is downstream. It's either the reference cable to the LNB or the LNB's reference input. Restarting the GPSDO wouldn't help, because it's already locked.",
@@ -372,6 +375,7 @@ export const scenario8Data: ScenarioData = {
               'Increase the LNB gain to compensate for the lost reference',
               'Switch the LNB to its internal oscillator to bypass the reference',
             ],
+            reviewHint: 'Check the recovery procedure for a powered unit with a healthy external reference.',
             correctIndex: 0,
             explanation:
               "Power cycling the LNB forces it to re-acquire the external 10 MHz reference. It's a common fix for reference lock problems, especially after thermal cycling or a power glitch. Replacing the LNB is premature before a power cycle has been tried, and more gain does nothing for a missing reference.",
@@ -402,10 +406,11 @@ export const scenario8Data: ScenarioData = {
           mustMaintain: true,
         },
         {
-          // requiresChange (default): counts only once the LNB goes off and back on
+          // Only a restart clears the sticky reference fault, even if it happened before this step.
           type: 'equipment-powered',
-          description: 'LNB Power-Cycled (Off, Then On)',
+          description: 'LNB Powered On',
           params: { equipment: 'lnb' },
+          requiresChange: false,
           maintainUntilObjectiveComplete: true,
         },
         {
@@ -469,6 +474,7 @@ export const scenario8Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The AURORA-7 beacon is at 4165 MHz RF and the LNB LO is 5250 MHz. What IF frequency should you tune the spectrum analyzer to?',
             options: ['1085 MHz', '9415 MHz', '915 MHz', '4165 MHz'],
+            reviewHint: 'Use the beacon RF and the LNB oscillator, then check where their difference falls.',
             correctIndex: 0,
             explanation:
               'IF = LO - RF = 5250 - 4165 = 1085 MHz, because the LNB downconverts by subtracting the RF frequency from the LO frequency. Adding them gives 9415 MHz, and tuning to the RF itself (4165 MHz) ignores the downconversion.',
@@ -579,6 +585,7 @@ export const scenario8Data: ScenarioData = {
               'The antenna motors are too slow for program-track - step-track moves the dish in smaller steps',
               'Program-track needs manual polarization updates - step-track adjusts polarization on its own',
             ],
+            reviewHint: "Compare the orbit's daily motion with the source of pointing data in each mode.",
             correctIndex: 0,
             explanation:
               'AURORA-7 has stopped north-south station-keeping, so its orbit has become inclined and the satellite traces a figure-8 pattern in the sky. Program-track follows predicted positions, while step-track actively hunts for the signal peak, which a drifting satellite needs.',
@@ -683,6 +690,7 @@ export const scenario8Data: ScenarioData = {
               'Call Dana now with the forecast and let her decide whether to stow or heat',
               'Ignore the alert because the rain is 2 hours out, and revisit when it starts',
             ],
+            reviewHint: 'Compare the forecast timing with the rate and pattern of the observed dropouts.',
             correctIndex: 0,
             explanation:
               "Turning on the feed heater now prevents ice from building up on the feed once the rain arrives. The antenna is holding the beacon and the rain is two hours out, so there's no need to stow yet, and the carrier dropouts are a separate fault to chase next. This isn't urgent enough to wake Dana at this hour, and waiting for the rain to start means ice could already be forming.",
@@ -758,6 +766,7 @@ export const scenario8Data: ScenarioData = {
               'The polarization is misaligned - the inclined orbit needs a manual polarization adjustment',
               'Step-track is inadequate for AURORA-7 - the intermittent issue is the antenna hunting the peak',
             ],
+            reviewHint: 'Separate the path tested by the tracking beacon from the path carrying customer traffic.',
             correctIndex: 0,
             explanation:
               'A stable beacon lock in step-track means the antenna is following the satellite correctly, so you can rule out tracking as the cause of the intermittent errors. The fault is somewhere else, and the receive and transmit paths are next to check.',
@@ -805,6 +814,7 @@ export const scenario8Data: ScenarioData = {
               'Step-track is hunting, so the antenna keeps losing the satellite and our carrier',
               'Rain fade on the downlink is pushing the carrier below the lock threshold',
             ],
+            reviewHint: 'Compare the beacon and customer modem indications at the instant of a dropout.',
             correctIndex: 0,
             explanation:
               "The beacon and our carrier come down through the same antenna, feed and LNB, so a pointing, LNB or weather problem would hit the beacon too. A steady beacon with a carrier that drops every few seconds means our carrier isn't reaching the satellite consistently, so the fault is in our own transmit chain. VT-01's receiver hears its own uplink relayed by AURORA-7, which makes it a loopback through the satellite.",
@@ -844,6 +854,7 @@ export const scenario8Data: ScenarioData = {
               'The BUC temperature readout - it spikes during each signal dropout',
               'The GPSDO holdover counter - it increments during each TX fault period',
             ],
+            reviewHint: 'Watch the transmit chain across several dropout cycles and look for a correlated change.',
             correctIndex: 0,
             explanation:
               'The TX modem Output Power display shows "DROPOUT" in red whenever an intermittent hardware fault interrupts the signal, which points straight at the source of the problem. The fault is in the modem, so the HPA, BUC and GPSDO readouts don\'t react to it.',
@@ -916,6 +927,7 @@ export const scenario8Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The AURORA-7 uplink RF is 6053 MHz and the BUC LO is 7100 MHz. What TX IF frequency is required?',
             options: ['1047 MHz', '13153 MHz', '1043 MHz', '6000 MHz'],
+            reviewHint: 'Use the uplink RF and the BUC oscillator setting, both in MHz.',
             correctIndex: 0,
             explanation:
               'TX IF = BUC LO - RF = 7100 - 6053 = 1047 MHz. The LO sits above the uplink, so the BUC outputs the lower sideband and RF = LO - IF. Adding the two instead gives 13153 MHz, which uses the wrong sign for this BUC.',
@@ -1041,6 +1053,7 @@ export const scenario8Data: ScenarioData = {
               'To give the spectrum analyzer a cleaner signal to measure while the new modem is verified',
               'To let the new modem clock synchronize to the BUC before the HPA is engaged',
             ],
+            reviewHint: 'Trace where a keyed carrier could go before its level and frequency are verified.',
             correctIndex: 0,
             explanation:
               "The HPA output is off, so nothing radiates. Loopback gives the receiver a sample of the BUC output, so you can verify the new modem configuration before anything goes to the antenna. Loopback isn't about power consumption, a cleaner measurement or clock synchronization.",
@@ -1091,6 +1104,7 @@ export const scenario8Data: ScenarioData = {
               'The antenna pointing accuracy, without transmitting to the satellite',
               'The satellite transponder response, without the customer traffic loaded',
             ],
+            reviewHint: 'Compare the turnaround points of the two test paths on the transmit chain.',
             correctIndex: 0,
             explanation:
               'BUC loopback tests the complete signal path from the modem through the BUC while keeping the HPA disengaged. That verifies the full low-power TX chain without radiating anything. The HPA stage, the antenna pointing and the satellite transponder are all outside the loop.',
@@ -1176,6 +1190,7 @@ export const scenario8Data: ScenarioData = {
               'Nothing but the noise floor - the loop carrier only shows with the LNB LO retuned to the BUC LO',
               'The AURORA-7 beacon at 1422 MHz - the loop only proves the receive side',
             ],
+            reviewHint: 'Check the center marker, carrier width and level against the loopback plan.',
             correctIndex: 0,
             explanation:
               "The loop carrier is a 24 MHz modulated carrier at 1422 MHz. TX IF 1047 MHz goes up to 6053 MHz RF through the 7100 MHz BUC LO, down 2225 MHz in the loop translator to 3828 MHz, and then to 1422 MHz IF through the normal 5250 MHz LNB LO. That's AURORA-7's TP-1 slot, where our own downlink sits once we're live, and the beacon stays at 1085 MHz. Modem 2 and the BUC are working.",
@@ -1285,6 +1300,7 @@ export const scenario8Data: ScenarioData = {
               'Receiver holding steady lock on our own carrier',
               'All of the above',
             ],
+            reviewHint: 'Verify pointing, receive lock and the customer traffic path independently.',
             correctIndex: 4,
             explanation:
               "A fully operational link shows no Dashboard warning or critical alarms, and Modem 1's fault alarm cleared when you took it out of service. It shows the antenna tracking with beacon lock (step-track for the inclined orbit) and an active TX chain (HPA enabled, BUC unmuted). It also shows the receiver holding steady lock on Modem 2's carrier, relayed back down by AURORA-7, where Modem 1's dropouts used to knock the lock off. That last one is the end-to-end proof, because our carrier went up, through the satellite and back. Every one of those conditions must be met, so the answer is all of the above.",
@@ -1319,6 +1335,7 @@ export const scenario8Data: ScenarioData = {
               'Freezing rain fade, LNB reference unlock, feed icing; fixed by feed heater, LNB power cycle, backup station',
               'Customer modem fault, program-track drift, GPSDO holdover; fixed by customer reset, step-track, GPSDO restart',
             ],
+            reviewHint: 'Compare the order of the alarms, repairs and customer confirmations in the log.',
             correctIndex: 0,
             explanation:
               "The customer's intermittent connectivity had three causes. The LNB reference unlock degraded receive quality, program-track couldn't follow AURORA-7's inclined-orbit drift, and TX Modem 1 had an intermittent hardware fault. You fixed all three without waking Dana or escalating, and the feed heater was a precaution against the rain, not part of the root cause.",

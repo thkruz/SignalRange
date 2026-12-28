@@ -290,6 +290,7 @@ export const scenario24Data: ScenarioData = {
               'Escalate to Dana first, because five tracks are more than one operator at one console can hold',
               'Consolidate everything on the healthiest station and wait out the morning until the storm has passed',
             ],
+            reviewHint: "Review each track's owner, immediate risk and next deadline.",
             correctIndex: 0,
             explanation:
               "Command is sequencing, not speed. It's the same triage discipline as any multi-fault morning, scaled up to five tracks. Before you spend a single action, know which clocks are fixed (the storm, the pass and the board note) and which trends you can still bend (the BUC heat and the customer's confidence), then sequence your attention to match. The other options react to noise, hand the problem off or retreat, and none of them orders the work.",
@@ -325,6 +326,7 @@ export const scenario24Data: ScenarioData = {
               'De-rate the ME-02 BUC first because heat can damage hardware, then the heater, then the pass if the window is open',
               "Answer James first because he's the loudest, then the heater, then the BUC, then the AURORA-7 pass at 0800",
             ],
+            reviewHint: 'Compare the time to impact with the time each intervention needs to take effect.',
             correctIndex: 0,
             explanation:
               "The storm has the nearest fixed deadline and the cheapest protection, which is one heater switch. Start it, then work the BUC trend you can bend, then stage the pass before its window. Sequence by deadline and cost, not by volume. That's why the loud caller and the customer-facing pass don't go first.",
@@ -446,6 +448,7 @@ export const scenario24Data: ScenarioData = {
               'The HPA overdriving the BUC through a shared chassis. Back the HPA off by up to 10 dB and leave the BUC gain alone',
               'Ambient heat in the Maine equipment room. Call facilities and leave the BUC gain at 33 dB until the room cools',
             ],
+            reviewHint: 'Compare the configured gain, normal operating point and direction of the temperature trend.',
             correctIndex: 0,
             explanation:
               "Pattern recognition is the payoff of experience. You diagnosed this exact signature on Vermont's BUC in February: 4.0 A at 33 dB against 3.1 A at 23 dB, on a unit with a degraded fan, and the swap never cleared procurement. The de-rate cuts the heat at the source without taking the customer down, whereas an immediate swap would cause the outage you're trying to avoid. Log that the swap is still pending.",
@@ -552,6 +555,7 @@ export const scenario24Data: ScenarioData = {
               'Current about 3.1 A and temperature already back in the 40s, because the BUC cools as fast as current drops',
               'Current about 1 A with the BUC output gone, because the de-rate muted the TM-2 carrier outright',
             ],
+            reviewHint: 'Read temperature and trend together after allowing time for a thermal response.',
             correctIndex: 0,
             explanation:
               'Current answers within seconds, but temperature lags behind the thermal mass, so the reading barely moves in a minute. What has changed is the one-minute Trend, which now shows a down arrow as the temperature heads for the mid-50s. Together with 12 dB of P1dB margin and the TM-2 carrier still locked, that tells you the de-rate is taking.',
@@ -708,6 +712,7 @@ export const scenario24Data: ScenarioData = {
               "GO with no caveat: the margin is adequate for the pass, so keep the margin and sunset detail off Marcus's plate",
               'GO with a deferred call: judge the margin during the pass, then brief Marcus mid-pass once the numbers settle',
             ],
+            reviewHint: 'Compare the current margin and its trend with the pass criteria and escalation threshold.',
             correctIndex: 0,
             explanation:
               'The link supports the pass now, so the right call is GO, and you flag the end-of-life reality too. That ties back to the sunset recommendation already with the board, the proposal to retire AURORA-7 from service. Timing matters: Marcus needs the caveat before the window, not as an excuse during it, and never mid-pass. A NO-GO would scrub a pass the link can carry, and a GO with no caveat hides the thin margin.',
@@ -747,6 +752,7 @@ export const scenario24Data: ScenarioData = {
               'Nothing until both faults are resolved, so he waits for the all-clear while the heater and the de-rate do their work',
               "A hand-off of both trunks to Dana, because customer comms sit above incident command and aren't yours to hold",
             ],
+            reviewHint: 'Check which services James owns and the update schedule agreed in the brief.',
             correctIndex: 0,
             explanation:
               'Command keeps the customer channel short and scheduled: cause, action, next update. A committed next-update time turns an escalating caller into a manageable one, because he stops calling, you keep working, and your attention stays on the tracks. A long briefing eats the time you need for those tracks, and silence keeps him calling.',
@@ -792,6 +798,7 @@ export const scenario24Data: ScenarioData = {
               "The feed is clear and the front is overhead, so the heater isn't needed and can be cycled off until ice actually starts",
               'The AGC is at max, which is the rain-fade threshold, so the margin is gone and the dish should repoint to a clearer sky',
             ],
+            reviewHint: 'Compare modem data quality and beacon margin with the pre-storm baseline.',
             correctIndex: 0,
             explanation:
               'Two things are happening, and only one is yours to stop. The heater, switched on before the front, keeps the feed clear. Ice stays at 0.0 dB, so the outage that ice would have caused never starts. The rain is real: the wet path radiates into the beam (Sky Temp climbs from about 12 K to about 32 K) and costs the AURORA-7 beacon about a dB. That leaves it near 8 dB, still above the 6.5 dB lock step-track needs. The AGC sits At Max because TM-1 is off the air and only noise and beacons are in the passband, not because of the rain, so act on the margin, not the AGC. Rain over the station is in every satellite path from VT-01, so a repoint buys nothing.',
@@ -828,6 +835,7 @@ export const scenario24Data: ScenarioData = {
               'Status only: all systems nominal, with no detail on the storm, the BUC or the pass, so there is nothing for the board to act on or worry about',
               'Staffing and cost: five tracks exceeded one operator, so a second console seat is requested and the BUC swap is deferred',
             ],
+            reviewHint: "Check the board's decision needs and separate customer impact from technical detail.",
             correctIndex: 0,
             explanation:
               'Board-level means posture and exposure, not procedure: one paragraph, without jargon. The note also does institutional work. The AURORA pass on a dying beacon reinforces the sunset case already before the board, which is the case for retiring AURORA-7. And the pending BUC swap is named as the residual risk the board controls, because procurement is theirs.',
@@ -868,6 +876,7 @@ export const scenario24Data: ScenarioData = {
               'It concludes that everything is fine, states zero outages, closes every track and leaves nothing open for the next shift',
               'It is brief enough to read in ten seconds, leads with the outcome, skips the reasoning and points to tickets for detail',
             ],
+            reviewHint: 'Trace each decision to a time, owner, supporting observation and outcome.',
             correctIndex: 0,
             explanation:
               "This is the final discipline, scaled to its largest case: the log is the work made legible. It holds the ordered board, the reasoned sequence, the outcome of each track, the customer and board comms and the open risk, so someone could pick up your shift cold and know exactly what happened and what's still open. It's the same form as a good shift log, just holding five tracks at once.",
@@ -902,6 +911,7 @@ export const scenario24Data: ScenarioData = {
               'IC closed: VT-01 storm outage averted, ME-02 BUC swapped, AURORA pass scrubbed; one outage, five tracks; residual = none',
               'IC closed: VT-01 heater on, ME-02 gain 23 dB, AURORA step-track on; crisis averted, five tracks; residual = details on request',
             ],
+            reviewHint: 'Check each track for a verified disposition and identify any follow-up ownership.',
             correctIndex: 0,
             explanation:
               "The finale entry covers five tracks, one operator, zero customer outage and one open risk named. It records the proactive heater and no ice at VT-01, and the thermal trend de-rated with no outage at ME-02. It also records the SeaLink pass called GO on an end-of-life beacon with the caveat briefed, the customers briefed per trunk, and the board note filed. That entry is the whole job, every skill held together at once and made legible for whoever comes next. The other entries hide the facts behind 'handled', report things that didn't happen, or leave the open BUC swap off the log.",

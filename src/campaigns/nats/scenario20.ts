@@ -257,6 +257,7 @@ export const scenario20Data: ScenarioData = {
               'Call Dana before touching either site, because a dual outage is beyond solo authority and the order is hers to set',
               'Hand all traffic to the healthier site first, because customers see one clean trunk and the diagnosis can wait',
             ],
+            reviewHint: 'Review immediate risks at both sites and what can be started while you work elsewhere.',
             correctIndex: 0,
             explanation:
               'This is the cascade rule scaled up to two sites: triage before you act. Thirty seconds spent reading both boards gives you the order that costs the customers least, while fixing the first board you see could leave the worse fault waiting.',
@@ -323,6 +324,7 @@ export const scenario20Data: ScenarioData = {
               'The antenna drive is frozen, because the axes stalled when the front hit',
               'The LNB has failed in the cold, because its noise figure collapsed with the temperature',
             ],
+            reviewHint: 'Compare precipitation and feed temperature with the heater indication.',
             correctIndex: 0,
             explanation:
               "Weather isn't a fault, but being unprepared for forecast weather is. The standing station discipline is to turn the heater on before the front, and the previous shift missed it, so the recovery now costs minutes instead of nothing.",
@@ -416,6 +418,7 @@ export const scenario20Data: ScenarioData = {
               'One fault: the output stage overheated first, so gain drifted up (overdrive) and stayed hot (thermal)',
               "No fault: a failed sensor board reports both, because an HPA can't be near compression (P1dB) and hot at once",
             ],
+            reviewHint: "Check the amplifier's operating point and temperature against its normal load.",
             correctIndex: 0,
             explanation:
               'This is the thermal-anomaly lesson again: trace the symptoms back to the single input that explains them all. Back-off is the input, and heat and IMD are the outputs. At 1 dB back-off the HPA is near compression (P1dB, 60 dBm) and puts out 59 dBm (794 W) instead of 50 dBm (100 W) at 10 dB, and the IM3 (2-tone) readout sits near -25 dBc instead of -43. Fix the back-off and both symptoms clear.',
@@ -449,6 +452,7 @@ export const scenario20Data: ScenarioData = {
               'Assume an attack and isolate both stations: disconnect the network links, hold the uplinks down and wait for a security review',
               'Park it and finish the fixes, because attribution is above the operator level and the question goes to Dana with the report',
             ],
+            reviewHint: 'Distinguish shared timing from evidence of a shared cause.',
             correctIndex: 0,
             explanation:
               "Simultaneity is what coordinated interference would look like, and it's also what an ordinary Friday in March looks like. The right posture is neither paranoia nor dismissal: keep the question open for as long as the evidence takes. Answer it with evidence after the fixes, not with a shrug before them.",
@@ -482,6 +486,7 @@ export const scenario20Data: ScenarioData = {
               "VT comes first alphabetically by station ID, and ME's fault is no bigger than VT's, so the order was arbitrary",
               "VT's ice is the customer-visible fault, and ME's HPA was still passing traffic, so it could have waited for Dana",
             ],
+            reviewHint: 'Compare the time each remedy takes to work and how much operator attention it needs.',
             correctIndex: 0,
             explanation:
               "Triage is clock management: start what runs unattended, then give your full attention to what needs it. The few seconds you spent at VT bought minutes of parallel recovery. ME's fault is also predictable to fix, because restoring the back-off clears both symptoms, which is why it gets your full attention right after.",
@@ -605,6 +610,7 @@ export const scenario20Data: ScenarioData = {
               'It falls only after a power cycle, because the BUC and HPA share a sensor bus and both must restart',
               'It stays high for 24 hours, because the thermal protection runs a cooldown timer that has to expire first',
             ],
+            reviewHint: "Consider the amplifier's thermal inertia after a change in operating point.",
             correctIndex: 0,
             explanation:
               "This confirms the diagnosis was right: one input (back-off), two symptoms, and both are gone. The temperature falls along with the dissipation that caused it, toward about 44°C over a few minutes (the time constant is 2 minutes). If it had stayed high, the single-fault story would be wrong and you'd start looking for a second fault.",
@@ -773,6 +779,7 @@ export const scenario20Data: ScenarioData = {
               'Our carriers missing at both sites, with only the noise floor across the passband, so the satellites have stopped relaying',
               'Our carrier at ME-02 only, with the VT-01 passband empty under the ice, so the rule-out can only cover Maine for now',
             ],
+            reviewHint: 'Review the shape of each carrier and any unexpected features in the surrounding spectrum.',
             correctIndex: 0,
             explanation:
               "Two clean passbands, each holding exactly the carrier the plan says should be there. A jammer or a rogue uplink shows up as energy the plan can't explain, and there was none. That line goes into the rule-out next to the storm radar and the back-off history.",
@@ -806,6 +813,7 @@ export const scenario20Data: ScenarioData = {
               'A precautionary handover to Maine: the heater only slows the ice, so move TM-1 to ME-02 until the front clears',
               'More LNB gain: the heater holds but margin sags, so step the gain up to cover the loss until the front clears',
             ],
+            reviewHint: 'Check which protections the continuing weather still requires.',
             correctIndex: 0,
             explanation:
               'The rain-fade lesson holds: with the right protections running, weather is something you monitor, not something you fight. The failure this morning was a cold heater, not a strong storm.',
@@ -843,6 +851,7 @@ export const scenario20Data: ScenarioData = {
               "Both trunks are up. The full incident report is attached (14 pages, conclusions on page 11), so call back after you've read it",
               "Both trunks are up. Vermont was storm icing (heater on), Maine was an amplifier fault (fixed), and we're still investigating, with an update in 24 hours",
             ],
+            reviewHint: 'Separate the service status at each site from the remaining risks and next update.',
             correctIndex: 0,
             explanation:
               'A good callback gives the cause, the action and the status for each site, then answers the question he actually asked and shows the reasoning. Showing the reasoning is what makes "coincidence" a finding instead of a hope. A bare "nothing to worry about" gives him nothing to take to his board, a 14-page attachment isn\'t an answer, and "still investigating" after the rule-out is done leaves him worried for nothing.',
@@ -876,6 +885,7 @@ export const scenario20Data: ScenarioData = {
               'VT is a rural teleport with no strategic customer, and ME carries the same traffic, so nobody targets either and the question closes itself',
               "VT and ME failed within minutes of each other (0712 at both), and simultaneity needs a federal investigation that the operator can't close",
             ],
+            reviewHint: 'Compare the two local fault histories with the independent spectrum checks.',
             correctIndex: 0,
             explanation:
               'Each cause independently explains its own site, the fixes behaved as predicted, and the spectra are clean. Document it every time it\'s coincidence, because that record is what makes you credible the day it isn\'t. "Fixed" alone proves nothing, and "nobody would bother" isn\'t evidence.',
@@ -909,6 +919,7 @@ export const scenario20Data: ScenarioData = {
               'Dual degradation 0712: VT-01 icing (heater on, melted) | ME-02 HPA back-off 1 dB (10 dB restored); causes independent; further details on request from the shift lead',
               'Dual degradation 0712: VT-01 icing (storm, heater on) | ME-02 HPA fault (fixed); both stations had problems and both were fixed; incident closed, no follow-up needed',
             ],
+            reviewHint: 'Reconstruct the order of actions at both sites and the evidence behind your assessment.',
             correctIndex: 0,
             explanation:
               "This entry has the start time, both causes, both fixes, the rule-out (causes independent) and the process fix (heater on the shift-change checklist), so the next shift can't inherit the same failure. The others leave out a cause, push the details somewhere else or drop the process fix. When you write the full entry later, add the fix times from the Ops Log, the clean sweeps of both spectra and the customer notifications.",

@@ -214,6 +214,7 @@ export const scenario10Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Ready to take the SeaLink high-throughput pass on AURORA-7?',
             options: ['Yes - link is up on program-track. Switching to pass configuration.'],
+            reviewHint: "Review the booked interval and SeaLink's service requirements.",
             correctIndex: 0,
             explanation: 'The window opens at 10:00 and the customer is already on the line, so get the station into pass configuration first.',
             pointPenalty: 0,
@@ -277,6 +278,7 @@ export const scenario10Data: ScenarioData = {
               'HPA output fault - TX alarm, uplink down on AURORA-7',
               'GPSDO holdover - timing alarm, link at risk on AURORA-7',
             ],
+            reviewHint: 'Check the active alarms before making any changes to the station.',
             correctIndex: 0,
             explanation:
               "The board shows nothing above informational, so the link is healthy and it's safe to push it harder for the customer window. Any of the other three would appear as a warning or critical alarm, and none is showing.",
@@ -310,6 +312,7 @@ export const scenario10Data: ScenarioData = {
               'Program-track is only certified for the TIDEMARK birds - step-track is the approved mode for AURORA-7',
               'The SeaLink contract requires step-track for every window - orbit type does not enter into the decision',
             ],
+            reviewHint: "Compare the satellite's motion during the booking with the antenna beamwidth.",
             correctIndex: 0,
             explanation:
               'Program-track steers the dish along the ephemeris, which is the predicted orbit. On a long pass the figure-8 drift of an inclined bird bleeds away C/N. Step-track keeps nudging the dish to hold the beacon at its peak, which is what a sustained pass needs. The other options give reasons that have nothing to do with how the orbit moves.',
@@ -427,6 +430,7 @@ export const scenario10Data: ScenarioData = {
               'Antenna beacon lock + step-track holding + C/N at peak on the analyzer',
               'Modem temperature inside spec + fans nominal + no hardware alarms shown',
             ],
+            reviewHint: 'Check the payload counters as well as carrier and frame lock.',
             correctIndex: 0,
             explanation:
               "Beacon lock and C/N only prove the RF path. Frame sync, CRC and FEC with no uncorrectable errors show that the data itself is arriving intact, and that's the layer the customer cares about.",
@@ -506,6 +510,7 @@ export const scenario10Data: ScenarioData = {
               'Too aggressive - raise backoff to 15 dB before the pass so the amp has room for the long window',
               'Irrelevant - only the HPA output power number matters and backoff is a bench setting for the crew',
             ],
+            reviewHint: 'Compare the measured customer margin with the minimum required for the full window.',
             correctIndex: 0,
             explanation:
               '10 dB is a quiet-shift default, which gives 50 dBm (100 W). Tightening to 6 dB gives 54 dBm (251 W), which is 4 dB more EIRP for a customer expecting sustained margin, as long as the amp stays linear.',
@@ -586,6 +591,7 @@ export const scenario10Data: ScenarioData = {
               'Lower backoff cools the amp because the gain is lower - monitor the HPA temperature across the window',
               'EIRP and IMD are independent at 6 dB backoff - monitor the C/N on the return path across the window',
             ],
+            reviewHint: "Check the amplifier's operating point and trend under sustained load.",
             correctIndex: 0,
             explanation:
               "Closer to saturation means more IMD, the distortion products the amp creates when it's pushed hard. Third-order products get about 2 dB worse for every dB of backoff given up, so going from 10 dB to 6 dB takes the IM3 (2-tone) readout from about -43 to -35 dBc. That spends a small amount of linearity for a meaningful EIRP gain, and the thing to watch is overdrive, which starts below 3 dB of backoff.",
@@ -741,6 +747,7 @@ export const scenario10Data: ScenarioData = {
               'AURORA-7 pass complete - program-track held throughout, C/N margin sustained, no overdrive events, HPA left at 6 dB',
               'AURORA-7 pass complete - step-track held throughout, C/N margin sustained, one brief overdrive event, HPA returned to 10 dB',
             ],
+            reviewHint: 'Compare the service limits with the measurements taken throughout the pass.',
             correctIndex: 0,
             explanation:
               "That's a clean delivery: step-track held, margin sustained, no overdrive, and the amp back at its resting 10 dB. The other lines either contradict what happened during the pass or leave the HPA at 6 dB.",
@@ -781,6 +788,7 @@ export const scenario10Data: ScenarioData = {
               'SeaLink pass on AURORA-7 deferred - step-track engaged, HPA 6 dB backoff staged for the window. Link not ready, customer notified.',
               'SeaLink pass on AURORA-7 - step-track, HPA 6 dB backoff for the window and left there. Overdrive event, customer notified.',
             ],
+            reviewHint: 'Check the window times, changes made, customer outcome and final amplifier setting.',
             correctIndex: 0,
             explanation:
               'A good entry records what changed (the backoff), what was sustained (the margin) and what was restored (the resting state), so the next operator picks up with full context.',

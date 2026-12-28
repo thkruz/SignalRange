@@ -188,6 +188,7 @@ export const scenario9Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Have you reviewed the shift brief and are you ready to begin morning rounds?',
             options: ['Yes, brief reviewed. Starting rounds.'],
+            reviewHint: 'Check which stations, carriers and follow-up checks are on the rounds sheet.',
             correctIndex: 0,
             explanation: 'Thanks. The shift clock has started, and you have three birds on your list today: TIDEMARK-1, TIDEMARK-2 and TIDEMARK-3.',
             pointPenalty: 0,
@@ -251,6 +252,7 @@ export const scenario9Data: ScenarioData = {
               'An LNB reference-unlock alarm on the RX chain',
               'An HPA output-fault alarm on the transmit path',
             ],
+            reviewHint: 'Read the active alarm counts with Vermont selected.',
             correctIndex: 0,
             explanation:
               'The Dashboard shows nothing above informational on the primary station, so there are no warning or critical alarms to chase. Next you check the timing reference.',
@@ -297,6 +299,7 @@ export const scenario9Data: ScenarioData = {
               'External reference in holdover, oscillator free-running on last correction',
               '1 PPS output present but the 10 MHz output is still warming up',
             ],
+            reviewHint: 'Check the reference source and lock status on GPS Timing.',
             correctIndex: 0,
             explanation:
               'A locked GPSDO means the 10 MHz reference is stable, so the receive and transmit chains can trust their frequencies. The other options all describe states short of lock: still acquiring satellites, holding over without GPS, or still warming up.',
@@ -356,6 +359,7 @@ export const scenario9Data: ScenarioData = {
               '8 to 9 dB - just above the service minimum',
               'No C/N reading - the modem is not locked',
             ],
+            reviewHint: "Read the active modem's C/N on RX Analysis with Vermont selected.",
             correctIndex: 0,
             // Ledger: VT-01's own TP-1 carrier, 13.1 dB at shift start
             explanation:
@@ -407,6 +411,7 @@ export const scenario9Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What output power does the VT-01 HPA panel show?',
             options: ['About 50 dBm (100 W)', 'About 60 dBm (1 kW)', 'About 40 dBm (10 W)', 'About 57 dBm (500 W)'],
+            reviewHint: 'Read the amplifier output field and check the units beside it.',
             correctIndex: 0,
             explanation:
               "The BUC supplies 16 dBm, the pad takes 20 dB, and the HPA adds 54 dB, which gives 50 dBm, or 100 W. That's 10 dB under the amplifier's 1 kW P1dB, its 1 dB compression point.",
@@ -449,6 +454,7 @@ export const scenario9Data: ScenarioData = {
               'Customer requested setting - low power for a light traffic load',
               'Output stage saturation - the amplifier is clipping at its peak',
             ],
+            reviewHint: "Compare the operating point with the amplifier's saturation level.",
             correctIndex: 0,
             explanation:
               "Backoff is deliberate headroom. Running 10 dB under P1dB means 50 dBm (100 W) from a 1 kW amplifier, with the IM3 (2-tone) readout around -43 dBc. It isn't a fault, a customer setting or saturation, which is what the other three options claim.",
@@ -513,6 +519,7 @@ export const scenario9Data: ScenarioData = {
               'A GPSDO holdover alarm on the timing chain',
               'An LNB over-temperature alarm on the RX chain',
             ],
+            reviewHint: 'Check the alarm counts again after switching to Maine.',
             correctIndex: 0,
             explanation: 'The Maine Dashboard shows nothing above informational, so there are no warning or critical alarms. Catherine has the station in good shape.',
             pointPenalty: 5,
@@ -613,6 +620,7 @@ export const scenario9Data: ScenarioData = {
               'Program-track moves the dish less - fewer motor cycles; saves the drive on a long shift',
               'TIDEMARK-2 is in an inclined orbit - figure-8 drift is predictable; program-track follows it',
             ],
+            reviewHint: "Compare the satellite's current orbit with the pointing data available to the ACU.",
             correctIndex: 0,
             explanation:
               "For a healthy GEO bird with a good TLE (the orbital element set), program-track is the right default, because the satellite holds station and the dish doesn't need to hunt for the beacon. Save step-track for inclined birds like AURORA-7.",
@@ -655,6 +663,7 @@ export const scenario9Data: ScenarioData = {
               'Beacon lock + antenna on peak + program-track holding (RF path proven, data follows)',
               'Modem temperature in range + fans nominal + no hardware alarms (healthy unit, clean data)',
             ],
+            reviewHint: 'Read frame status, error correction and CRC counters together over several frames.',
             correctIndex: 0,
             explanation:
               "Beacon lock only proves the RF path. Frame sync, CRC and FEC are checks on the data itself, so they're what prove the data path. The other options are RF or hardware evidence, which can't tell you whether the data is arriving intact.",
@@ -816,6 +825,7 @@ export const scenario9Data: ScenarioData = {
               'Only the LNB LO is correct (5250 - 4172 = 1078 works whether or not the dish is on TM-3)',
               'Nothing about the chain (any noise spike near 1078 would look the same on a 5250 LO)',
             ],
+            reviewHint: 'Trace the signal from the selected target through the receive oscillator to the analyzer.',
             correctIndex: 0,
             explanation:
               'Both have to be right. If the dish is off TIDEMARK-3 you see no beacon at all, and if the LO is wrong the beacon shows up at a different IF. Seeing it at exactly 1078 MHz means the pointing and the LO are both correct.',
@@ -917,6 +927,7 @@ export const scenario9Data: ScenarioData = {
               'TIDEMARK-1 healthy, TIDEMARK-2 not yet checked, TIDEMARK-3 beacon verified - round open',
               'TIDEMARK-1 healthy, TIDEMARK-2 healthy, TIDEMARK-3 not yet verified - spot-check deferred',
             ],
+            reviewHint: 'Review both stations and the result of the temporary pointing check.',
             correctIndex: 0,
             explanation:
               'All three birds checked out: TIDEMARK-1 and TIDEMARK-2 were healthy and the TIDEMARK-3 beacon was verified. Each of the other lines describes a bird that was degraded, unchecked or deferred, and none of that happened.',
@@ -959,6 +970,7 @@ export const scenario9Data: ScenarioData = {
               'Morning rounds complete. VT-01/TM-1 and ME-02/TM-2 checked, TM-3 beacon verified. Trouble ticket opened for the two alarms VT-01 raised during the check.',
               'Morning rounds complete. VT-01 repointed to TM-3 for the spot-check while TM-1 customer traffic dropped for the duration. TM-3 beacon verified. No anomalies.',
             ],
+            reviewHint: 'Check the log against the rounds sheet, including the final target and transmit state.',
             correctIndex: 0,
             explanation:
               'Routine work gets logged routinely: what you checked, what the TM-3 check needed (TM-1 on the sister teleport meanwhile) and that nothing was found. The two VT-01 alarms, AGC on noise only and Carrier lock lost, were the expected result of the TX inhibit and cleared once VT-01 took TM-1 back. They belong in the log line rather than a trouble ticket. The Operations Log stamps the station clock on the entry for you, so the next operator picks up with full context.',

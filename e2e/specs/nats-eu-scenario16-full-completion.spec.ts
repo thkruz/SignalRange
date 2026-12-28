@@ -177,9 +177,6 @@ test.describe('nats-eu Scenario 16 Full Completion', () => {
   });
 
   test('[chain-up-for-the-command] brings the Galway chain up in order', async () => {
-    // Galway starts unmuted. Establish the muted path before applying drive.
-    await missionControl.selectTab('tx-chain');
-    await setSwitch(page, '#buc-mute', true);
     await setTxModemOnAir(page, missionControl);
     await setSwitch(page, '#buc-mute', false);
     await enableHpa(page, missionControl);

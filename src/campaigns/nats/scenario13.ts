@@ -172,6 +172,7 @@ export const scenario13Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "You've reviewed the brief. Are you ready to assess the BUC trend?",
             options: ['Yes - moving to VT-01 to read the equipment.'],
+            reviewHint: 'Review the operating limits and service commitments in the brief.',
             correctIndex: 0,
             explanation: "The shift clock is running. This is a pre-alarm trend, so there's no time pressure, but there's no reason to dawdle either.",
             pointPenalty: 0,
@@ -235,6 +236,7 @@ export const scenario13Data: ScenarioData = {
               'No relevance - the 70°C trip point is fixed and the slope does not change it',
               'Threshold raised - the maintenance crew moved the trip point, so ignore the reading',
             ],
+            reviewHint: 'Compare the distance to the trip threshold with the rate of temperature change.',
             correctIndex: 0,
             explanation:
               "A pre-alarm trend is the best time to act, because acting at the alarm means you're already late. The BUC cooling-fault warning on the board (fan/heatsink degraded) is a maintenance flag, not the trip.",
@@ -292,6 +294,7 @@ export const scenario13Data: ScenarioData = {
               'Never - thermal trends always self-stabilize before trip',
               'In a few seconds - the slope accelerates exponentially',
             ],
+            reviewHint: 'Divide the remaining temperature margin by the measured rise per minute.',
             correctIndex: 0,
             explanation:
               "That's a straight-line extrapolation: about 8°C of headroom at about +0.3°C/min is roughly half an hour. The slope has been easing, though: the 10 min ago readout shows about 57°C, from when the BUC was climbing nearer 0.8°C/min. So half an hour is the worst case, not a forecast. The unit may level off short of the trip, or it may not, and either way there's time for a deliberate response.",
@@ -325,6 +328,7 @@ export const scenario13Data: ScenarioData = {
               'Current is unrelated to thermal state - the heat source is elsewhere, so check LNB telemetry instead',
               'BUC is in over-current shutdown - 4.0 A is past the protection limit and the output is off',
             ],
+            reviewHint: 'Compare the measured current with the expected draw at the specified gain.',
             correctIndex: 0,
             explanation: "Heat in an amplifier comes from electrical power that doesn't leave as RF. Higher current and higher temperature are one story, not two.",
             pointPenalty: 5,
@@ -370,6 +374,7 @@ export const scenario13Data: ScenarioData = {
               'Beacon gone from the analyzer, RX modem locked at about 14 dB - the antenna has drifted off TIDEMARK-1',
               'Beacon steady, RX modem locked at about 3 dB C/N - the link is one fade away from dropping',
             ],
+            reviewHint: 'Check carrier quality and modem lock separately from the transmitter alarms.',
             correctIndex: 0,
             explanation:
               "The beacon is where it always is, and your own carrier comes back through TIDEMARK-1 locked at about 14 dB C/N, nearly 10 dB above what QPSK 3/4 needs. Nothing on the receive side moved, so the trend is a transmit-chain story and the customer isn't feeling it.",
@@ -403,6 +408,7 @@ export const scenario13Data: ScenarioData = {
               'Customer SLA metrics, carrier C/N, modem lock - the equipment state is not what the log is for',
               'A dashboard screenshot at 62°C plus the 70°C trip point - one picture captures the whole state at once',
             ],
+            reviewHint: 'Identify the baseline readings and timing a later shift would need to calculate the slope.',
             correctIndex: 0,
             explanation:
               "A trend record is only useful if someone else can replay it, so capture the inputs and not just the outputs. Temperature and time alone can't show why the BUC heated up.",
@@ -441,6 +447,7 @@ export const scenario13Data: ScenarioData = {
               'HPA is overdriven at 8 dB backoff - it is bleeding heat backward into the BUC through the drive path',
               'Ambient temperature in the equipment room is rising - the gain setting is a coincidence, not the cause',
             ],
+            reviewHint: 'Compare the electrical load and the available cooling with normal settings.',
             correctIndex: 0,
             explanation:
               'Two causes stack. At 33 dB the BUC draws 4.0 A against 3.1 A at 23 dB, and with a healthy fan that alone would settle in the mid-50s. The degraded fan pushes the same dissipation toward the mid-60s. The gain is the cause you can remove live, and the fan is why the swap ticket still matters.',
@@ -474,6 +481,7 @@ export const scenario13Data: ScenarioData = {
               'Mute and switch - move traffic to the backup modem chain now, let the BUC cool with no drive on it',
               'Hold and monitor - 8°C of headroom is enough, thermal trends usually flatten before the trip point',
             ],
+            reviewHint: 'Check which intervention reduces the measured load while preserving service.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
@@ -508,6 +516,7 @@ export const scenario13Data: ScenarioData = {
               'Lower BUC gain to 0 dB in one step, ramp back up to 23 dB, verify carrier, then watch the temperature curve',
               'Open the swap ticket first, hold the gain at 33 dB, change gain only on the new module, then watch the curve',
             ],
+            reviewHint: 'Review the safe order for changing gain and verifying the path before restoring drive.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
@@ -597,6 +606,7 @@ export const scenario13Data: ScenarioData = {
               'BUC output about 16 dBm, P1dB margin about 12 dB; HPA output down to 42 dBm at 18 dB back-off - the customer lost 10 dB',
               'BUC output about 16 dBm, P1dB margin about 12 dB; HPA in OVERDRIVE - the ALC is at its gain limit',
             ],
+            reviewHint: 'Read back the applied settings and live outputs on both TX panels.',
             correctIndex: 0,
             explanation:
               "The BUC dropped 10 dB, from about 2 dB under its P1dB to about 12 dB under it, so there's no saturation risk and 10 dB less to dissipate. The HPA's ALC raised its own gain by the same 10 dB, so its output, back-off and IM3 didn't move. The customer EIRP is unchanged.",
@@ -646,6 +656,7 @@ export const scenario13Data: ScenarioData = {
               'Check the setpoint: gain reads 23 dB and HPA output is unchanged, so no thermal verification is needed beyond that',
               'Mute and re-measure: carrier off for a minute, cold-start temperature recorded, then unmute and compare readings',
             ],
+            reviewHint: 'Compare successive temperature readings and check that customer service still holds.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
@@ -684,6 +695,7 @@ export const scenario13Data: ScenarioData = {
               'Full RF front end replacement (BUC, HPA, LNB), current temperature reading, request for the earliest available window',
               'Trend record (10-min curve), note that de-rate resolved it, no swap needed - close the ticket once the temperature settles',
             ],
+            reviewHint: 'Separate the observed degradation and temporary mitigation from the permanent work requested.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
@@ -725,6 +737,7 @@ export const scenario13Data: ScenarioData = {
               'No active alarms, BUC swapped on-shift, customer briefly down during the swap, maintenance ticket closed',
               'No active alarms, BUC gain unchanged at 33 dB, carrier nominal, hold and monitor still in effect for next shift',
             ],
+            reviewHint: 'Check active alarms, traffic status and the remaining thermal trend.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation:
@@ -759,6 +772,7 @@ export const scenario13Data: ScenarioData = {
               '1003 - VT-01 BUC thermal trend (57->62°C over 10 min) noted. Hold and monitor, no action taken, next shift to reassess, carrier nominal.',
               '1003 - VT-01 BUC thermal trend (57->62°C over 10 min) addressed by on-shift BUC swap. Customer briefly down, ticket closed, carrier restored.',
             ],
+            reviewHint: 'Compare the initial readings, intervention, verified result and follow-up work.',
             correctIndex: 0,
             preserveOptionOrder: true,
             explanation: 'A good entry records the trend, the action, the evidence that it worked and the open ticket, all in one line. The other entries get one of those wrong.',

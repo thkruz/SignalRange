@@ -328,6 +328,7 @@ export const scenario18Data: ScenarioData = {
               'Hand TIDEMARK-2 traffic to VT-01 before the drift grows - the vehicle is theirs, the customer is mine',
               'Work with Halifax to command the satellite back to its slot - the burn plan is theirs, the uplink is mine',
             ],
+            reviewHint: 'Review the division of responsibility between ground operations and spacecraft control.',
             correctIndex: 0,
             explanation:
               'Knowing your role is the first decision in a vehicle anomaly. Halifax flies the spacecraft, and the ground station keeps the antenna on it, so your job is the link and the observations. Diagnosing the fault, commanding the satellite or moving traffic belongs to Halifax or to Dana.',
@@ -392,6 +393,7 @@ export const scenario18Data: ScenarioData = {
               'A stale dashboard - the link margin figure is minutes old, so a refresh will bring it back in line with the board',
               'Rain fade over Maine - weather degrades the link while every indicator stays green, so check the rain sensor',
             ],
+            reviewHint: 'Compare the service quality reading with the equipment health indicators.',
             correctIndex: 0,
             explanation:
               "Healthy equipment and a sick link mean you look up, not down. The equipment is green, so the cause is above the station, which matches Halifax's report. A hidden fault, a stale dashboard or rain fade would each leave some other sign, and none of them fits a vehicle that has already been reported drifting.",
@@ -425,6 +427,7 @@ export const scenario18Data: ScenarioData = {
               'Longitude drift - the bird slides along the GEO arc toward the TIDEMARK-1 slot within days, and the ephemeris azimuth goes wrong first',
               'Nothing observable from Maine - inclination only matters for collision avoidance, and the ephemeris stays valid for months',
             ],
+            reviewHint: 'Sketch the apparent motion over a day using the reported orbital inclination.',
             correctIndex: 0,
             explanation:
               "Inclination is the tilt of the orbit, and north-south burns are what control it. A burn meant to trim a few hundredths of a degree that runs long leaves the orbit tilted, so the satellite crosses the equator twice a day and swings about ±1.3° north and south of its slot. That's a daily figure-8, and the east-west part of the 8 is tiny at this inclination. The burn set its size, and only another burn changes it. AURORA-7 built up inclination slowly, only 0.8-0.9° a year with no burns at all, but TIDEMARK-2 got there in one bad burn this morning.",
@@ -465,6 +468,7 @@ export const scenario18Data: ScenarioData = {
               "The ACU encoder is slipping - the dish isn't where it reports, and the gap between commanded and actual pointing costs pattern loss",
               'Cross-pol interference from a neighboring satellite - pointing is fine, and the wander is its carrier beating against our beacon C/N',
             ],
+            reviewHint: 'Check the age of the pointing data and how the ACU calculates target error.',
             correctIndex: 0,
             explanation:
               'A 9-meter C-band dish has a beamwidth of roughly half a degree, so a few tenths of a degree of ephemeris error puts the bird on the shoulder of the beam, present but degraded. At 0.4 deg off, the beacon loses about 6 dB. Program-track LOCKED only means the dish is where the ephemeris said it should be, not where the satellite is.',
@@ -500,6 +504,7 @@ export const scenario18Data: ScenarioData = {
               'Fine with more gain - a few dB of LNB gain covers the pattern loss, and the strategy holds until Halifax publishes a fix',
               'Self-correcting - program-track refines its ephemeris from the beacon as the gap grows, and converges before Halifax publishes a fix',
             ],
+            reviewHint: 'Compare the time to drift one remaining beamwidth fraction with the expected update time.',
             correctIndex: 0,
             explanation:
               "Pointing loss grows with the square of the error, about 12 x (gap / beamwidth)² dB. At 0.4° the loss is ~6 dB, which is what the ACU shows: beacon 28 dB, carrier still locked. At 0.6° an hour the gap reaches about one beamwidth (~0.55-0.6°) in about twenty minutes, the loss would climb to ~10-12 dB and the carrier would fall out of lock. By 1.3° it's tens of dB and the bird is off the beam entirely. The ephemeris knows nothing about the burn, so program-track keeps pointing at the old slot while the gap opens. No gain knob recovers pointing loss, because the LNB lifts the noise along with the signal, so the fix is to track the satellite itself. That's what the beacon is for.",
@@ -626,6 +631,7 @@ export const scenario18Data: ScenarioData = {
               'It is not worse; a human reads the C/N faster than the loop steps - nudges every few minutes stay inside the beamwidth all day',
               'Manual pointing loads the drive motors; the ACU logs every nudge - a stalled axis is the risk, and a stall drops the beacon entirely',
             ],
+            reviewHint: 'Compare correction intervals and the feedback available to the operator and the controller.',
             correctIndex: 0,
             explanation:
               "Step-track corrects continuously against the measured beacon, while a human nudging every few minutes lets pointing error build up between corrections, and fatigue guarantees a missed one. If the automation really does die, you'll fly manual because you must. Choosing manual while the loop works means worse performance at higher risk.",
@@ -706,6 +712,7 @@ export const scenario18Data: ScenarioData = {
               'Timestamped BUC and HPA temperatures - the uplink chain is loading against the drift, so its thermal trace tracks the range change',
               'Timestamped spectrum analyzer screenshots - the beacon level is tracking the excursion, so its amplitude trace maps the figure-8',
             ],
+            reviewHint: 'Consider which time-stamped readings would let Halifax reconstruct the actual pointing path.',
             correctIndex: 0,
             explanation:
               'When step-track follows the beacon, the antenna becomes a tracking instrument, because its az/el trace records where the satellite really was at each moment. Halifax can fit that trace against their dynamics model, and ground stations have refined orbits this way for decades. The other datasets describe how your equipment or the carrier is doing, not where the satellite is.',
@@ -739,6 +746,7 @@ export const scenario18Data: ScenarioData = {
               'Severe impact; service at risk under step-track. Elevated risk while the anomaly is open; recommend customers migrate to TIDEMARK-1 before margin is lost',
               'Impact unknown; service nominal under step-track for now. Assessment deferred until Halifax closes the anomaly; no decision points set on the ground side',
             ],
+            reviewHint: 'Separate the current service state from the quality customers experienced earlier.',
             correctIndex: 0,
             explanation:
               "The honest posture is green today, amber risk, and named tripwires. Say what you know and label what you're watching, because every board-level report you write gets graded on exactly that. Reporting normal risk hides an open anomaly, and calling it severe sends customers away from a link that's working.",
@@ -772,6 +780,7 @@ export const scenario18Data: ScenarioData = {
               'Each hourly mark automatically, every step-track correction logged, or any time the pointing history is sent to Halifax',
               'Nothing on the ground side - the operator owns the link, the pointing feed, and the incident from open to close',
             ],
+            reviewHint: 'Check which decisions require authority beyond station pointing and service monitoring.',
             correctIndex: 0,
             explanation:
               "You own the link while the link is holdable, so the tripwires are anything that makes holding it impossible or unwise. Once the question becomes 'should this traffic move?' or 'should this bird carry traffic at all?', that's supervision and spacecraft authority, with your data underneath it.",
@@ -805,6 +814,7 @@ export const scenario18Data: ScenarioData = {
               'TM-2 vehicle anomaly (Halifax ref): N-S burn overran, ~1.3° inclination, ephemeris stale. ME-02 step-track for the burn window only, carrier recovered, no impact. Returned to program-track. Anomaly CLOSED.',
               'TM-2 vehicle anomaly (Halifax ref): thruster degradation under investigation. ME-02 carrier nominal, no impact. Halifax holds all detail and next steps. Anomaly OPEN, no ground actions.',
             ],
+            reviewHint: 'Review the tracking workaround, measured service impact and outstanding spacecraft actions.',
             correctIndex: 0,
             explanation:
               "The correct entry marks the anomaly OPEN, because the vehicle problem isn't fixed, and records what was done and what went to Halifax. The wrong ones close the anomaly early, blame the wrong party, or claim Halifax holds everything and the ground has no actions. The next operator inherits a healthy link inside an unresolved anomaly, and the log has to make both halves of that true.",

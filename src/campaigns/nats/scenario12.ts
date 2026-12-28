@@ -272,6 +272,7 @@ export const scenario12Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The maintenance is complete, the antenna is stowed and ME-02 is holding TM-1. Are you ready to bring VT-01 back?',
             options: ['Confirmed. Beginning restoration.'],
+            reviewHint: 'Check the maintenance release and current traffic owner in the handover notes.',
             correctIndex: 0,
             explanation: 'The restoration timer starts now. Procedural cleanliness is the grade today, so take each step in order.',
             pointPenalty: 0,
@@ -335,6 +336,7 @@ export const scenario12Data: ScenarioData = {
               'Antenna stowed, RF chain hot, modem standby',
               'Antenna stowed, all equipment powered down, GPSDO included',
             ],
+            reviewHint: 'Compare the Vermont indicators with the safe state recorded at crew handover.',
             correctIndex: 0,
             explanation:
               "You parked the dish at the maintenance position (5°) for the crew, and on sign-out they stowed it at 90° under the post-work procedure. A stowed antenna, a cold RF chain and a GPSDO still running for timing continuity is the state you should get back. Anything else means somebody touched something they shouldn't have.",
@@ -502,6 +504,7 @@ export const scenario12Data: ScenarioData = {
               '8 to 9 dB - just under the 10 dB return margin',
               'No C/N reading - the modem is not locked',
             ],
+            reviewHint: 'Read C/N on the Vermont modem tuned to the returning service.',
             correctIndex: 0,
             // Ledger: ME-02's own TP-1 carrier reads 12.4 dB; VT-01, the same
             // dish class a few hundred km away, sees the same within a few tenths
@@ -590,6 +593,7 @@ export const scenario12Data: ScenarioData = {
               'HPA backoff is at 10 dB, left over from maintenance; operating value is 0 dB',
               'Nothing is out of spec; gain, LO and backoff all match the operating baseline',
             ],
+            reviewHint: 'Compare each TX panel setting with the normal operating values on the work order.',
             correctIndex: 0,
             explanation:
               // nats-r3-s12-F1: BUC model (Rapp s = 2, P1dB 28 dBm, Psat ~30.2 dBm):
@@ -739,6 +743,7 @@ export const scenario12Data: ScenarioData = {
               'Radiating into a muted BUC wastes HPA hours, so the handover brings RF up only once the customer confirms',
               "The HPA isn't re-certified after the gasket work, so the handover carries the sign-off that unlocks its output",
             ],
+            reviewHint: 'Consider what the customer would receive if both sites transmitted the carrier at once.',
             correctIndex: 0,
             explanation:
               'The satellite must never see two carriers fighting over one transponder, which is the same rule that protected the hand-off to Maine. So you stage the chain cold, and then the transfer stands Maine down and brings Vermont up in a single swap.',
@@ -796,6 +801,7 @@ export const scenario12Data: ScenarioData = {
               'Antenna pointed at TM-1 + program-track holding + TX chain off (modem off, BUC off, HPA off until transfer)',
               'Beacon lock + RX modem lock with C/N margin + loopback test passed (modem on, BUC in loopback, HPA disabled)',
             ],
+            reviewHint: 'Compare receive quality, equipment readiness and traffic ownership with the transfer procedure.',
             correctIndex: 0,
             explanation:
               "This mirrors the hand-off to Maine. The station taking over proves its receive side and stages its transmit side cold, and then the transfer stands Maine down and brings Vermont up in one swap. Radiating early would put two carriers on the transponder, and a chain that's fully off has nothing ready to come up at the swap.",
@@ -880,6 +886,7 @@ export const scenario12Data: ScenarioData = {
               'VT-01 owns TM-1 traffic, C/N ratio up after the transfer, HPA enabled, no new alarms',
               'VT-01 owns TM-1 traffic, customer re-registered manually, packet loss cleared, no new alarms',
             ],
+            reviewHint: 'Review the transfer record and customer data counters on both sides of the change.',
             correctIndex: 0,
             explanation:
               "A clean return means the target station owns the traffic, the source station has released it, and there are no warning or critical alarms. From the customer's side nothing happened, so there's no packet loss and no manual re-registration.",
@@ -917,6 +924,7 @@ export const scenario12Data: ScenarioData = {
               'VT-01 restored, brief outage during the handover return, please flag any data loss to us.',
               'No message sent, TM-1 traffic never dropped from the customer side, nothing to report.',
             ],
+            reviewHint: 'Check what Marcus asked you to confirm and which results have actually been measured.',
             correctIndex: 0,
             explanation:
               "Marcus's side needs to hear that the uplink is coming from Vermont again and that nothing was affected. They don't need to act, but they do need to know where the uplink comes from. Silence leaves them guessing, and reporting an outage or asking for health checks describes something that didn't happen.",
@@ -957,6 +965,7 @@ export const scenario12Data: ScenarioData = {
               'LNB reference unlocked - RX chain alarm, TM-1 traffic degraded',
               'HPA overdriven - TX chain alarm, TM-1 traffic still held on ME-02',
             ],
+            reviewHint: 'Compare alarm status, traffic ownership and transmit indications on the Dashboard.',
             correctIndex: 0,
             explanation:
               "The dashboard is clean, so the restoration went well. Catching the BUC gain earlier is the reason the HPA isn't overdriven right now, and each of the other options describes an alarm that isn't there.",
@@ -997,6 +1006,7 @@ export const scenario12Data: ScenarioData = {
               'VT-01 maintenance window incomplete. TM-1 still on ME-02. HPA waveguide gasket work deferred to the next window. No customer impact.',
               'VT-01 back in service after gasket replacement. TM-1 returned from ME-02. Chain energized at the values the crew left, no leftovers found. No customer impact.',
             ],
+            reviewHint: 'Check the release, restoration settings, transfer result and outstanding work against the log.',
             correctIndex: 0,
             explanation:
               "The correct entry records the leftover you found and fixed, so the next shift can see what the maintenance crew did and what you caught. That's how the pattern gets fixed. The other entries hide the leftover, report an outage that never happened, or call an unfinished window complete.",

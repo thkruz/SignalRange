@@ -619,7 +619,7 @@ export const scenario4Data: ScenarioData = {
           params: {
             question: 'We verified the beacon on the spectrum analyzer. Why is this important before configuring the receiver modem?',
             options: [
-              'It proves the RF path works - feed, LNB, cables - so a modem fault would be configuration',
+              'It proves the RF path works - feed, LNB, cables',
               'The modem needs the beacon to lock - it acquires carrier, then symbol timing from it',
               'The beacon configures the modem - center frequency, bandwidth and more are read from the analyzer',
               'It is a procedural requirement - a checklist step, sign-off - with no technical purpose',

@@ -234,6 +234,7 @@ export const scenario14Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Have you reviewed the shift brief and SeaLink customer note?',
             options: ['Yes, brief reviewed. Standing by for the front.'],
+            reviewHint: "Review the forecast and SeaLink's requested service conditions.",
             correctIndex: 0,
             explanation: 'The front is only minutes out, so get your protective measures in place before it arrives.',
             pointPenalty: 0,
@@ -270,6 +271,7 @@ export const scenario14Data: ScenarioData = {
               'The handover process always drops their vessel telemetry, so every handover is a logged outage',
               'ME-02 is busy carrying TIDEMARK-2, so there is no station available to hand over to',
             ],
+            reviewHint: "Check the customer's note for the effect a transfer would have on traffic.",
             correctIndex: 0,
             explanation:
               'SeaLink runs vessel telemetry that survives short C/N dips, but it logs a hard event on every uplink change. A handover event costs them more under the contract than a C/N dip does. The customer is telling us what they value, so listen.',
@@ -334,6 +336,7 @@ export const scenario14Data: ScenarioData = {
               'An antenna tracking error, with beacon lock lost before the front',
               'A GPSDO holdover alarm, with the timing reference at risk',
             ],
+            reviewHint: 'Read the Dashboard before comparing it with the storm readings.',
             correctIndex: 0,
             explanation:
               'That\'s a clean baseline: there are no warning or critical alarms, and the one informational row, Signal(s) Detected, just says the receiver sees carriers. Note the C/N now, so you know what "nominal" looks like once the rain starts pulling it down.',
@@ -394,6 +397,7 @@ export const scenario14Data: ScenarioData = {
               'Preventing ice on the feed - the radome cools below air temperature and 12°C rain can freeze',
               'Raising RF gain through the feed - a warm feed horn passes more of the incoming signal',
             ],
+            reviewHint: 'Compare the feed temperature and heater purpose with the weather outside.',
             correctIndex: 0,
             explanation:
               "Standing water on the feed is itself an attenuator. The heater keeps surfaces above the dew point so droplets evaporate instead of beading and pooling. It's the same hardware as the anti-icing case in a winter storm, with a different mechanism, and rain at 12°C isn't going to freeze.",
@@ -477,6 +481,7 @@ export const scenario14Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What Raw C/N does RX modem 1 show on the TIDEMARK-1 carrier before the rain?',
             options: ['About 13 dB', 'About 7 dB', 'About 4 dB', 'About 25 dB'],
+            reviewHint: 'Read the Raw C/N field on the active receive modem before the cell arrives.',
             correctIndex: 0,
             explanation:
               'About 13 dB. The action rule in the brief hangs off that baseline: the threshold is RX modem 1 Raw C/N of 7 dB, which is about 6 dB under it and still about 2.3 dB above where QPSK 3/4 acquires lock. The modem shows Required Es/N0 5.0 dB, and Es/N0 runs about 0.8 dB above Raw C/N. So the modem acquires lock from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB Es/N0 offset) and holds it down to about 3.7 dB. Compare against the baseline when the cell is overhead.',
@@ -510,6 +515,7 @@ export const scenario14Data: ScenarioData = {
               'It sets the spectrum analyzer Max Amp / Min Amp before the rain shifts the noise floor',
               'The modem firmware requires it before it will hold lock through a fade',
             ],
+            reviewHint: 'Check which later measurement needs a clear-sky reference for comparison.',
             correctIndex: 0,
             explanation:
               "Margin is the baseline C/N minus the demodulation threshold. QPSK 3/4 acquires lock at about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB Es/N0 offset). With Raw C/N near 13 dB, that's about 8 dB of headroom, 6 dB of it above the 7 dB action threshold. A heavy cell at C-band costs only about 1 dB of C/N, mostly sky-noise rise, so we're comfortable. Without baseline data, every dip looks scary.",
@@ -600,6 +606,7 @@ export const scenario14Data: ScenarioData = {
               'The LNB has raised its own gain, so the front end compensates first',
               'The receiver has switched to a backup carrier instead of TIDEMARK-1',
             ],
+            reviewHint: 'Compare AGC input, output and gain over the same interval.',
             correctIndex: 0,
             explanation:
               "At C-band even a heavy cell costs only about 1 dB, and noise accounts for most of it: the wet path radiates into the beam and lifts the floor while the carrier is barely attenuated. The same cell would take several dB off a Ku link. The AGC absorbs what's left without anyone noticing. What you watch isn't the output level, because that's what the AGC stabilizes, but how much gain the AGC is using. When that approaches its maximum, you're out of cushion.",
@@ -633,6 +640,7 @@ export const scenario14Data: ScenarioData = {
               'Headroom is irrelevant, since AGC has no bearing on the handover call',
               'Headroom is shrinking, so reduce HPA backoff now to relieve the AGC',
             ],
+            reviewHint: 'Calculate the gain still available and compare it with the observed fade.',
             correctIndex: 0,
             explanation:
               "The rain moves the total passband power by under 1 dB, so the AGC gain follows by under 1 dB (0.5-1.0 dB measured). That's a small slice of its range, so the cushion is barely touched. The handover trigger isn't the AGC being active. It's the AGC near its maximum with continued fade, or modem unlock, and we're nowhere near either.",
@@ -691,6 +699,7 @@ export const scenario14Data: ScenarioData = {
               'Yes. The customer asked us to hold, and holding requires maximum uplink power',
               "No. The HPA is carrying traffic, so backoff can't be adjusted while transmitting",
             ],
+            reviewHint: 'Trace the affected direction of the link and the direction controlled by the HPA.',
             correctIndex: 0,
             explanation:
               'Optimization isn\'t "turn every dial to max." If the link has margin you don\'t need, the responsible move is to leave it unspent. Reduced backoff means higher IMD on neighbors and more amplifier stress, for no operational benefit here. Keep the configuration nominal.',
@@ -747,6 +756,7 @@ export const scenario14Data: ScenarioData = {
               'Output 50 dBm, back-off 10 dB, Overdrive OVERDRIVE - the rain is reflecting power back into the HPA',
               'Output 40 dBm (10 W), back-off 20 dB - the HPA has de-rated itself for the weather',
             ],
+            reviewHint: 'Read the live output and backoff fields together during the fade.',
             correctIndex: 0,
             explanation:
               "Nothing on the uplink moved: 50 dBm out, 10 dB under P1dB, IM3 about -43 dBc. An HPA doesn't react to downlink weather on its own, and the brief says to leave it alone.",
@@ -784,6 +794,7 @@ export const scenario14Data: ScenarioData = {
               'Rain reaching the dish, the first dB of input fade, or the beacon C/N dipping',
               'ME-02 reporting available, Dana asking for a status, or James calling back',
             ],
+            reviewHint: "Check the agreed exception to the customer's preference in the service note.",
             correctIndex: 0,
             explanation:
               "The customer can ask us to favor a hold, but they can't ask us to keep serving on a dead link. The trigger is operational, not contractual: RX modem 1 Raw C/N under 7 dB and not recovering, AGC at max and still fading, or an actual loss of lock.",
@@ -817,6 +828,7 @@ export const scenario14Data: ScenarioData = {
               'Stow VT-01. Rain is heaviest at the peak, feed protected, customer notified. Re-acquire when the front clears.',
               'Hold VT-01. Reduce HPA backoff 2 dB, push uplink power up, customer preference honored. Restore after the front.',
             ],
+            reviewHint: 'Compare current margin and the trend with the transfer trigger in the brief.',
             correctIndex: 0,
             explanation:
               "Holding is right while the AGC has headroom, the modem is locked and the customer prefers it. Keep the trigger conditions in mind so you know when to flip, because that's what makes a hold a decision and not inertia.",
@@ -907,6 +919,7 @@ export const scenario14Data: ScenarioData = {
               'C/N recovers toward baseline; AGC stays at max until reset; modem lock unchanged',
               'C/N recovers toward baseline; AGC backs its gain down; modem must be re-locked by hand',
             ],
+            reviewHint: 'Think through how the AGC responds as the input returns to its baseline.',
             correctIndex: 0,
             explanation:
               "Rain fade is transient. The AGC tracks the recovery downward without intervention, and the demodulator has had lock the whole time, so there's nothing to do but watch it normalize.",
@@ -940,6 +953,7 @@ export const scenario14Data: ScenarioData = {
               'Heavy rain cell over VT-01, about 1 dB of C/N lost. Lost lock on TM-1 near peak; AGC at max, modem re-locked after the cell cleared, customer notified.',
               'Light rain over VT-01, no measurable fade. Held TM-1 as routine; AGC at floor, modem lock maintained, no customer contact needed.',
             ],
+            reviewHint: 'Check the baseline, peak fade, decision criteria and final customer outcome.',
             correctIndex: 0,
             explanation:
               'Log what happened, what you chose and why, the trigger thresholds you watched and that none fired, and that SeaLink heard it from us. The next operator picks up the same tripwires, and the account team can see the customer was told.',

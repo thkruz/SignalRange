@@ -156,6 +156,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The transit window opens this morning, and the pre-event checklist has to be done before it does. Ready?',
             options: ['Acknowledged - prediction sheet reviewed, pre-event checklist starting now.'],
+            reviewHint: 'Check the window start and the remaining pre-event tasks in the brief.',
             correctIndex: 0,
             explanation: "The window doesn't move for anyone. Everything before the window is preparation, and everything during the window is discipline.",
             pointPenalty: 0,
@@ -219,6 +220,7 @@ export const scenario17Data: ScenarioData = {
               'The SLA exclusion requires a baseline record, so a clean board timestamped before the window opens is the contractual proof',
               'It matters less than usual, because the transit resets the noise floor and the pre-window baseline stops applying at onset',
             ],
+            reviewHint: 'Consider how you would distinguish a new equipment fault from the predicted event.',
             correctIndex: 0,
             explanation:
               "Predictable events make good cover for a hidden fault, because everyone expects alarms during them. A clean board before the window means any alarm during the window is the Sun, and any alarm still showing after it isn't.",
@@ -252,6 +254,7 @@ export const scenario17Data: ScenarioData = {
               'The Sun, sitting behind the satellite, physically blocks the radio path, so the carrier is shadowed, the noise is unchanged and C/N collapses',
               'Solar heating of the feed, about five minutes at full sun, detunes the LNB local oscillator, so the carrier walks off the demodulator',
             ],
+            reviewHint: 'Trace what enters the dish when the Sun passes behind the satellite.',
             correctIndex: 0,
             explanation:
               "The carrier power never changes; the noise underneath it rises. That's why nothing on the ground or the spacecraft can fix it: the antenna is pointed at the satellite, and the Sun is standing directly behind it.",
@@ -285,6 +288,7 @@ export const scenario17Data: ScenarioData = {
               'Once a year at the summer solstice, for several hours around local noon, at times you can compute from the station latitude',
               'Only during solar eclipses, for a few minutes while the Moon shadows the satellite, at times you can compute years ahead',
             ],
+            reviewHint: 'Review the seasonal prediction sheet and distinguish a daily crossing from the entire season.',
             correctIndex: 0,
             explanation:
               "It's pure geometry: around each equinox the Sun crosses the geostationary arc as seen from your latitude. Every teleport publishes its transit calendar, which is why a late customer notification is an operator failure and never a surprise.",
@@ -348,6 +352,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What C/N does RX modem 1 show on the TIDEMARK-1 carrier before the window opens?',
             options: ['About 13 dB', 'About 8 dB', 'About 4 dB', 'About 29 dB'],
+            reviewHint: 'Read the pre-event C/N on the modem assigned to the customer.',
             correctIndex: 0,
             explanation:
               'About 13 dB. QPSK 3/4 needs a Required Es/N0 of 5.0 dB on the modem. Es/N0 sits about 0.8 dB above Raw C/N and the modem wants a 0.5 dB acquisition margin, so it acquires lock from about 4.7 dB C/N and holds it down to about 3.7 dB. A 16 dB noise rise at the peak is more than that margin, which is why the carrier will drop for a couple of minutes, and why the impact record starts from this number.',
@@ -382,6 +387,7 @@ export const scenario17Data: ScenarioData = {
               'Handover during any weather event is prohibited by SOP, and the SLA counts the transfer itself, not the fade',
               "It isn't the right call, because a handover dodges the dip entirely and two clean transfer events cost less than one lock loss",
             ],
+            reviewHint: 'Compare the planned service impact with the costs and constraints of transferring traffic.',
             correctIndex: 0,
             explanation:
               "This is the same lesson as a rain fade, sharpened: escape has a price, and here the thing you'd escape costs less than the escape. Every station on the arc takes its transits, so the answer at constellation level is notification discipline, not musical chairs.",
@@ -418,6 +424,7 @@ export const scenario17Data: ScenarioData = {
               'No notification before the window, because the SLA excludes solar events automatically. The transit record goes in the monthly report.',
               'Notification after the window closes, with the measured impact attached. Actual lock-loss duration and peak degradation. This is the SLA record of the event.',
             ],
+            reviewHint: 'Check the notification schedule and the impact forecast for this stage of the event.',
             correctIndex: 0,
             explanation:
               'The notice is specific, timed and actionable, and it goes out before the event: expect degraded margin, and service recovers without intervention. The SLA exclusion depends on advance notice, so a notification timestamped after the window opens is contractually worthless.',
@@ -496,6 +503,7 @@ export const scenario17Data: ScenarioData = {
               "Permission to mute the transmit chain, because the sheet says the satellite can't hear our uplink for the next five minutes",
               "A reason to repoint the dish and check the geometry, because the sheet gives the Sun's position and the dish can simply step off it",
             ],
+            reviewHint: 'Compare the measured onset with the predicted geometry and other possible causes.',
             correctIndex: 0,
             explanation:
               "The prediction is the baseline. When the onset lands within a minute of the sheet and the profile matches it, that's a healthy station experiencing astronomy. A deviation from the sheet is what would demand investigation.",
@@ -581,6 +589,7 @@ export const scenario17Data: ScenarioData = {
               'The transponder is saturated by solar energy at the satellite, so every station on TIDEMARK-1 is down and it relocks after the peak',
               'The carrier is gone from the demodulator and the uplink is fine, but the receiver must be re-acquired by hand after the window',
             ],
+            reviewHint: 'Check which indicators depend on receiver lock and which describe station health independently.',
             correctIndex: 0,
             explanation:
               'A sun transit is a receive-side event at one station. The uplink never flinched, which is exactly why the transmit chain stays untouched. Anything you "fix" now becomes a real problem you created during a fake one.',
@@ -664,6 +673,7 @@ export const scenario17Data: ScenarioData = {
               'Nothing new, because recovery was already verified at the receiver and the board only repeats what RX Analysis showed',
               'Elevated BUC temperature from the solar exposure, because five minutes of full sun on the feed heats the whole chain',
             ],
+            reviewHint: 'Compare the current board with the baseline and the predicted end time.',
             correctIndex: 0,
             explanation:
               'The window is a clean five-minute box: healthy before, healthy after, astronomy in between. An alarm that outlives the box was never the Sun, and now is when you catch it.',
@@ -698,6 +708,7 @@ export const scenario17Data: ScenarioData = {
               'Loss of our uplink during the peak minutes: carrier gone at the satellite and vehicle telemetry nominal, because the event existed on both legs',
               'Elevated transponder temperature: the Sun behind the antenna heats the satellite, so the event existed on the spacecraft itself',
             ],
+            reviewHint: "Check how transit geometry depends on the observer's location.",
             correctIndex: 0,
             explanation:
               "If Halifax had seen anything unusual, the event wouldn't have been only a transit. Their nominal telemetry is the final cross-check that closes it out as pure geometry.",
@@ -731,6 +742,7 @@ export const scenario17Data: ScenarioData = {
               'Full spectrum analyzer trace history for the day, the dashboard alarm log, the receiver lock log and the raw sky-noise curve',
               'Lock-loss duration only, with a pointer to the prediction sheet for the times, the peak and the customer statement',
             ],
+            reviewHint: 'Review onset, peak, duration and recovery against the forecast and customer observations.',
             correctIndex: 0,
             explanation:
               "Predicted vs actual is what makes the next prediction trustworthy, the notification timestamp is what makes the SLA exclusion stick, and the impact statement is what the account team quotes. That's three audiences served by one log entry.",
@@ -764,6 +776,7 @@ export const scenario17Data: ScenarioData = {
               'TM-1 transit per SOP-SX-001, event SLA-excused. No customer notification required. Peak ~20 dB, demod loss ~5 min, self-recovered. No further entries needed this series.',
               'TM-1 solar interference, emergency response per SOP-SX-001. Customer notified pre-window. Uplink muted at peak, demod re-acquired by hand, no residual alarms.',
             ],
+            reviewHint: 'Separate predicted effects from actual observations and include the post-window checks.',
             correctIndex: 0,
             explanation:
               "Including tomorrow's window in today's entry is the mark of someone who understands the series. This is day 2 of 4, and a GEO bird's transit comes back at nearly the same clock time each day, because the Sun's declination shifts the window by seconds, not minutes. No operator intervention was needed, so the next operator walks in pre-briefed.",

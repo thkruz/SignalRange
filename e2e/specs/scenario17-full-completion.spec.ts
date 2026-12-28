@@ -195,7 +195,7 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     id: 'post-event-sweep',
     title: 'Post-Event Alarm Sweep',
     type: 'quiz',
-    correctAnswer: 'Any alarm that survived the window, because the transit excuses exactly five minutes of sky noise and nothing else',
+    correctAnswer: 'Any alarm that stays after the sky noise has faded, because the transit explains the noise and the lost lock and nothing else',
   },
   {
     id: 'marcus-confirm',

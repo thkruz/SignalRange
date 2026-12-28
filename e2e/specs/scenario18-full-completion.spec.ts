@@ -96,7 +96,7 @@ const SCENARIO_18_OBJECTIVES: Scenario18Objective[] = [
     id: 'beamwidth-risk-quiz',
     title: 'How Long Until It Falls Off',
     type: 'quiz',
-    correctAnswer: 'Borrowed time - in about twenty minutes the gap reaches about one beamwidth (~0.55-0.6°) and the carrier would drop out of lock',
+    correctAnswer: 'Borrowed time - in under ten minutes the gap gets close to one beamwidth (~0.5°) and the carrier would drop out of lock',
     // "about 0.4 deg now (beacon ~6 dB down)": the ACU still shows the sag
     checkScreen: async (page) => {
       const beaconCn = await readAcuBeaconCn(page);

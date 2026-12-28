@@ -45,6 +45,7 @@ import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
 import { sdrsOnLaptop } from './bench-model';
+import { OverloadNote } from './overload-note';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-tuning';
 import { createBandRibbon } from './sdr-band-ribbon';
 import { SdrDisplayControls } from './sdr-display-controls';
@@ -824,6 +825,8 @@ export class SdrApp {
       const wide = (engine.active && engine.source === 'hackrf') || (this.opts_.simulatedRadio !== undefined && this.simModel_() === 'hackrf');
       rfGain.style.display = wide ? 'none' : '';
     });
+    const overload = new OverloadNote();
+    rfGain.append(overload.atGain);
     const sliders = h(
       'div',
       { class: 'ham-sdr-sliders' },
@@ -1138,6 +1141,10 @@ export class SdrApp {
       }
       if (mission && engine.simulated && engine.source === 'rtlsdr' && engine.config.tunerGainDb !== this.missionGainDb_()) engine.setTunerGain(this.missionGainDb_());
       engineControls?.sync();
+      // Beside the gain that the running receiver uses
+      const gains = engineControls && engine.active && engine.source === 'hackrf' ? engineControls.gains : rfGain;
+      if (overload.atGain.parentElement !== gains) gains.append(overload.atGain);
+      overload.sync(engineControls?.overloadAdvice() ?? null, engine.active);
       this.followEngineAudio_();
       const engineOn = engine.active;
       // Training aids belong to the station's model; the running receiver has none of them
@@ -1224,7 +1231,7 @@ export class SdrApp {
     );
     this.el.append(
       h('div', { class: 'sdr-topbar' }, freq, h('div', { class: 'ham-sdr-type-row' }, typed, enter), stepRow, modes, chip('Filter', filterVal), chip('Span', spanVal), level),
-      h('div', { class: 'sdr-work' }, h('div', { class: 'sdr-main' }, specHost, waterfallStrip, ribbon.el), side)
+      h('div', { class: 'sdr-work' }, h('div', { class: 'sdr-main' }, specHost, overload.onSpectrum, overload.status, waterfallStrip, ribbon.el), side)
     );
     this.spectrum_.mount(specHost, this.ctx_);
     this.spectrumMounted_ = true;

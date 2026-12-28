@@ -10,7 +10,7 @@ import { type BoardState, CircuitBoard } from '../dc/circuit-board';
 import { DcPowerSystem, type DcSystemState, SUPPLY_LIMIT_A } from '../dc/dc-power-system';
 import { type MeterState, Multimeter } from '../dc/multimeter';
 import type { EngineReadingSource } from '../engine-reading';
-import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig } from '../ham-station-config';
+import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig, type WorksheetValues } from '../ham-station-config';
 import type { HamConnection, HamLocationId, HamMeasurement, LocalPosition, OnAirEmission, PortDef, ReceptionResult, TxIntent } from '../ham-types';
 import { fsplDb } from '../ops/hf-propagation';
 import type { SatGeometry } from '../ops/satellite-link';
@@ -67,7 +67,10 @@ export interface HamStationState {
   /** Station settings outlive the bounded evidence log. Absence denotes an older save or an unused feature. */
   driverInstalled?: boolean;
   channelStartS?: number;
-  worksheets: Record<string, { attempts: number; correct: boolean; correctAtS?: number }>;
+  /** `values` are those of the accepted try */
+  worksheets: Record<string, { attempts: number; correct: boolean; correctAtS?: number; values?: WorksheetValues }>;
+  /** Jobs the player tied to parts for the match worksheets (ui/bench/job-tags.ts names the keys) */
+  jobTags?: Record<string, string>;
   log: StationLogState;
   ops: StationOpsState;
   resetCounts: Record<string, number>;

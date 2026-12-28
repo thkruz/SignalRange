@@ -186,9 +186,9 @@ describe('M25 S12 completion', () => {
     const svc = bootScenario(data);
     takePath(svc);
     svc.evidence?.recordSelection([...PATH, `account:${FORWARD_SKYLINK_ACCOUNT}`, `provider:${FORWARD_PROVIDER}`, `endpoint:${FORWARD_ENDPOINT}`], 'Everything');
-    expect(incomplete(svc, 's12-review-path')).toContain('EuroSat path marked without the SkyLink-only parts');
+    expect(incomplete(svc, 's12-review-path').join('|')).toContain('EuroSat path marked without the SkyLink-only parts');
     svc.evidence?.recordSelection(PATH, 'EuroSat path');
-    expect(incomplete(svc, 's12-review-path')).not.toContain('EuroSat path marked without the SkyLink-only parts');
+    expect(incomplete(svc, 's12-review-path').join('|')).not.toContain('EuroSat path marked without the SkyLink-only parts');
   });
 
   it('rejects a diagnosis that blames local equipment or claims a physical cause', () => {
@@ -209,7 +209,7 @@ describe('M25 S12 completion', () => {
     });
     expect(certain?.ok).toBe(false);
     svc.evidence?.recordSelection(['laptop', ENDPOINT_NODE], 'Blames the workstation');
-    expect(incomplete(svc, 's12-bound-conclusion')).toContain('Remote segment marked on the Service paths diagram again after the interruption');
+    expect(incomplete(svc, 's12-bound-conclusion').join('|')).toContain('Remote segment marked in Documents > Wiring diagram again after the interruption');
   });
 
   it('holds the specialist answer until the referral is sent and does not count it as recovery', () => {

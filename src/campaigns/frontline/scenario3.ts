@@ -178,7 +178,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = withPlaces(
         id: 's3-establish-pattern',
         title: 'Establish the Interruption Pattern',
         description:
-          "Compare the service history with Ola's symptom report. Record when interruptions occurred and what continued to work, without assigning a cause yet. The Terminal link drops and recovers on a repeating cycle, so it reads Up most of the time: press Check on it more than once and watch the Symptom history. When the readings are in, a Knowledge Check opens (Open Quiz banner, or the ? in this list).",
+          "Compare the service history with Ola's symptom report. Record when interruptions occurred and what continued to work, without assigning a cause yet. The Terminal link drops and recovers on a repeating cycle, so it reads Up most of the time: press Check on it more than once and watch the Symptom history. When the readings are in, a Knowledge Check opens (press F to answer).",
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: [],
         points: 10,
@@ -191,6 +191,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'The Terminal link reading drops out and recovers while the local network stays up. What does that pattern tell you so far?',
+              reviewHint: 'Compare the two readings taken during a dropout. Which part of the path stayed up?',
               options: [
                 'The terminal link comes and goes while the local network holds, so the cause is open.',
                 'The router has failed, because the local network and the terminal link both depend on it.',
@@ -265,6 +266,7 @@ export const frontlineScenario3Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: "The connector check revealed moisture. Which conclusion is supported before you've completed a repair and a fresh service test?",
+              reviewHint: 'Separate what you saw at the plug from what a fresh test after a repair could prove.',
               options: [
                 'The observation proves the application will recover as soon as the router is restarted.',
                 'The observation makes every earlier normal result irrelevant, so replace all local equipment.',

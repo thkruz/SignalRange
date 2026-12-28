@@ -168,7 +168,7 @@ const traceSheet: Worksheet = {
       },
     },
   ],
-  explanation: 'The signal enters at the antenna, travels down the coax and adapter, is digitised by the SDR, and the laptop displays and decodes it.',
+  explanation: 'The signal enters at the antenna, travels down the coax and adapter, is digitized by the SDR, and the laptop displays and decodes it.',
   wrongFeedback: { order: 'Follow the signal in the order it travels, from the air to your ears.' },
 };
 

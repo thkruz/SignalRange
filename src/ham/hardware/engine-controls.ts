@@ -57,6 +57,10 @@ export interface EngineControls {
   el: HTMLElement;
   /** Refresh the read-out (call on every view update) */
   sync(): void;
+  /** What to do about an overloaded converter, as of the last `sync`; null when there is no overload */
+  overloadAdvice(): string | null;
+  /** The LNA and VGA sliders of the wideband receiver */
+  gains: HTMLElement;
 }
 
 const VERDICT_TEXT = {
@@ -375,6 +379,7 @@ export function buildEngineControls(
   const slow = h('div', { class: 'ham-engine-slow small', id: 'ham-engine-slow', 'data-testid': 'ham-engine-slow', role: 'alert', hidden: true, text: SLOW_TEXT });
   el.insertBefore(slow, verdict);
   let lastDetail = '';
+  let advice: string | null = null;
   let lastSaid = '';
   const row = (name: string, value: string): string => `${name}\u0001${value}`;
   const behind = new FallingBehind();
@@ -411,6 +416,7 @@ export function buildEngineControls(
     // Both radios deliver raw 8-bit readings, so both can say when the converter sits at full scale
     const rawRunning = d.state === 'running' && (engine.source === 'hackrf' || engine.source === 'rtlsdr');
     const overloaded = rawRunning && d.fullScaleFraction !== null && d.fullScaleFraction > OVERLOAD_THRESHOLD;
+    advice = overloaded ? (engine.radioKind === 'rtlsdr' ? 'Lower the tuner gain.' : 'Lower the LNA or VGA gain.') : null;
     el.dataset.overload = String(overloaded);
     el.dataset.fullScalePct = d.fullScaleFraction === null ? '' : (d.fullScaleFraction * 100).toFixed(2);
     gainRow.hidden = idle || o.mission === true || engine.radioKind !== 'rtlsdr';
@@ -477,14 +483,7 @@ export function buildEngineControls(
     const r = c.report;
     const seconds = Number(r.elapsedNs) / 1e9;
     const rows = [
-      ...(overloaded
-        ? [
-            row(
-              'Overload',
-              `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. ${engine.radioKind === 'rtlsdr' ? 'Lower the tuner gain.' : 'Lower the LNA or VGA gain.'}`
-            ),
-          ]
-        : []),
+      ...(advice ? [row('Overload', `${((d.fullScaleFraction ?? 0) * 100).toFixed(1)}% of the 8-bit readings (I and Q) at full scale. ${advice}`)] : []),
       engine.radioKind === 'rtlsdr'
         ? row(
             'Receive gain (as sent)',
@@ -566,5 +565,5 @@ export function buildEngineControls(
   };
   sync();
 
-  return { el, sync };
+  return { el, sync, overloadAdvice: () => advice, gains: gainsBox };
 }

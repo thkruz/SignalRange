@@ -20,7 +20,7 @@ export const FRONTLINE_STATION_ID = 'FL-01';
 export const frontlinePlantConfig: PlantConfig = {
   stationId: FRONTLINE_STATION_ID,
   parts: [
-    { id: 'generator', kind: 'generator', label: 'Petrol generator', ratedW: 2000, running: true, fuelL: 6, tankL: 7, burnLPerHour: 1.5, nominalV: 230 },
+    { id: 'generator', kind: 'generator', label: 'Gasoline generator', ratedW: 2000, running: true, fuelL: 6, tankL: 7, burnLPerHour: 1.5, nominalV: 230 },
     { id: 'power-station', kind: 'battery', label: 'Power station', poweredBy: 'generator', capacityWh: 1000, socWh: 900, maxOutputW: 600, nominalV: 12, loadW: 10 },
     { id: 'power-strip', kind: 'strip', label: 'Power strip', poweredBy: 'power-station', loadW: 0, nominalV: 12 },
     { id: 'skylink-router', kind: 'router', label: 'SkyLink router', poweredBy: 'power-strip', loadW: 20, nominalV: 12 },

@@ -2,12 +2,14 @@ import { expect, type Page, test } from '@playwright/test';
 import {
   advanceClock,
   answerStatusCheck,
+  cameraStill,
   collectPageProblems,
   expectMissionComplete,
   expectNoPageProblems,
   LATEST,
   LATEST_SUPPORTED_RUN,
   openFrontlineScenario,
+  openPart,
   plantInspect,
   plantVerb,
   readDebrief,
@@ -16,6 +18,7 @@ import {
   recordsExpectRefused,
   recordsSubmit,
   servicesTakeSample,
+  setPanelOpen,
   waitForObjective,
   workloadsStart,
   workloadsWaitForRun,
@@ -32,6 +35,22 @@ import { simAdvance } from '../utils/test-clock';
 test.describe('Frontline S2 full completion', () => {
   test.setTimeout(10 * 60 * 1000);
   test.use({ actionTimeout: 15000 });
+
+  test('shows the power plan and generator output actions', async ({ page }) => {
+    await openFrontlineScenario(page, 2);
+    const sheet = await setPanelOpen(page, /^\s*Power\b/u, true);
+    await expect(sheet.locator('[data-fpp="forecast-line"]')).toBeVisible();
+    await expect(sheet.locator('.fpp-table tbody th').first()).toHaveCSS('color', 'rgb(244, 245, 245)');
+    await expect(sheet.locator('.fpp-axis').first()).toHaveCSS('fill', 'rgb(204, 215, 222)');
+    await page.screenshot({ path: test.info().outputPath('01-power.jpg') });
+    await sheet.locator('.fpp-axis').last().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath('05-forecast.jpg') });
+    await setPanelOpen(page, /^\s*Power\b/u, false);
+    const modal = await openPart(page, 'generator:out');
+    await cameraStill(page);
+    await expect(modal.locator('[data-verb="reseat"]')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('02-output.jpg') });
+  });
 
   async function playToConfiguration(page: Page): Promise<void> {
     await test.step('[open] scenario selection and start', async () => {

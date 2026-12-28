@@ -101,7 +101,14 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
     missionType: 'Field Communications Training',
     description:
       'The connection is healthy, but the exercise starts with a limited battery reserve. Read the equipment load, choose a configuration, and work through a planned external-supply interruption while Marek watches the readings. Demonstrate the required service while retaining the stated reserve, then leave a useful resource record.',
-    equipment: ['1000 Wh battery power station', 'Generator', 'Power strip', 'SkyLink terminal and router', 'Camp reference VSAT', 'Pilot workstation'],
+    equipment: [
+      '1000 Wh (watt-hour) battery power station',
+      'Generator',
+      'Power strip',
+      'SkyLink terminal and router',
+      'Camp reference VSAT (small satellite terminal)',
+      'Pilot workstation',
+    ],
     settings,
     mechanicTodos: [],
     objectives: [
@@ -124,6 +131,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
               character: Character.SYSTEM,
               question:
                 'The power station started the exercise with about 450 Wh, and the exercise reserve is 200 Wh. How much energy can the configuration use before it reaches the reserve?',
+              reviewHint: 'The reserve must still be in the battery at the end. Subtract it from the starting charge.',
               options: [
                 '250 Wh, the difference between stored energy and the reserve.',
                 '450 Wh, because the reserve only applies after the battery is empty and recharged.',
@@ -141,7 +149,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
         id: 's2-trace-dependencies',
         title: 'Trace the Shared Supply',
         description:
-          'Inspect the power strip and identify which devices rely on the battery. Explain why two satellite terminals can still share one point of power failure. A Knowledge Check opens once the strip is inspected (Open Quiz banner, or the ? in this list); answering it completes the step.',
+          'Inspect the power strip and identify which devices rely on the battery. Explain why two satellite terminals can still share one point of power failure. A Knowledge Check opens once the strip is inspected (press F to answer); answering it completes the step.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s2-read-resources'],
         points: 15,
@@ -155,6 +163,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
               params: {
                 character: Character.SYSTEM,
                 question: 'Both terminal paths draw from the same battery. What does a second terminal change about a failure of that battery?',
+                reviewHint: 'Trace both power leads back to their source. What happens if that source fails?',
                 options: [
                   'It provides an independent power source because each terminal reaches a different satellite service.',
                   'It leaves the shared supply dependency, even though the two satellite service paths differ.',
@@ -165,7 +174,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
               },
               mustMaintain: false,
             },
-            'after the power strip is inspected, answer the Knowledge Check: press Open Quiz on the banner, or the ? beside this row. The Notebook theory does not complete this row.'
+            'after the power strip is inspected, answer the Knowledge Check: use F Answer on the banner. The Notebook theory does not complete this row.'
           ),
         ],
       },
@@ -173,7 +182,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
         id: 's2-select-configuration',
         title: 'Choose the Operating Configuration',
         description:
-          'Select equipment states that support the exercise workload while preserving the 200 Wh reserve. Check the predicted load before committing to the configuration. The low-delay card allows 150 ms: SkyLink takes about 45 ms, the camp reference VSAT about 620 ms.',
+          'Select equipment states that support the exercise workload while preserving the 200 Wh reserve. Check the predicted load before committing to the configuration. Mbps means megabits per second. The low-delay card allows 150 ms: SkyLink takes about 45 ms, the camp reference VSAT about 620 ms.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s2-trace-dependencies'],
         points: 15,
@@ -199,7 +208,10 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
         nice: ['T0081', 'K0741', 'T1589'],
         conditions: [
           eventFired(SUPPLY_EVENT, 'Supply interruption has begun'),
-          faultEvidenceRecorded(SEAT_FAULT, 'Connector seating evidence recorded'),
+          {
+            ...faultEvidenceRecorded(SEAT_FAULT, 'Connector seating evidence recorded'),
+            next: 'open the generator outside, select its output plug and press Inspect before you reseat it.',
+          },
           faultClearedWithEvidence(SEAT_FAULT, 'Seating fault cleared by the reseat action'),
         ],
       },
@@ -223,7 +235,7 @@ export const frontlineScenario2Data: FrontlineScenarioData = withPlaces(
           ),
           withNext(
             layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, "Result confirmed by the remote operator's report, taken after the run finishes"),
-            'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink question (ASK arrows) and press PTT. The report from the far end does not come through the laptop browser.'
+            'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 Remote operator, choose the SkyLink question (ASK arrows) and press PTT (push to talk). The report from the far end does not come through the laptop browser.'
           ),
         ],
       },

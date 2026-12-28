@@ -253,6 +253,7 @@ export const frontlineScenario6Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'What determines whether either task is supported across the complete connection?',
+              reviewHint: 'Follow the traffic through every link. Compare each limit with what the task requires.',
               options: [
                 'The task requirements compared with measured path performance',
                 'The presence of fiber, which makes every other connection segment irrelevant',

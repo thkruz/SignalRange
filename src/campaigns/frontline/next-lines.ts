@@ -44,7 +44,7 @@ function readLayer(plant: PlantConfig, serviceId: string, layer: string): string
     case 'provider':
       return `in the Browser on the laptop, open the ${service} Network status page, or ask the pilot on the Radio (CH1 PILOT)`;
     default:
-      return `finish a run in MissionRunner on ${service}, then ask the remote operator about ${service} on the Radio (CH2 REM OP)`;
+      return `finish a run in MissionRunner on ${service}, then ask the remote operator about ${service} on the Radio (CH2 Remote operator)`;
   }
 }
 
@@ -58,7 +58,7 @@ function readLayers(plant: PlantConfig, serviceId: string, layers: string[]): st
   if (probe.length) steps.push(`use NetProbe for ${probe.join(' and ')}`);
   const pages = [layers.includes('account') && 'Account', layers.includes('provider') && 'Network status'].filter(Boolean);
   if (pages.length) steps.push(`open ${pages.join(' and ')} in the Browser`);
-  if (layers.includes('application')) steps.push('ask the remote operator on the Radio (CH2 REM OP) after a run');
+  if (layers.includes('application')) steps.push('ask the remote operator on the Radio (CH2 Remote operator) after a run');
 
   return `take each ${service} reading: ${steps.join('; ')}.`;
 }
@@ -81,7 +81,7 @@ const EVIDENCE = 'look closely at each part and plug along the SkyLink chain and
 const REPAIR = 'look closely at the place where you found the trouble and choose the action that fits what you saw.';
 
 const LINES: Readonly<Record<string, NextLine>> = {
-  'status-check': () => 'answer the Knowledge Check: press Open Quiz on the banner, or the ? beside this row.',
+  'status-check': () => 'answer the Knowledge Check: use F Answer on the banner.',
   'plant-fault-cleared': () => REPAIR,
   'c6:siteChecked': () => 'look closely at each item this row names and press Inspect. For a cable, select the plug at the end you want to check.',
   'c6:layerObserved': ([service, layer], plant) => `${readLayer(plant, service, layer)}.`,
@@ -113,7 +113,7 @@ const LINES: Readonly<Record<string, NextLine>> = {
     /notice/u.test(event)
       ? `the notice comes on its own. Then ${EQUIPMENT_LOG}, and read it in the Notice inbox.`
       : 'this happens on its own as the shift goes on. Finish the open rows and keep watching the service.',
-  'c6:hypothesisFiled': () => 'open the Notebook, mark the entries that support your idea, choose the suspected cause and press Keep this theory.',
+  'c6:hypothesisFiled': () => 'open the Notebook, mark the entries that support your idea, choose the suspected cause and press Write it down.',
   'c6:negativeChecksKept': () => 'keep checking the other parts along the path. A check that finds nothing wrong also counts, and the Notebook keeps it.',
   'c6:diagramSelection': () => 'open Documents and turn to the Wiring diagram. Click each part you want to mark, then press Mark selection.',
   'c6:correctionFiled': ([rule]) =>

@@ -251,3 +251,95 @@ html.reduce-motion .fv *, html.reduce-motion .site3d-canvas { transition: none; 
 @media (prefers-reduced-motion: reduce) {
   .fv *, .site3d-canvas { transition: none; animation: none; }
 }
+
+
+/* Field inspection. Fixed reading sizes, with scroll for a short window. */
+.field-immersive #pcu-faceplate {
+  --pcu-accent: #8fe2d0;
+  --pcu-amber: #ffc287;
+  --pcu-columns: 20px minmax(0,1fr) 49px 69px;
+  padding: 16px 18px 12px;
+  font-family: 'Roboto', sans-serif;
+  background: linear-gradient(175deg,#1b262c 0,#11191e 235px);
+}
+.field-immersive #pcu-title {
+  display:flex; align-items:center; min-height:32px; padding:0 126px 0 0;
+  margin:0; color:var(--pcu-accent); font:600 12px/1.35 'Roboto',sans-serif; text-transform:uppercase; letter-spacing:.07em;
+  background:none; position:static;
+}
+.field-immersive #pcu-faceplate .fp-window {margin:9px 0 14px}
+.field-immersive #pcu-target {font:500 21px/1.2 'Roboto',sans-serif; color:#f5f8fa; text-wrap:balance}
+.field-immersive #pcu-tags:empty {display:none}
+.field-immersive #pcu-tags:not(:empty) {margin-top:6px}
+.field-immersive #pcu-indicators:not([hidden]) {margin-bottom:15px; border-block:1px solid #ffffff24; padding:10px 0 8px}
+.field-immersive #pcu-faceplate :is(.pcu-indicator-title,.pcu-section) {
+  display:flex; justify-content:space-between; align-items:center; margin:0 0 7px;
+  color:#ebf2f5; font-size:14px; font-weight:600;
+}
+.field-immersive #pcu-faceplate .pcu-section .fp-plate {margin:0;color:inherit; font:inherit}
+.field-immersive #pcu-faceplate .pcu-indicator-title span, .field-immersive #pcu-faceplate .pcu-units {
+  color:#b0c2ca; font:400 12px/1.4 'Roboto',sans-serif;
+}
+.field-immersive #pcu-indicators .fp-lights {
+  display:grid; grid-template-columns:66px minmax(0,1fr); gap:2px 6px; align-items:center;
+  margin:5px 0 0; padding:0; border:0; box-shadow:none;
+}
+.field-immersive #pcu-indicators .fp-plate {grid-column:1; font-size:13px; color:#f4f7fa; margin:0; font-weight:500; overflow-wrap:anywhere}
+.field-immersive #pcu-indicators .fp-readouts {grid-column:2;grid-row:1/3;display:grid;grid-template-columns:.7fr 1fr 1fr;gap:4px;margin:0}
+.field-immersive #pcu-indicators .fp-readouts li {position:relative; min-height:40px; margin:0; text-align:center; background:#253239; border-radius:5px}
+.field-immersive #pcu-indicators [data-check-light] {
+  display:block; width:100%; font:500 12px/1.2 'Roboto',sans-serif; padding:5px 0 2px; color:#f2f6f7; background:none; border:0; cursor:pointer;
+}
+.field-immersive #pcu-indicators [data-check-light]::after {content:''; position:absolute;inset:0; border:1px solid #ffffff1a; border-radius:5px}
+.field-immersive #pcu-indicators [data-check-light]:is(:hover,:focus-visible)::after {border-color:var(--pcu-accent);background:#8fe2d014}
+.field-immersive #pcu-indicators [data-fp-readout] {display:block; padding:0 2px 4px; color:#b7c7ce; font:400 11px/1.2 'Roboto',sans-serif; overflow-wrap:anywhere}
+.field-immersive #pcu-indicators [data-state='up'] {color:var(--pcu-accent)}
+.field-immersive #pcu-indicators :is([data-state='down'],[data-state='stale']) {color:var(--pcu-amber)}
+.field-immersive #pcu-indicators .fp-light-log {grid-column:1;grid-row:2;margin:0}
+.field-immersive #pcu-indicators .fp-light-log summary {color:#aabdc7;font-size:12px}
+.field-immersive #pcu-indicators .fp-light-log[open] {grid-column:1/-1;grid-row:3}
+.field-immersive #pcu-indicators :is(.fp-look-note,.fp-light-log ul) {font-size:12px; color:#ccd7de;grid-column:1/-1}
+.field-immersive #pcu-indicators .fp-led-row {grid-column:1/-1;grid-row:3}
+.field-immersive #pcu-indicators .fp-lights:has(.fp-led-row) .fp-light-log[open] {grid-row:4}
+.field-immersive #pcu-verbs .fp-group {margin:0 0 14px}
+.field-immersive #pcu-verbs .fp-group-row {display:flex; flex-direction:column; gap:3px}
+.field-immersive #pcu-verbs .pcu-units {display:grid;grid-template-columns:49px 69px;gap:8px;text-align:right;padding-right:10px}
+.field-immersive #pcu-verbs .fp-control {
+  display:grid; grid-template-columns:var(--pcu-columns); grid-template-areas:none; gap:2px 8px;
+  align-items:center; width:100%; text-align:left; border-radius:5px; padding:7px 9px;
+  background:#202b31; border:1px solid #ffffff12; box-shadow:none; min-height:36px;cursor:pointer;
+}
+.field-immersive #pcu-verbs .fp-control:is(:hover,:focus-visible):not(:disabled) {background:#293e43;border-color:var(--pcu-accent)}
+.field-immersive #pcu-verbs :is(.fp-lever,.fp-cap) {display:none}
+.field-immersive #pcu-verbs .pcu-symbol {display:block;color:var(--pcu-accent); pointer-events:none}
+.field-immersive #pcu-verbs .fp-engrave {grid-area:auto; color:#f4f8fc; font:500 14px/1.25 'Roboto',sans-serif;white-space:normal; overflow-wrap:anywhere}
+.field-immersive #pcu-verbs .fp-cost {display:contents}
+.field-immersive #pcu-verbs .fp-cost > span {margin:0; color:#d0dbe0; font:400 13px/1.3 'Roboto',sans-serif; font-variant-numeric:tabular-nums; text-align:right}
+.field-immersive #pcu-verbs .fp-cost .pcu-energy {color:#afc4cd}
+.field-immersive #pcu-verbs .pcu-risk {border-top:1px solid #fba65f50; padding-top:10px; margin-bottom:4px}
+.field-immersive #pcu-verbs .pcu-risk :is(.pcu-section,.pcu-symbol) {color:var(--pcu-amber)}
+.field-immersive #pcu-verbs .pcu-affected {margin:-3px 0 8px; color:#e0d3c9; font-size:13px;line-height:1.3}
+.field-immersive #pcu-verbs .fp-breaker {background:#302924; border-color:#e2964e36}
+.field-immersive #pcu-verbs .fp-breaker:is(:hover,:focus-visible):not(:disabled) {background:#453325;border-color:var(--pcu-amber)}
+.field-immersive #pcu-verbs .fp-cost .pcu-impact {grid-column:2/-1; text-align:left;font-size:12px;color:var(--pcu-amber)}
+.field-immersive #pcu-faceplate .pp-foot .fp-toggle-label {font-size:12px; color:#aabdc7}
+
+
+@media (max-height: 800px) {
+  .field-immersive #pcu-faceplate .fp-window {margin:5px 0 9px}
+  .field-immersive #pcu-indicators:not([hidden]) {margin-bottom:9px; padding:6px 0}
+  .field-immersive #pcu-faceplate :is(.pcu-indicator-title,.pcu-section) {margin-bottom:4px}
+  .field-immersive #pcu-verbs .fp-group {margin-bottom:8px}
+  .field-immersive #pcu-verbs .fp-control {min-height:30px; padding-block:4px}
+  .field-immersive #pcu-verbs .pcu-risk {padding-top:6px}
+  .field-immersive #pcu-verbs .pcu-affected {margin:0 0 4px}
+}
+
+@media (max-height: 680px) {
+  .field-immersive #pcu-faceplate {padding-top:10px}
+  .field-immersive #pcu-faceplate .fp-window {margin:3px 0 6px}
+  .field-immersive #pcu-verbs .fp-control {min-height:28px; padding-block:3px}
+  .field-immersive #pcu-verbs .fp-group-row {gap:2px}
+  .field-immersive #pcu-verbs .fp-group {margin-bottom:5px}
+  .field-immersive #pcu-indicators:not([hidden]) {margin-bottom:6px; padding:4px 0}
+}

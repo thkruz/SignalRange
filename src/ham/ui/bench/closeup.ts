@@ -19,6 +19,7 @@ import type { RadioPanel } from '../panels/radio-panel';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { badge, button, h, PASSIVE_KINDS, PORTABLE_KINDS, RADIO_KINDS, Rebuilder, tid } from '../ui-kit';
 import type { BenchSelection } from './bench-model';
+import { clueStamp, looseKnown, tightKnown } from './connection-state';
 import { INSTRUMENTS, InstrumentFace, PROGRAMS } from './instrument-face';
 import { buildJobTagSection } from './job-tag-section';
 import { benchSheet, jobTags } from './job-tags';
@@ -117,8 +118,8 @@ export class Closeup {
   private readonly face_ = new InstrumentFace();
   private readonly operates_ = new Map<string, HTMLButtonElement>();
   private readonly clues_ = new Map<string, string>();
-  /** Fault-located state of the target when its clue was stored; a changed state makes the clue stale */
-  private readonly clueLocated_ = new Map<string, string>();
+  /** State of the target when its clue was stored; a changed state makes the clue stale */
+  private readonly clueStamp_ = new Map<string, string>();
   private readonly rebuild_ = new Rebuilder();
   private selection_: BenchSelection = null;
   private shownPanels_: string[] = [];
@@ -164,28 +165,20 @@ export class Closeup {
     }
   }
 
-  private locatedSig_(m: HamStationManager, target: string): string {
-    return m
-      .faults()
-      .filter((f) => f.target === target && f.locate)
-      .map((f) => m.faultLocated(f))
-      .join(',');
-  }
-
-  /** The stored clue for a target, unless a fault on it has been located since the clue was read */
+  /** The stored clue for a target, unless the connector or a fault on it has changed since */
   private freshClue_(m: HamStationManager, id: string): string | undefined {
     const clue = this.clues_.get(id);
     if (clue === undefined) return undefined;
-    const at = this.clueLocated_.get(id);
+    const at = this.clueStamp_.get(id);
 
-    return at !== undefined && at !== this.locatedSig_(m, id) ? undefined : clue;
+    return at !== undefined && at !== clueStamp(m, id) ? undefined : clue;
   }
 
   private act_(a: Parameters<PanelContext['act']>[0], clueFor?: string): void {
     const r = this.ctx_.act(a);
     if (clueFor && r.ok) {
       this.clues_.set(clueFor, r.message);
-      this.clueLocated_.set(clueFor, this.locatedSig_(this.ctx_.manager, clueFor));
+      this.clueStamp_.set(clueFor, clueStamp(this.ctx_.manager, clueFor));
     }
     this.update(this.ctx_.manager, true);
   }
@@ -201,7 +194,7 @@ export class Closeup {
     } else {
       const r = this.ctx_.act({ type: 'worksheet.answer', id: worksheetId, values: sheet.values });
       const ok = r.ok && r.data?.correct === true;
-      this.clues_.set(deviceId, ok ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`);
+      this.clues_.set(deviceId, ok ? `Correct. ${r.message}` : r.message);
     }
     this.update(m, true);
     this.scene_.render();
@@ -465,9 +458,9 @@ export class Closeup {
     const end = (e: { deviceId: string; portId: string }): string =>
       `${m.device(e.deviceId)?.label ?? e.deviceId} (${m.ports(e.deviceId).find((p) => p.id === e.portId)?.label ?? e.portId})`;
     const name = `${end(c.a)} to ${end(c.b)}`;
-    const inspected = m.events(`inspect:${c.id}`).length > 0;
+    const tight = tightKnown(m, c);
     host.append(
-      h('div', { class: 'ham-closeup-title' }, h('strong', { text: 'Connection' }), inspected && !c.seated ? badge('loose', 'warning') : null),
+      h('div', { class: 'ham-closeup-title' }, h('strong', { text: 'Connection' }), looseKnown(m, c) ? badge('loose', 'warning') : tight ? badge('tight', 'success') : null),
       h('div', { class: 'small mb-2', text: name }),
       h(
         'div',
@@ -479,7 +472,9 @@ export class Closeup {
           'btn btn-sm btn-outline-secondary',
           `Inspect connection ${name}`
         ),
-        button(tid('ham-conn', c.id, 'seat'), 'Tighten', () => this.act_({ type: 'seat', connectionId: c.id }), 'btn btn-sm btn-outline-primary', `Seat connection ${name}`),
+        tight
+          ? null
+          : button(tid('ham-conn', c.id, 'seat'), 'Tighten', () => this.act_({ type: 'seat', connectionId: c.id }), 'btn btn-sm btn-outline-primary', `Seat connection ${name}`),
         button(tid('ham-conn', c.id, 'disconnect'), 'Unplug', () => this.act_({ type: 'disconnect', connectionId: c.id }), 'btn btn-sm btn-outline-danger', `Disconnect ${name}`)
       )
     );

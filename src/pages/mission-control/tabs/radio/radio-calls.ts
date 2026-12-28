@@ -72,7 +72,7 @@ export function radioChannels(model: ServiceModel): RadioChannel[] {
       kind: 'operator',
       via: 'endpoint-report',
       number: 2,
-      tag: 'REM OP',
+      tag: 'Remote operator',
       party: 'Remote operator',
       questions: ids.map((serviceId) => ({ key: `${serviceId}|application|`, serviceId, layer: 'application' as const, text: `${label(serviceId)}: ${LAYER_ASK.application}` })),
     },

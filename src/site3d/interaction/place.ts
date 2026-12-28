@@ -27,6 +27,8 @@ export interface PartAction {
   confirm?: string;
   /** What a plain click does. The first action that is not under "More" when none says so. */
   primary?: boolean;
+  /** Only by its name in the menu or the panel, never by a plain click */
+  named?: boolean;
   /** Listed under "More" */
   more?: boolean;
   run: (at: ClickPoint) => void;
@@ -104,7 +106,7 @@ export function clickOn(place: Place, part: PickablePart, here: Here): Command |
     return { kind: 'look', part: part.id };
   }
   const actions = part.actions?.() ?? [];
-  const action = actions.find((a) => a.primary) ?? actions.find((a) => !a.more);
+  const action = actions.find((a) => a.primary) ?? actions.find((a) => !a.more && !a.named);
 
   return action && !action.disabled && !action.confirm ? { kind: 'run', action } : 'menu';
 }

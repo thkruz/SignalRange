@@ -127,6 +127,26 @@ describe('M17 panel', () => {
     return { ...r, host, panel };
   }
 
+  it('explains a missing end and an excluded tile without naming the answer', () => {
+    const r = rig();
+    const host = document.createElement('div');
+    const panel = new FieldPathDiagramPanel(host, {
+      plant: () => r.plant,
+      evidence: () => r.log,
+      selectionGoal: () => ({ include: ['router', 'endpoint:hq'], exclude: ['battery'] }),
+    });
+    panel.sync();
+    panel.toggle('router');
+    panel.record();
+    expect(host.textContent).toContain('The path still lacks one end.');
+    for (const id of ['router', 'endpoint:hq', 'battery']) panel.toggle(id);
+    panel.record();
+    expect(host.textContent).toContain('outside the requested path');
+    for (const id of ['router', 'endpoint:hq']) panel.toggle(id);
+    panel.record();
+    expect(host.textContent).not.toContain('outside the requested path');
+  });
+
   it('is hidden without a plant', () => {
     const { host } = panelRig(false);
     expect(host.style.display).toBe('none');

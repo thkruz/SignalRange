@@ -8,22 +8,31 @@
 
 import type { Worksheet, WorksheetField } from '../../ham-station-config';
 import type { HamStationManager } from '../../ham-station-manager';
-import { jobTags, mapFieldParts } from '../bench/job-tags';
+import { acceptedJob, jobTags, mapFieldParts } from '../bench/job-tags';
 import { h, labelled, select, tid } from '../ui-kit';
 import { field } from './paper';
 
 export const NOT_TAGGED = 'not tagged yet, click it on the bench';
+/** A click on the laptop opens its program on the 3D bench */
+const LAPTOP_NOT_TAGGED = 'not tagged yet, right-click it on the bench';
 
-export function buildMatchField(m: HamStationManager, ws: Worksheet, f: WorksheetField, reads: Map<string, () => string | number | Record<string, string>>): HTMLElement {
+export function buildMatchField(
+  m: HamStationManager,
+  ws: Worksheet,
+  f: WorksheetField,
+  reads: Map<string, () => string | number | Record<string, string>>,
+  shows?: Map<string, () => void>
+): HTMLElement {
   const base = tid('ham-ws', ws.id, f.id);
   const keys = typeof f.answer === 'object' ? Object.keys(f.answer) : [];
   const onBench = mapFieldParts(f, m.devices());
+  const askFor = (part: string): string => (m.config.bench3d && m.device(onBench.get(part) ?? '')?.kind === 'laptop' ? LAPTOP_NOT_TAGGED : NOT_TAGGED);
   const selects = new Map<string, HTMLSelectElement>();
   const tagEls = new Map<string, HTMLElement>();
   const wrap = h('fieldset', { class: 'hl-field hl-match', 'data-testid': base }, h('legend', { class: 'hl-label', text: f.label }));
   for (const k of keys) {
     if (onBench.has(k)) {
-      const val = h('span', { class: 'hl-tag', 'data-testid': tid(base, k), 'data-tagged': 'false', text: NOT_TAGGED });
+      const val = h('span', { class: 'hl-tag', 'data-testid': tid(base, k), 'data-tagged': 'false', text: askFor(k) });
       tagEls.set(k, val);
       wrap.append(h('div', { class: 'hl-match-row' }, h('span', { class: 'hl-part', text: k }), val));
     } else {
@@ -34,10 +43,11 @@ export function buildMatchField(m: HamStationManager, ws: Worksheet, f: Workshee
     }
   }
   let seen = false;
+  const jobOf = (part: string): string | undefined => jobTags.get(m, ws.id, f.id, part) ?? acceptedJob(m, ws.id, f.id, part);
   const refresh = (): void => {
     for (const [k, el] of tagEls) {
-      const job = jobTags.get(m, ws.id, f.id, k);
-      el.textContent = job ?? NOT_TAGGED;
+      const job = jobOf(k);
+      el.textContent = job ?? askFor(k);
       el.setAttribute('data-tagged', String(Boolean(job)));
     }
     if (wrap.isConnected) seen = true;
@@ -45,7 +55,11 @@ export function buildMatchField(m: HamStationManager, ws: Worksheet, f: Workshee
   };
   const unsubscribe = tagEls.size > 0 ? jobTags.subscribe(refresh) : (): void => undefined;
   refresh();
-  reads.set(f.id, () => Object.fromEntries(keys.map((k) => [k, onBench.has(k) ? (jobTags.get(m, ws.id, f.id, k) ?? '') : (selects.get(k)?.value ?? '')])));
+  shows?.set(f.id, () => {
+    refresh();
+    for (const [part, s] of selects) s.value = acceptedJob(m, ws.id, f.id, part) ?? s.value;
+  });
+  reads.set(f.id, () => Object.fromEntries(keys.map((k) => [k, onBench.has(k) ? (jobOf(k) ?? '') : (selects.get(k)?.value ?? '')])));
 
   return wrap;
 }

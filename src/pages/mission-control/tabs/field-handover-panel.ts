@@ -131,6 +131,16 @@ export class FieldHandoverPanel {
   private pointerDownAtMs_ = 0;
   private msg_ = '';
   private result_: HandoverValidation | null = null;
+  private readonly checkedReadings_ = new Map<string, unknown>();
+
+  private rememberReadings_(): void {
+    this.checkedReadings_.clear();
+    for (const field of this.deps_.records()?.getForm(this.formId_)?.fields ?? []) {
+      if (!('matchesCurrent' in field.rule)) continue;
+      const { serviceId, layer } = field.rule.matchesCurrent;
+      this.checkedReadings_.set(field.key, this.deps_.service()?.latestAny(serviceId, layer)?.id);
+    }
+  }
 
   constructor(
     private readonly host_: HTMLElement,
@@ -209,6 +219,7 @@ export class FieldHandoverPanel {
   check(): HandoverValidation | null {
     const records = this.deps_.records();
     if (!records || !this.formId_) return null;
+    this.rememberReadings_();
     this.result_ = records.validate(this.formId_, this.input_);
     this.msg_ = this.result_.ok ? 'Everything checks out. You can submit.' : `Not ready yet. ${failureSummary(this.result_)}`.trim();
     this.dynKey_ = null;
@@ -222,6 +233,7 @@ export class FieldHandoverPanel {
     const records = this.deps_.records();
     if (!records || !this.formId_) return false;
     const res = records.submit(this.formId_, this.input_);
+    this.rememberReadings_();
     this.result_ = res.validation;
     if (res.ok) {
       const hasHypothesis = (this.deps_.plant()?.getConfig().hypothesisSpecs?.length ?? 0) > 0;
@@ -366,6 +378,22 @@ export class FieldHandoverPanel {
       return;
     }
     this.host_.style.display = '';
+    if (this.result_ && !this.result_.ok && this.checkedReadings_.size) {
+      const form = records.getForm(this.formId_);
+      const fields = this.result_.fields.filter((check) => {
+        if (check.ok || !this.checkedReadings_.has(check.key)) return true;
+        const rule = form?.fields.find((f) => f.key === check.key)?.rule;
+        if (!rule || !('matchesCurrent' in rule)) return true;
+        const { serviceId, layer } = rule.matchesCurrent;
+        const service = this.deps_.service();
+        const latest = service?.latestAny(serviceId, layer);
+        return !latest || service?.freshness(latest) !== 'current' || latest.id === this.checkedReadings_.get(check.key);
+      });
+      if (fields.length !== this.result_.fields.length) {
+        this.result_ = { ...this.result_, fields };
+        this.msg_ = fields.some((c) => !c.ok) ? `Not ready yet. ${failureSummary(this.result_)}` : 'New reading available. Check the form again.';
+      }
+    }
     if (!this.formId_ || !records.getForm(this.formId_)) {
       this.formId_ = forms[0].id;
       this.input_ = {};

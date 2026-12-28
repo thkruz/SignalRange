@@ -219,7 +219,7 @@ export class FieldRecordsPanel {
     const field = FIELD_LABEL[cfg.field as CorrectionField].toLowerCase();
     const filed = ledger.getRequest(requestId);
     if (filed?.referral) {
-      return `<div class="frp-req" data-frp-req="${rid}">Request sent at ${clock(filed.submittedAtS)}. <b data-frp="req-status-${rid}">${filed.status === 'pending' ? 'Waiting for an answer' : STATUS_LABEL[filed.status]}</b></div>`;
+      return `<div class="frp-req" data-frp-req="${rid}">Request sent at ${clock(filed.submittedAtS)}. <b data-frp="req-status-${rid}">${filed.status === 'approved' ? (cfg.acceptedLabel ?? 'Acknowledged') : STATUS_LABEL[filed.status]}</b></div>`;
     }
     if (filed) {
       return `<div class="frp-req" data-frp-req="${rid}">Correction filed at ${clock(filed.submittedAtS)}: change ${field} from ${escapeHtml(filed.from)} to ${escapeHtml(filed.to)}. <b data-frp="req-status-${rid}">${STATUS_LABEL[filed.status]}</b></div>`;

@@ -376,6 +376,7 @@ export const frontlineScenario10Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'The notice limits account capacity while registration and local checks still pass. What would replacing the router establish?',
+              reviewHint: 'Read which part of the service the notice limits. Would a different router change the account?',
               options: [
                 'It would remove the restriction because account policy follows the old router.',
                 'It would not remove the provider limit.',

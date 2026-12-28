@@ -590,7 +590,9 @@ class Job {
       return 'fitting';
     }
     if (port) {
-      return { ref, at: mm(port.at), out: unit(port.out), plug: plugFor(port.connector, port.gender, ref), rack: this.rackOf_(partOf(ref)) };
+      const plug = plugFor(port.connector, port.gender, ref);
+
+      return { ref, at: mm(port.at), out: unit(port.out), plug: port.reach === undefined ? plug : { ...plug, reach: port.reach }, rack: this.rackOf_(partOf(ref)) };
     }
 
     return ref.includes(':') ? 'fitting' : 'none';

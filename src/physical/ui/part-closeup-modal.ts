@@ -645,6 +645,7 @@ export class PartCloseupModal extends DraggableModal {
     const plate = root.querySelector<HTMLElement>('#pcu-faceplate');
     if (!side || !plate) return;
     plate.style.removeProperty('zoom');
+    if (root.closest('.field-immersive')) return;
     let zoom = 1;
     for (let pass = 0; pass < 3 && side.clientHeight > 0 && side.scrollHeight - side.clientHeight > 1 && zoom > 0.7; pass++) {
       zoom = Math.max(0.7, Math.floor(zoom * (side.clientHeight / side.scrollHeight) * 100) / 100);
@@ -829,11 +830,16 @@ export class PartCloseupModal extends DraggableModal {
       else observe.push('<span class="pp-hint">Vents clear. Temperature below the limit.</span>');
     }
     const disrupt: string[] = [];
+    const work = (seconds: number, detail = '') => {
+      const energy = batteryText(plant, seconds, true);
+      return `<span class="pcu-time">${formatCost(seconds)}</span><span class="pcu-energy">${energy ?? '—'}</span>${detail ? `<span class="pcu-impact">${detail}</span>` : ''}`;
+    };
     const meters = this.meterTools_(plant, target).map((tool) =>
       fpPush({
         attrs: `data-measure="${tool}"`,
         label: METER_LABELS[tool].action,
-        costHtml: `${formatCost(VERB_COSTS_S[tool])}${energyText_(plant, VERB_COSTS_S[tool])}`,
+        costHtml: work(VERB_COSTS_S[tool]),
+        icon: tool,
         tone: 'meter',
         wide: true,
         cls: 'pp-act',
@@ -841,7 +847,7 @@ export class PartCloseupModal extends DraggableModal {
     );
     for (const verb of verbs) {
       const cost = actionCost(plant, { kind: 'verb', verb }, target);
-      const costHtml = `${formatCost(cost)}${energyText_(plant, cost)}`;
+      const costHtml = work(cost);
       if (DISRUPTIVE_ACTIONS.has(verb)) {
         const spare = verb === 'swap' ? sparesText_(plant.getSwapSpares(target)) : '';
         const none = verb === 'swap' && plant.getSwapSpares(target) <= 0;
@@ -849,7 +855,8 @@ export class PartCloseupModal extends DraggableModal {
           fpPush({
             attrs: `data-verb="${verb}"`,
             label: VERB_LABELS[verb],
-            costHtml: costHtml + spare,
+            icon: verb,
+            costHtml: work(cost, (verb === 'unplug' ? 'Offline until reconnected' : outageText(plant, target, cost)) + spare),
             tone: 'hazard',
             wide: Boolean(spare),
             disabled: none,
@@ -859,17 +866,26 @@ export class PartCloseupModal extends DraggableModal {
       } else {
         const observing = verb === 'inspect' || verb === 'wiggle' || verb === 'feel';
         const tone: FaceTone = observing ? 'observe' : 'fix';
-        (observing ? observe : fix).push(fpPush({ attrs: `data-verb="${verb}"`, label: VERB_LABELS[verb], costHtml, tone, cls: 'pp-act' }));
+        (observing ? observe : fix).push(fpPush({ attrs: `data-verb="${verb}"`, label: VERB_LABELS[verb], icon: verb, costHtml, tone, cls: 'pp-act' }));
       }
     }
     const groups: string[] = [];
-    const group = (name: string, items: string[]): void => {
-      if (items.length > 0) groups.push(`<div class="fp-group">${fpPlate(name)}<div class="fp-group-row">${items.join('')}</div></div>`);
+    const group = (name: string, items: string[], warning = ''): void => {
+      if (!items.length) return;
+      const units = groups.length ? '' : '<span class="pcu-units"><span>Work</span><span>Battery</span></span>';
+      groups.push(
+        `<div class="fp-group${warning ? ' pcu-risk' : ''}"><div class="pcu-section">${fpPlate(name)}${units}</div>${warning}<div class="fp-group-row">${items.join('')}</div></div>`
+      );
     };
-    group('Look and feel', observe);
-    group('Meter', meters);
+    group('Checks', [...observe, ...meters]);
     group('Service', fix);
-    group('Hazard: takes it down', disrupt);
+    if (disrupt.length) {
+      const affected = plant.interruption(target, 0).parts;
+      const equipment = affected.filter((id) => plant.getConfig().parts.find((part) => part.id === id)?.kind !== 'strip').map((id) => plant.getLabel(id));
+      const name = target === 'generator:out' ? 'Interrupts generator supply' : 'Interrupts service';
+      const impact = target === 'generator:out' ? 'Power station input, SkyLink and connected loads' : equipment.join(', ') || plant.getLabel(target);
+      group(name, disrupt, `<p class="pcu-affected">${escapeHtml(impact)}</p>`);
+    }
 
     return groups.length === 0 ? '<span class="pp-hint">Nothing to do here.</span>' : groups.join('');
   }
@@ -1019,9 +1035,8 @@ function sparesText_(left: number): string {
   return left <= 0 ? ' &middot; no spares left' : ` &middot; uses 1 of ${left} spare${left === 1 ? '' : 's'}`;
 }
 
-/** Battery energy a timed action will cost at the present draw (empty when nothing runs off a battery or it rounds to nothing) */
-function energyText_(plant: PhysicalPlantManager, seconds: number): string {
-  const text = batteryText(plant, seconds);
-
-  return text ? ` &middot; ${text}` : '';
+function outageText(plant: PhysicalPlantManager, target: string, seconds: number): string {
+  const { minS, maxS } = plant.interruption(target, seconds);
+  const duration = (s: number) => (s < 120 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ' ' + (s % 60) + ' s' : ''}`);
+  return minS === maxS ? `Offline ${duration(maxS)}` : `Offline ${duration(minS)}–${duration(maxS)}`;
 }

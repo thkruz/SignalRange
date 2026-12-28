@@ -203,7 +203,7 @@ export class BenchView3d {
     private readonly place_: BenchPlace
   ) {
     this.ctx_ = this.telling_(ctx);
-    this.model_ = new BenchModel(this.ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
+    this.model_ = new BenchModel(this.ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at), rest: (id) => this.rest_(id) });
     this.model_.sync();
     const input = readBench(this.model_, this.ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
@@ -684,7 +684,14 @@ export class BenchView3d {
   private actionsOf_(actions: readonly BenchAction[]): PartAction[] {
     return actions
       .filter((a) => a.id !== 'inspect')
-      .map((a) => ({ id: a.id, label: a.label, primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`, run: () => void a.run() }));
+      .map((a) => ({
+        id: a.id,
+        label: a.label,
+        // A click on a tight connector must not pull it out
+        named: a.id === 'disconnect',
+        primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`,
+        run: () => void a.run(),
+      }));
   }
 
   private device_(id: string): PickablePart {
@@ -714,7 +721,9 @@ export class BenchView3d {
             id: `job:${job.fieldId}:${option}`,
             label: `${job.part}: ${option}`,
             checked: job.chosen === option,
-            more: true,
+            // The laptop has no close look, so its menu is the only way to them
+            more: !isLaptop,
+            named: true,
             run: () => model.tagJob(job, option),
           }))
         ),
@@ -1130,7 +1139,9 @@ export class BenchView3d {
     const own = this.state_.parts.find((p) => p.id === id);
     if (!own) return at;
     const others = this.state_.parts.filter((p) => p.id !== id && !this.model_.seats().has(p.id));
+    const isReceiver = this.model_.thing(id)?.kind === 'sdr';
     const isFree = (p: Point): boolean =>
+      (!isReceiver || this.space_.isClear(id, p, this.model_.seats())) &&
       others.every((o) => Math.hypot(o.at[0] - p.x, o.at[2] - p.y) > (size(own) + size(o)) * 0.85) &&
       this.space_.hasCableRoom(id, p, (x) => (this.model_.seats().has(x) ? undefined : this.model_.thing(x)?.kind));
     for (let r = 0; r < 0.5; r += 0.03) {
@@ -1142,6 +1153,13 @@ export class BenchView3d {
     }
 
     return at;
+  }
+
+  /** Where a receiver that came off has to go, null when it lies clear of everything */
+  private rest_(id: string): Point | null {
+    const at = this.model_.thing(id)?.kind === 'sdr' ? this.space_.where(id) : null;
+
+    return !at || this.space_.isClear(id, at, this.model_.seats()) ? null : this.settle_(id, at);
   }
 
   private readonly onClick_ = (ev: MouseEvent): void => {

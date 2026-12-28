@@ -408,7 +408,8 @@ export class Closeup {
       for (const p of ports) {
         const c = m.connectionAt(d.id, p.id);
         const other = c ? (c.a.deviceId === d.id && c.a.portId === p.id ? c.b : c.a) : null;
-        const supply = other ? null : fixedLead(m, d.id, p.id);
+        // The pack is part of the radio: no cable ever goes there
+        const supply = other ? null : p.family === 'BATTERY-CONTACTS' ? 'its own battery pack' : fixedLead(m, d.id, p.id);
         const otherLabel = other ? `${m.device(other.deviceId)?.label ?? other.deviceId}` : '';
         list.append(
           h(

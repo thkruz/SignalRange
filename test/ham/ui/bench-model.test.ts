@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
+import { s03Station } from '../../../src/campaigns/ham-sdr/tech/s03-station';
 import type { HamStationConfig } from '../../../src/ham/ham-station-config';
 import { type HamAction, HamStationManager } from '../../../src/ham/ham-station-manager';
 import { type BenchEvent, BenchModel, portKey } from '../../../src/ham/ui/bench/bench-model';
@@ -54,6 +55,15 @@ describe('bench model', () => {
     expect(sdr?.actions.map((a) => a.id)).toContain('unplug');
     expect(sdr?.actions.map((a) => a.id)).not.toContain('power');
     expect(model.links()).toMatchObject([{ id: USB, seated: true, looseKnown: false }]);
+  });
+
+  it('drops the note about a loose battery pack once the pack is repaired (#547)', () => {
+    const { model } = bench(structuredClone(s03Station));
+    model.run('ht', 'inspect');
+    expect(model.thing('ht')?.clue).toContain('not clicked into the radio');
+    const repair = model.thing('ht')?.actions.find((x) => x.id.startsWith('repair'));
+    expect(repair?.run()?.ok).toBe(true);
+    expect(model.thing('ht')?.clue).toBeNull();
   });
 
   it('unplugs a part, plugs it back in, and undoes', () => {

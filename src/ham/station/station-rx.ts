@@ -242,6 +242,15 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
       if (r.audible && r.intelligibility > 0) {
         core.ops.notePlayerHeard(em.id, r.intelligibility);
         const text = em.payload.text;
+        if (text && d.kind !== 'sdr') {
+          core.noteHeard({
+            deviceId: d.id,
+            emissionId: em.id,
+            sourceId: em.sourceId,
+            text: revealTranscript(text, r.intelligibility, core.cfg.seed),
+            intelligibility: r.intelligibility,
+          });
+        }
         const cur = core.state.transcripts[em.sourceId];
         if (text && (!cur || r.intelligibility > cur.intelligibility)) {
           core.state.transcripts[em.sourceId] = { text: revealTranscript(text, r.intelligibility, core.cfg.seed), intelligibility: r.intelligibility };

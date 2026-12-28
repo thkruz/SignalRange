@@ -57,7 +57,7 @@ const exposureSheet: Worksheet = {
   id: 's05-exposure',
   title: 'RF exposure estimate',
   prompt:
-    'Radio output 5 W, antenna gain 1.64 (power ratio), frequency 146.550 MHz, voice duty about 50 percent, person 1 m away. Power density is power times gain divided by 4 pi times distance squared.',
+    'Radio output 5 W, antenna gain 1.64 (power ratio), frequency 146.550 MHz, voice duty about 50 percent, person 1 m away. Power density is power times gain divided by 4 pi times distance squared. FCC limits for the general public: 0.2 mW/cm2 from 30 to 300 MHz, the frequency in MHz divided by 1,500 from 300 to 1,500 MHz, and 1.0 mW/cm2 above that. 1 mW/cm2 is 10 W/m2.',
   fields: [
     { id: 'limit', label: 'Limit for the general public (mW/cm2)', kind: 'choice', options: ['0.2', '1.0', '5.0'], answer: '0.2' },
     { id: 'density', label: 'Average power density at 1 m (mW/cm2)', kind: 'number', answer: 0.033, tolerance: 0.006 },
@@ -66,7 +66,7 @@ const exposureSheet: Worksheet = {
   explanation:
     '5 W times 1.64 is 8.2 W. Spread over a 1 m sphere that is 0.65 W/m2, or 0.065 mW/cm2, and half of that on average is about 0.033 mW/cm2, well under the 0.2 mW/cm2 public limit.',
   wrongFeedback: {
-    limit: 'The public (uncontrolled) limit near 146 MHz is the lower of the two published limits.',
+    limit: 'Find the range that holds 146.550 MHz in the list of limits above.',
     density: 'Multiply 5 W by 1.64, divide by 4 times pi times 1 squared, convert W/m2 to mW/cm2 (divide by 10), then take half for duty.',
     verdict: 'Compare your density with the limit you chose.',
   },

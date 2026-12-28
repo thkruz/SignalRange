@@ -64,6 +64,8 @@ export interface HamStationState {
   air: OnAirEmission[];
   latest: Record<string, ReceptionResult[]>;
   transcripts: Record<string, { text: string; intelligibility: number }>;
+  /** What each radio's speaker said, oldest first. Absent in older saves and until something is heard. */
+  heard?: HeardLine[];
   /** Station settings outlive the bounded evidence log. Absence denotes an older save or an unused feature. */
   driverInstalled?: boolean;
   channelStartS?: number;
@@ -79,6 +81,17 @@ export interface HamStationState {
   built?: BuiltDevice[];
   buildSeq?: number;
 }
+
+/** One transmission as a radio reproduced it. Without a `sourceId` it is a notice from the radio itself. */
+export interface HeardLine {
+  deviceId: string;
+  emissionId?: string;
+  sourceId?: string;
+  text: string;
+  intelligibility: number;
+}
+
+const MAX_HEARD = 40;
 
 export interface BuiltDevice {
   /** Full device config, ports are regenerated from it through `portsFor` */
@@ -157,6 +170,20 @@ export class StationCore {
     this.ops = new StationOps(cfg, this.hears_.bind(this), () => this.state.revision);
     this.applyFaultEffects_();
     for (const [id, dc] of this.dcSystems) this.state.resetCounts[id] = dc.state.resetCount;
+  }
+
+  /** Write down what a radio said. The same transmission keeps one line, with its best copy. */
+  noteHeard(line: HeardLine): void {
+    this.state.heard ??= [];
+    const heard = this.state.heard;
+    const same = line.emissionId ? heard.find((x) => x.deviceId === line.deviceId && x.emissionId === line.emissionId) : undefined;
+    if (same) {
+      if (line.intelligibility > same.intelligibility) Object.assign(same, line);
+
+      return;
+    }
+    heard.push(line);
+    if (heard.length > MAX_HEARD) heard.splice(0, heard.length - MAX_HEARD);
   }
 
   // ---- lookup ----

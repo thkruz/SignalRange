@@ -830,6 +830,11 @@ export class HamStationManager {
     return (this.core_.state.jobTags ??= {});
   }
 
+  /** What this radio's speaker said, oldest first */
+  heardOn(deviceId: string) {
+    return (this.core_.state.heard ?? []).filter((x) => x.deviceId === deviceId);
+  }
+
   transcripts() {
     return this.core_.state.transcripts;
   }

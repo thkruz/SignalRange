@@ -115,8 +115,37 @@ export function emitterLabel(m: HamStationManager, id: string): string {
   const e = m.config.emitters.find((x) => x.id === id);
   if (e) return e.label;
   const r = m.config.remoteStations?.stations.find((x) => x.id === id);
+  if (r) return `${r.callsign} (${r.name})`;
+  if (id === m.config.repeater?.id) return `${m.config.repeater.callsign} repeater`;
+  if (id === m.config.dmr?.id) return `${m.config.dmr.callsign} repeater`;
 
-  return r ? `${r.callsign} (${r.name})` : id;
+  return id;
+}
+
+const HEARD_LINES = 4;
+
+/** The notepad beside a radio: the last things its speaker said, newest first */
+export function heardList(m: HamStationManager, host: HTMLElement, deviceId: string): void {
+  const lines = m.heardOn(deviceId).slice(-HEARD_LINES).reverse();
+  const sig = JSON.stringify(lines);
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  if (lines.length === 0) {
+    host.replaceChildren(h('div', { class: 'text-secondary small', text: 'Nothing heard yet.' }));
+
+    return;
+  }
+  host.replaceChildren(
+    ...lines.map((x) =>
+      h(
+        'div',
+        { class: 'small mb-1' },
+        h('strong', { text: `${x.sourceId ? emitterLabel(m, x.sourceId) : 'Radio display'} ` }),
+        x.sourceId ? badge(`${Math.round(x.intelligibility * 100)}% readable`, x.intelligibility >= 0.6 ? 'success' : 'warning') : null,
+        h('div', { class: 'font-monospace', text: x.text })
+      )
+    )
+  );
 }
 
 /** Fill `host` with the revealed transcripts and how intelligible each was (rebuilt only on change) */

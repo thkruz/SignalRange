@@ -119,6 +119,10 @@ export function ptt(core: StationCore, deviceId: string, intent: TxIntent, holdS
   const ops = core.ops.onPlayerEmission(emission, intent, s.nowS, prep.outputW);
   for (const ev of ops.events) core.event(ev.name, ev.data);
   s.air.push(...ops.emissions);
+  // A digital radio is told whether the repeater let it in, so it can say why a call went nowhere
+  const denied = ops.events.find((e) => e.name.startsWith('dmr:') && e.name !== 'dmr:ok');
+  const channel = core.device(deviceId)?.radio?.activeDmrChannel;
+  if (denied && channel != null) core.noteHeard({ deviceId, text: `CH${channel + 1}: ${String(denied.data?.message ?? '')}`, intelligibility: 1 });
   const fold = prep.foldedBack ? ' The radio folded back its power: the antenna system is mismatched.' : '';
   const weak = ops.events.some((e) => e.name === 'hf:weak') ? ' Your signal is too weak at the other station: use more power.' : '';
 

@@ -8,13 +8,19 @@
 
 import type { Worksheet, WorksheetField } from '../../ham-station-config';
 import type { HamStationManager } from '../../ham-station-manager';
-import { jobTags, mapFieldParts } from '../bench/job-tags';
+import { acceptedJob, jobTags, mapFieldParts } from '../bench/job-tags';
 import { h, labelled, select, tid } from '../ui-kit';
 import { field } from './paper';
 
 export const NOT_TAGGED = 'not tagged yet, click it on the bench';
 
-export function buildMatchField(m: HamStationManager, ws: Worksheet, f: WorksheetField, reads: Map<string, () => string | number | Record<string, string>>): HTMLElement {
+export function buildMatchField(
+  m: HamStationManager,
+  ws: Worksheet,
+  f: WorksheetField,
+  reads: Map<string, () => string | number | Record<string, string>>,
+  shows?: Map<string, () => void>
+): HTMLElement {
   const base = tid('ham-ws', ws.id, f.id);
   const keys = typeof f.answer === 'object' ? Object.keys(f.answer) : [];
   const onBench = mapFieldParts(f, m.devices());
@@ -34,9 +40,10 @@ export function buildMatchField(m: HamStationManager, ws: Worksheet, f: Workshee
     }
   }
   let seen = false;
+  const jobOf = (part: string): string | undefined => jobTags.get(m, ws.id, f.id, part) ?? acceptedJob(m, ws.id, f.id, part);
   const refresh = (): void => {
     for (const [k, el] of tagEls) {
-      const job = jobTags.get(m, ws.id, f.id, k);
+      const job = jobOf(k);
       el.textContent = job ?? NOT_TAGGED;
       el.setAttribute('data-tagged', String(Boolean(job)));
     }
@@ -45,7 +52,11 @@ export function buildMatchField(m: HamStationManager, ws: Worksheet, f: Workshee
   };
   const unsubscribe = tagEls.size > 0 ? jobTags.subscribe(refresh) : (): void => undefined;
   refresh();
-  reads.set(f.id, () => Object.fromEntries(keys.map((k) => [k, onBench.has(k) ? (jobTags.get(m, ws.id, f.id, k) ?? '') : (selects.get(k)?.value ?? '')])));
+  shows?.set(f.id, () => {
+    refresh();
+    for (const [part, s] of selects) s.value = acceptedJob(m, ws.id, f.id, part) ?? s.value;
+  });
+  reads.set(f.id, () => Object.fromEntries(keys.map((k) => [k, onBench.has(k) ? (jobOf(k) ?? '') : (selects.get(k)?.value ?? '')])));
 
   return wrap;
 }

@@ -8,7 +8,7 @@
 
 import type { MeterMode, MeterPlacement, RedSocket } from './dc/multimeter';
 import type { EngineReading, EngineReadingSource } from './engine-reading';
-import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet } from './ham-station-config';
+import { HAM_STATION_SCHEMA, type HamStationConfig, type Worksheet, type WorksheetValues } from './ham-station-config';
 import type { AntennaPlace, HamContactRecord, HamLocationId, HamMeasurement, PortDef, RadioSettings, TxIntent } from './ham-types';
 import type { PacketAudioConfig, PacketRadioCtx, PacketState, PacketStationConfig } from './ops/packet';
 import { applySetting, recallMemory, returnToVfo, selectDmrChannel, storeMemory } from './radio/radio-settings';
@@ -69,7 +69,7 @@ export type HamAction =
   | { type: 'packet.send'; text: string; ui?: boolean }
   | { type: 'packet.disconnect' }
   | { type: 'packet.injectCorruption' }
-  | { type: 'worksheet.answer'; id: string; values: Record<string, string | number | Record<string, string>> }
+  | { type: 'worksheet.answer'; id: string; values: WorksheetValues }
   | { type: 'decision'; id: string; choice: string }
   | { type: 'hint'; objectiveId: string }
   | { type: 'log.note'; text: string };
@@ -458,7 +458,7 @@ export class HamStationManager {
     return done(res.reason ?? 'Frame sent.', { emissions: res.emissions.length });
   }
 
-  private answer_(id: string, values: Record<string, string | number | Record<string, string>>): ActionResult {
+  private answer_(id: string, values: WorksheetValues): ActionResult {
     const c = this.core_;
     const ws: Worksheet | undefined = this.config.worksheets.find((w) => w.id === id);
     if (!ws) return refuse('There is no such worksheet.', 'unknown-worksheet');
@@ -479,6 +479,7 @@ export class HamStationManager {
 
       return { ok: true, message: feedback.length > 0 ? feedback.join(' ') : 'Not quite. Check your working.', data: { correct: false, wrongFields: wrong } };
     }
+    rec.values = structuredClone(values);
     if (!rec.correct) {
       rec.correct = true;
       rec.correctAtS = c.state.nowS;
@@ -816,6 +817,11 @@ export class HamStationManager {
     return this.core_.state.worksheets[id];
   }
 
+  /** The job tags on the parts, saved with the station; the tag store writes in this record */
+  jobTagRecord(): Record<string, string> {
+    return (this.core_.state.jobTags ??= {});
+  }
+
   transcripts() {
     return this.core_.state.transcripts;
   }
@@ -855,6 +861,11 @@ export class HamStationManager {
     if (driver && state.driverInstalled === undefined) {
       state.driverInstalled =
         state.worksheets[driver.legacyWorksheet]?.correct === true || this.events('decision:usb-driver').some((event) => event.data?.choice === driver.receiver);
+    }
+    // A save from before the values were kept: the accepted sheet can only have had the right ones
+    for (const ws of this.config.worksheets) {
+      const rec = state.worksheets[ws.id];
+      if (rec?.correct) rec.values ??= Object.fromEntries(ws.fields.map((f) => [f.id, structuredClone(f.answer)]));
     }
     const scan = this.config.channelScan;
     if (scan && state.channelStartS === undefined) {

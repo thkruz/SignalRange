@@ -109,3 +109,13 @@ describe('a worksheet after the page is loaded again', () => {
     expect(row('Antenna')).toContain(NOT_TAGGED.split(',')[0]);
   });
 });
+
+it('counts one attempt as "1 attempt"', () => {
+  const m = station();
+  const panel = open(m);
+  for (const said of ['0 attempts', '1 attempt', '2 attempts']) {
+    panel.update(m);
+    expect([...document.querySelectorAll('.hl-stamp')].map((s) => s.textContent)).toContain(said);
+    m.act({ type: 'worksheet.answer', id: 'mixed', values: { mode: 'AM' } });
+  }
+});

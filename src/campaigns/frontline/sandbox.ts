@@ -31,7 +31,7 @@ export const frontlineSandboxData: ScenarioData = {
   subtitle: 'Training Post Plant Trainer',
   duration: 'Unlimited',
   missionType: 'Sandbox',
-  description: `A one-dish training post in open country: a petrol generator, a power station, a SkyLink terminal and a 1.2 m Ku VSAT aimed at EuroSat 9E.
+  description: `A one-dish training post in open country: a gasoline generator, a power station, a SkyLink terminal and a 1.2 m Ku VSAT aimed at EuroSat 9E.
   <br/><br/>Nothing is broken until the trainer says so. Inject a fault, then find it and fix it with the plant verbs: inspect, wiggle, measure, reseat, swap.`,
   equipment: ['1.2 m Ku VSAT dish', 'Separate LNB on a 30 m coax IFL', 'VSAT modem', 'SkyLink terminal, router and 25 m cable', 'Generator and power station', 'Laptop'],
   settings: {

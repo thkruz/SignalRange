@@ -13,6 +13,8 @@ import { button, h, labelled, select, textInput, tid } from '../ui-kit';
 import { field, pencil, sheet, stamp } from './paper';
 import { buildMatchField } from './worksheet-match';
 
+const attempts = (n: number): string => `${n} ${n === 1 ? 'attempt' : 'attempts'}`;
+
 type Answer = WorksheetValues[string];
 
 export class WorksheetPanel implements StationPanel {
@@ -42,7 +44,7 @@ export class WorksheetPanel implements StationPanel {
   update(m: HamStationManager): void {
     for (const [id, el] of this.status_) {
       const rec = m.worksheet(id);
-      el.replaceChildren(stamp(rec?.correct ? 'correct' : `${rec?.attempts ?? 0} attempts`, rec?.correct ? 'good' : 'plain'));
+      el.replaceChildren(stamp(rec?.correct ? 'correct' : attempts(rec?.attempts ?? 0), rec?.correct ? 'good' : 'plain'));
       const values = rec?.values && JSON.stringify(rec.values);
       if (values === this.shown_[id]) continue;
       this.shown_[id] = values;

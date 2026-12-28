@@ -668,7 +668,8 @@ body:has(dialog.fnb-immersive[open]) .mc-hud {
   position: relative;
   padding: 7px 18px 6px;
   color: #3a2f1c;
-  background: linear-gradient(180deg, #d9c590, #c7b07a);
+  /* A color under each gradient: the background color fades on a change, and without one it starts at transparent */
+  background: #d0bb85 linear-gradient(180deg, #d9c590, #c7b07a);
   border: 1px solid #8f7a4c;
   border-bottom: 0;
   border-radius: 9px 9px 0 0;
@@ -689,7 +690,7 @@ body:has(dialog.fnb-immersive[open]) .mc-hud {
 
 .immersive-paper .field-kit-sheets button:hover,
 .fnb-immersive .field-kit-sheets button:hover {
-  background: linear-gradient(180deg, #e3d19f, #d1bb85);
+  background: #dac692 linear-gradient(180deg, #e3d19f, #d1bb85);
 }
 
 .immersive-paper .field-kit-sheets button:focus-visible,

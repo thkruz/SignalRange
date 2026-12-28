@@ -4,6 +4,7 @@
  * reports its arrival once, and the Ops Log writes the STOW sequence as
  * staged line, mode line, arrival line.
  */
+import { TimeSkipController } from '@app/simulation/time-skip-controller';
 import { vi } from 'vitest';
 import { ANTENNA_CONFIG_KEYS } from '../../../src/equipment/antenna/antenna-config-keys';
 import { AntennaCore, AntennaState } from '../../../src/equipment/antenna/antenna-core';
@@ -42,6 +43,7 @@ const sats = vi.hoisted(() => {
 
 vi.mock('../../../src/simulation/simulation-manager', () => ({
   SimulationManager: {
+    hasInstance: () => false,
     getInstance: vi.fn(() => ({
       update: vi.fn(),
       draw: vi.fn(),
@@ -56,9 +58,10 @@ vi.mock('../../../src/simulation/simulation-manager', () => ({
   },
 }));
 
+const settings = vi.hoisted(() => ({ weatherEvents: [] as { startTime: number }[], contactSchedule: { contacts: [] as { windowStartS: number; windowEndS: number }[] } }));
 vi.mock('../../../src/scenario-manager', () => ({
   ScenarioManager: {
-    getInstance: () => ({ data: { difficulty: 'advanced' } }),
+    getInstance: () => ({ settings, data: { difficulty: 'advanced' } }),
   },
 }));
 
@@ -130,6 +133,94 @@ describe('Antenna repositioning (phase 31 D5)', () => {
     EventAutoLogger.destroy();
     OpsLogManager.destroy();
     EventBus.destroy();
+  });
+
+  describe('Wait Until on Target', () => {
+    beforeEach(() => {
+      SimClock.reset();
+      SimClock.resume('scenario');
+      settings.weatherEvents = [];
+      settings.contactSchedule.contacts = [];
+    });
+    afterEach(() => {
+      TimeSkipController.destroy();
+      SimClock.reset();
+    });
+
+    function moving() {
+      const antenna = new HeadlessAntenna({ trackingMode: 'manual', azimuth: 130 as never, elevation: 35 as never });
+      (antenna as unknown as { rfFrontEnd_: unknown }).rfFrontEnd_ = {};
+      vi.spyOn(antenna as unknown as { updateSignals_: () => void }, 'updateSignals_').mockImplementation(() => undefined);
+      vi.spyOn(antenna as unknown as { computeRfMetrics_: () => void }, 'computeRfMetrics_').mockImplementation(() => undefined);
+      antenna.handleTrackingModeChange('program-track');
+      antenna.handleTargetSatelliteChange(12345);
+      antenna.moveToTargetSatellite();
+      antenna.update(FIXED_STEP_MS);
+
+      return antenna;
+    }
+
+    function wait(antenna: HeadlessAntenna) {
+      const controller = TimeSkipController.getInstance();
+      expect(controller.startAntennaWait(antenna)).toBe(true);
+      for (let i = 1; i < 1000 && controller.step(i * controller.animationMs); i++) {
+        // Drain bounded simulation batches.
+      }
+      expect(controller.isSkipping).toBe(false);
+    }
+
+    it('arrives with the same pointing and beacon lock as normal steps', () => {
+      const actual = moving();
+      wait(actual);
+      const elapsed = SimClock.runMs();
+      expect(elapsed).toBeGreaterThan(20_000);
+      expect(actual.state.isSlewing).toBe(false);
+      SimClock.reset();
+      const real = moving();
+      runSim(real, elapsed);
+      const { azimuth, elevation, isBeaconLocked } = real.state;
+      expect(isBeaconLocked).toBe(true);
+      expect(actual.state).toMatchObject({ azimuth, elevation, isBeaconLocked });
+    });
+
+    it('owns the clock while waiting and gives it back on cancellation', () => {
+      const antenna = moving();
+      const controller = TimeSkipController.getInstance();
+      expect(controller.startAntennaWait(antenna)).toBe(true);
+      expect(SimClock.consumeFrame(100)).toBe(0);
+      controller.cancel();
+      expect(SimClock.consumeFrame(100)).toBe(6);
+    });
+
+    it('stops at an earlier booked contact with the antenna still moving', () => {
+      settings.contactSchedule.contacts.push({ windowStartS: 3, windowEndS: 4 });
+      const antenna = moving();
+      wait(antenna);
+      expect(SimClock.scenarioElapsedMs()).toBeCloseTo(3000);
+      expect(antenna.state.isSlewing).toBe(true);
+    });
+
+    it('stops at a weather event before a later contact', () => {
+      settings.weatherEvents.push({ startTime: 2 });
+      settings.contactSchedule.contacts.push({ windowStartS: 3, windowEndS: 4 });
+      const antenna = moving();
+      wait(antenna);
+      expect(SimClock.scenarioElapsedMs()).toBeCloseTo(2000);
+      expect(antenna.state.isSlewing).toBe(true);
+    });
+
+    it('excludes short, manual and interrupted moves', () => {
+      const antenna = moving();
+      const controller = TimeSkipController.getInstance();
+      antenna.state.trackingMode = 'manual';
+      expect(controller.startAntennaWait(antenna)).toBe(false);
+      antenna.state.trackingMode = 'program-track';
+      antenna.state.isAcuAutomationFaulted = true;
+      expect(controller.startAntennaWait(antenna)).toBe(false);
+      antenna.state.isAcuAutomationFaulted = false;
+      antenna.state.targetAzimuth = antenna.state.azimuth;
+      expect(controller.startAntennaWait(antenna)).toBe(false);
+    });
   });
 
   it('holds the beacon unlocked while repositioning and re-acquires once there', () => {

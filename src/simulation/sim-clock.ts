@@ -103,9 +103,22 @@ function fireDueTimers_(): void {
   }
 }
 
+let equipmentWait_ = false;
+
 export const SimClock = {
+  /** The equipment wait drives fixed steps itself. Rendering continues without advancing a second clock. */
+  setEquipmentWait(active: boolean): void {
+    equipmentWait_ = active;
+  },
+
+  /** Accelerated equipment ticks cost mission time but spare the operator's objective countdown. */
+  get isEquipmentWait(): boolean {
+    return equipmentWait_;
+  },
+
   /** Clear everything (scenario teardown, tests). */
   reset(epochMs: number = DEFAULT_EPOCH_MS): void {
+    equipmentWait_ = false;
     epochMs_ = epochMs;
     runSteps_ = 0;
     scenarioSteps_ = 0;
@@ -136,7 +149,7 @@ export const SimClock = {
    * run now; the caller runs them and calls step() before each.
    */
   consumeFrame(realDtMs: number): number {
-    if (pauseReasons_.has('hidden') || pauseReasons_.has('loading') || pauseReasons_.has('menu') || !Number.isFinite(realDtMs) || realDtMs <= 0) {
+    if (equipmentWait_ || pauseReasons_.has('hidden') || pauseReasons_.has('loading') || pauseReasons_.has('menu') || !Number.isFinite(realDtMs) || realDtMs <= 0) {
       return 0;
     }
 

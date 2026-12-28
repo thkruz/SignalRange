@@ -666,6 +666,8 @@ export class ObjectivesManager {
       }
     }
 
+    if (SimClock.isEquipmentWait) return;
+
     // Update per-objective timers
     for (const state of this.objectiveStates_) {
       if (state.isTimerRunning && !state.isCompleted && !state.isFailed && !this.isCountdownHeld_(state)) {

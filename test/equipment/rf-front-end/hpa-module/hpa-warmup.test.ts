@@ -241,6 +241,47 @@ describe('amplifier warm-up in the Vermont front end', () => {
     expect(frontEnd.hpaModule.operatingState).toBe('transmit');
   });
 
+  describe('LNB wait', () => {
+    function cold() {
+      const frontEnd = build();
+      frontEnd.lnbModule.handlePowerToggle(false);
+      frontEnd.lnbModule.handlePowerToggle(true);
+      return frontEnd;
+    }
+
+    it('reaches the same noise temperature and reference lock as real waiting', () => {
+      const waited = cold();
+      const controller = TimeSkipController.getInstance();
+      expect(controller.startLnbWait(waited.lnbModule)).toBe(true);
+      for (let i = 1; i < 1000 && controller.step(i * controller.animationMs); i++) {
+        // Drain bounded simulation batches.
+      }
+      expect(controller.isSkipping).toBe(false);
+      expect(waited.lnbModule.isThermallyStable()).toBe(true);
+      const elapsed = SimClock.runMs();
+      expect(elapsed).toBeCloseTo(90_000, -2);
+      EventBus.destroy();
+      SimClock.reset();
+      Rng.setSeed(7);
+      const real = cold();
+      run(real, elapsed / 1000);
+      expect(waited.lnbModule.state.noiseTemperature).toBeCloseTo(real.lnbModule.state.noiseTemperature, 5);
+      expect(waited.lnbModule.state.isExtRefLocked).toBe(real.lnbModule.state.isExtRefLocked);
+    }, 20000);
+
+    it('stops on the tick of an earlier dialog', () => {
+      const frontEnd = cold();
+      const controller = TimeSkipController.getInstance();
+      SimClock.setTimeout(() => EventBus.getInstance().emit(Events.DIALOG_HISTORY_CHANGED), 2000);
+      expect(controller.startLnbWait(frontEnd.lnbModule)).toBe(true);
+      for (let i = 1; i < 1000 && controller.step(i * controller.animationMs); i++) {
+        // Drain bounded simulation batches.
+      }
+      expect(SimClock.runMs()).toBeCloseTo(2000);
+      expect(frontEnd.lnbModule.isThermallyStable()).toBe(false);
+    });
+  });
+
   describe('Wait Until Ready', () => {
     const warming = (): RFFrontEndCore => {
       const frontEnd = build(COLD_HPA);

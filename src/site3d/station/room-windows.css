@@ -162,7 +162,7 @@ body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-option-single {
 }
 
 /* Reserve space only for visible feedback. */
-body.in-rooms[data-room-seat='standing'] #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice) {
+body.in-rooms[data-room-seat='standing'] #quiz-modal :is(.quiz-feedback, .quiz-penalty-notice, .quiz-review-hint) {
   min-height: 0 !important;
   font-size: 18px;
 }

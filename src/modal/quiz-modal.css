@@ -77,6 +77,11 @@
 }
 
 /* Individual option button */
+.quiz-option-btn,
+.quiz-review-hint {
+  font-size: 0.95rem;
+}
+
 .quiz-option-btn {
   display: flex;
   align-items: center;
@@ -89,7 +94,6 @@
   color: var(--hm-text, #eaeaea);
   cursor: pointer;
   text-align: left;
-  font-size: 0.95rem;
   transition: all 0.15s ease;
 }
 
@@ -310,7 +314,5 @@
 }
 
 .quiz-review-hint {
-  font-size: 0.8rem;
-  opacity: 0.85;
   margin-top: 0.35rem;
 }

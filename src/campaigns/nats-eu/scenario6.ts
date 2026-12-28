@@ -468,7 +468,7 @@ export const natsEuScenario6Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The monitoring service account (svc-monitor) changed its own poll interval at 03:00 and referenced change ticket CHG-0412. Is it a finding?',
             options: [
-              'Benign: a service account changing its own config on schedule, with a ticket - verify the ticket, note it',
+              'Benign: a service account changing its own config on schedule, with a ticket reference - note the ticket',
               'Finding: service accounts must never change configuration, ticket or not - revoke its config rights, report',
               'Finding: 03:00 is off-hours for any actor, scheduled or not - report it, hold the change until reviewed',
               'Benign: config entries are never findings, whatever the actor - skip it, no need to check the ticket',
@@ -527,7 +527,7 @@ export const natsEuScenario6Data: ScenarioData = {
       id: 'decode-sar1',
       nice: ['T0153', 'K0740'],
       title: 'Decode the Routine Downlink',
-      description: 'Lock modem 1 on the 1414 MHz imagery carrier and hold C/N above 8 dB through the high-elevation part of the pass, roughly 14:05 to 14:08.',
+      description: 'Lock modem 1 on the 1414 MHz imagery carrier and hold C/N above 8 dB through the high-elevation part of the pass, roughly 14:05 to 14:08:30.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['acquire-sar1'],
       conditions: [
@@ -741,7 +741,7 @@ export const natsEuScenario6Data: ScenarioData = {
       nice: ['T1118', 'T1548', 'K0686'],
       title: 'Sample the Access Rights',
       description:
-        "Before you write the return, check this month's access sample: the duty roster against the spacecraft rights table. A login that works says nothing about whether its rights fit the job.",
+        "Before you write the return, check this month's access sample: the duty roster against the spacecraft rights table. Both are given in the question; these accounts are not on the station's Access Control panel. A login that works says nothing about whether its rights fit the job.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['decode-sar2'],
       timeLimitSeconds: 3 * 60,
@@ -813,7 +813,7 @@ export const natsEuScenario6Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'A dormant account with maintenance privileges is exposure whether or not anyone used it, and the failed logins at 02:47 show someone was trying it. Filtering out unsuccessful attempts would hide the very thing Group Security needs to see, and a return only needs the findings that are really there. That closes the baseline: the trail is read, three warnings are dispositioned, two accounts are reconciled and two passes are decoded.',
+              'A dormant account with maintenance privileges is exposure whether or not anyone used it, and the failed logins at 02:47 show someone was trying it. Filtering out unsuccessful attempts would hide the very thing Group Security needs to see, and a return only needs the findings that are really there. That closes the baseline: the trail is read, three warnings are dispositioned, two accounts are closed, the roster is reconciled and two passes are decoded.',
             pointPenalty: 5,
             documentSection: 'Findings',
             documentLine:
@@ -900,7 +900,7 @@ export const natsEuScenario6Data: ScenarioData = {
           <em>[Text message from Priya Sharma at {{stationTime}}]</em>
         </p>
         <p>
-          "Charlie says you've got something on the contractor account, and you've flagged the entry with the time you saw it. That's the order I wanted, because I'll be reading the record later. Now you can disable the account."
+          "Charlie says you've got something on the contractor account, and you've flagged the entry. That's the order I wanted, because I'll be reading the record later. Now you can disable the account."
         </p>
         `,
         character: Character.PRIYA_SHARMA,

@@ -723,7 +723,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'analyzer-on-beacon': {
         text: `
         <p>
-          There's the beacon, a single steady line. The imagery carrier is too wide to show you anything useful at this span, but this line is going to walk across the screen as the satellite moves, and I want you to see which way. Next, open the pass schedule and find when SAR-1 rises.
+          That's where the beacon will show, as a single steady line once the satellite is up. The imagery carrier is too wide to show you anything useful at this span, but that line is going to walk across the screen as the satellite moves, and I want you to see which way. Next, open the pass schedule and find when SAR-1 rises.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

@@ -128,7 +128,7 @@ export const hamSdrO03Data: ScenarioData = {
         id: 'read-the-marks',
         nice: ['K0925'],
         title: 'Read the Marks',
-        description: `Tune to each mark in ${SIGNALBENCH_NAME}: 446.100, 446.400 and 445.503 MHz. Note how each one looks with the antenna on.`,
+        description: `Tune to each mark in ${SIGNALBENCH_NAME}: 446.100, 446.400 and 445.503 MHz. Look at how each one looks with the antenna on.`,
         points: 10,
         conditions: [
           locatedAt(markAt(O03_CLUB_HZ, 'Read 446.100 MHz'), `laptop > ${SIGNALBENCH_OPEN_LABEL}`),
@@ -144,7 +144,8 @@ export const hamSdrO03Data: ScenarioData = {
         id: 'take-the-antenna-off',
         nice: ['T0237', 'K0761'],
         title: 'Take the Antenna Off',
-        description: 'Unscrew the antenna lead from the receiver and fit the 50 ohm termination. Then look at 446.100 MHz again.',
+        description:
+          'Unscrew the antenna lead from the receiver and fit the 50 ohm termination, a plug that stands in for the antenna and brings in no signals. Then look at 446.100 MHz again.',
         points: 20,
         conditions: [
           eventHappened(`connect:${O03_TERMINATION_CONNECTION}`, {}, 'Termination fitted to the receiver'),
@@ -179,7 +180,7 @@ export const hamSdrO03Data: ScenarioData = {
         id: 'refit-and-sort',
         nice: ['S0842', 'K0925'],
         title: 'Refit and Sort',
-        description: 'Put the antenna lead back on the receiver, find the club station again, and sort the four marks for the log.',
+        description: 'Put the antenna lead back on the receiver, find the station on 446.100 MHz again, and sort the four marks for the log.',
         points: 25,
         conditions: [
           eventHappened(`connect:${O03_REFIT_CONNECTION}`, {}, 'Antenna back on the receiver'),

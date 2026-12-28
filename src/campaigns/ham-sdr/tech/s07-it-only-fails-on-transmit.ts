@@ -101,7 +101,7 @@ export const hamTechS07Data: ScenarioData = {
         nice: ['T1092', 'T0513'],
         title: 'Verify the Transmit Load',
         description:
-          'Key the radio and read the radio terminals while it transmits. Then connect the feed line to the radio, call Riley on 146.550, hold a transmission without a reset and finish a short exchange.',
+          'Key the radio and read the radio terminals while it transmits. Then switch the radio off, connect the feed line, switch it on, call Riley on 146.550, hold a transmission without a reset and finish a short exchange.',
         points: 20,
         conditions: [
           measured(

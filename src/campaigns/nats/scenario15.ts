@@ -824,7 +824,7 @@ export const scenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "Now that the HPA backoff is 10 dB, what's the correct status to send back to RedSky?",
             options: [
-              'Confirmed clear. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions below your slot. Proceed 5961 MHz V-pol as scheduled.',
+              'Confirmed clear. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions below the coordination floor. Proceed 5961 MHz V-pol as scheduled.',
               'Confirmed clear. TP-1 carrier 5967-6003 MHz H-pol muted for your window, spectrum released. Proceed 5961 MHz V-pol as scheduled.',
               'Cannot confirm. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions still under review. Recommend delaying your 5961 MHz uplink.',
               'Confirmed clear. TP-1 carrier retuning to 5950 MHz H-pol for wider margin, adjacent emissions unchanged. Proceed 5961 MHz V-pol as scheduled.',

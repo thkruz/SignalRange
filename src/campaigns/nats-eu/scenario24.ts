@@ -806,7 +806,8 @@ export const natsEuScenario24Data: ScenarioData = {
       id: 'decode-the-collect',
       nice: ['T0153', 'K0740', 'T1241'],
       title: 'Decode the Collect',
-      description: "Lock SH-02's RX modem on SAR-2, hold C/N above 8 dB through the high part of the pass, and keep the reference in holdover. Hold the collect to LOS.",
+      description:
+        "Lock SH-02's RX modem on SAR-2, hold C/N above 8 dB through the high part of the pass, and keep the reference in holdover until LOS. Once the collect is logged, go back to Galway; you do not have to wait for LOS.",
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['acquire-sar2-from-shetland'],
       conditions: [
@@ -836,8 +837,8 @@ export const natsEuScenario24Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which line goes in the incident log for the first half hour?',
             options: [
-              '03:01-03:16 rain band GW-01; 03:15 SAR-2 burn; 03:25 spoof on SH-02, holdover. SAR-1 delivered, SAR-2 in progress',
-              'Half an hour of attacks on both sites, with both collects at risk, and the incident escalated to Rotterdam for a decision',
+              '03:01-03:16 rain GW-01; 03:15 SAR-2 burn; 03:21 carrier notched; 03:25 spoof SH-02, holdover. SAR-1 delivered, SAR-2 in progress',
+              'Half an hour of attacks on both sites, with both collects put at risk, and the whole incident escalated to Rotterdam for a decision',
               'Rain, a burn, a jammer and a spoof, all handled, so there is nothing to report to the customer or the day shift',
               'SAR-1 and SAR-2 collected as planned, with the weather and interference noted in passing and no actions listed',
             ],
@@ -1128,7 +1129,7 @@ export const natsEuScenario24Data: ScenarioData = {
       nice: ['S0421', 'K0645'],
       title: 'Safe the Network',
       description:
-        "Chain down now; there's no need to wait for LOS at 04:01:35. At Galway, turn the HPA off, mute the BUC and take the carrier off air. Shetland stays in holdover until a probe says its sky is honest.",
+        "Chain down now; there's no need to wait for LOS at 04:01:35. At Galway, turn the HPA off, mute the BUC and take the carrier off air. Shetland stays in holdover until a probe at 04:30, a brief test of its GNSS, shows the spoofer has gone.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['hop-and-deliver'],
       timeLimitSeconds: 2 * 60,
@@ -1303,7 +1304,7 @@ export const natsEuScenario24Data: ScenarioData = {
       'hop-and-deliver': {
         text: `
         <p>
-          PLD-SAFE is acknowledged under TRANSEC, through sleet, with one station on holdover, and after a carrier sat in the other station's band earlier tonight. That's three contacts. Whatever they planned for tonight, it wasn't this.
+          PLD-SAFE is acknowledged under TRANSEC, through sleet, with one station on holdover, and after a carrier sat in Galway's band earlier tonight. That's three contacts. Whatever they planned for tonight, it wasn't this.
         </p>
         `,
         character: Character.PRIYA_SHARMA,

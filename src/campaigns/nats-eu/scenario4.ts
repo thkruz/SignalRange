@@ -231,7 +231,7 @@ export const natsEuScenario4Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The command key signs each command so the spacecraft can verify it came from NATS, and that's what today's rotation controlled. The traffic key encrypts the payload data in both directions and follows Rotterdam's schedule, not yours. The two keys are separate material on separate schedules, and only the command key was due today.",
+              "The command key signs each command so the spacecraft can verify it came from NATS, and that's what today's rotation controlled. The traffic key encrypts the payload data in both directions and follows Rotterdam's schedule, not yours. The two keys are separate material on separate schedules, and only the command key was yours to rotate before the pass.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -572,7 +572,7 @@ export const natsEuScenario4Data: ScenarioData = {
       nice: ['K0875', 'T0431', 'T0237'],
       title: 'Read the Traffic Key Alarm',
       description:
-        'Shortly after LOS, the RX payload panel starts reporting decrypt failures and an unverified authentication tag, and the traffic key reads Mismatch. Read the alarm before you touch anything.',
+        'At 14:11, as SAR-1 leaves, the RX payload panel starts reporting decrypt failures and an unverified authentication tag, and the traffic key reads Mismatch. Read the alarm before you touch anything.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['secure-the-chain'],
       conditions: [

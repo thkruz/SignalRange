@@ -471,7 +471,7 @@ export const scenario18Data: ScenarioData = {
             reviewHint: 'Check the age of the pointing data and how the ACU calculates target error.',
             correctIndex: 0,
             explanation:
-              'A 9-meter C-band dish has a beamwidth of roughly half a degree, so a few tenths of a degree of ephemeris error puts the bird on the shoulder of the beam, present but degraded. At 0.4 deg off, the beacon loses about 6 dB. Program-track LOCKED only means the dish is where the ephemeris said it should be, not where the satellite is.',
+              'A 9-meter C-band dish has a beamwidth of about 0.6°, so a few tenths of a degree of ephemeris error puts the bird on the shoulder of the beam, present but degraded. At 0.4 deg off, the beacon loses about 6 dB. Program-track LOCKED only means the dish is where the ephemeris said it should be, not where the satellite is.',
             pointPenalty: 5,
             preserveOptionOrder: true,
           },

@@ -37,7 +37,7 @@ export const hamTechS10Data: ScenarioData = {
         nice: ['K0645', 'K0773'],
         title: 'Check the Segment',
         description:
-          'Read the privilege card and answer the worksheet: the phone segment limits, the highest USB dial frequency that keeps the whole signal inside it, and whether voice is allowed on 28.250 MHz.',
+          'Read the privilege card and answer the worksheet: the phone (voice) segment limits, the highest USB dial frequency that keeps the whole signal inside it, and whether voice is allowed on 28.250 MHz.',
         points: 10,
         conditions: [worksheetCorrect('s10-segment', 'Segment limits worked out'), quiz('S10-Q1'), quiz('S10-Q2')],
       },
@@ -60,7 +60,7 @@ export const hamTechS10Data: ScenarioData = {
         nice: ['T1567', 'K0925'],
         title: 'Fine Tune with RIT',
         description:
-          'A station on 28.420 MHz is a few hundred hertz off your dial and sounds distorted. Tune there, turn on RIT and use it to copy that station, then transmit briefly to confirm that your transmit frequency stayed on 28.420 MHz.',
+          'A station on 28.420 MHz is a few hundred hertz off your dial and sounds distorted. Tune there, turn on RIT (receiver incremental tuning, the CLAR control: it moves only what you hear) and use it to copy that station, then transmit briefly to confirm that your transmit frequency stayed on 28.420 MHz.',
         points: 15,
         conditions: [
           heard('s10-offset-voice', 0.6, { deviceId: 'hf' }, 'Off-frequency station copied'),
@@ -88,7 +88,8 @@ export const hamTechS10Data: ScenarioData = {
         id: 'compare-modes',
         nice: ['K0812'],
         title: 'Compare CW and FT8',
-        description: 'Tune the CW example on 28.060 MHz and the FT8 example on 28.074 MHz, compare how narrow they are, and place them on the band chart.',
+        description:
+          'Tune the CW (Morse code) example on 28.060 MHz and the FT8 (a slow, very narrow data mode) example on 28.074 MHz, compare how narrow they are, and place them on the band chart.',
         points: 15,
         conditions: [
           heard('hf-bg-cw', 0.3, { deviceId: 'hf' }, 'CW example copied'),

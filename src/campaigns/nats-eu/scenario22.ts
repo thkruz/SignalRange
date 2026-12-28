@@ -346,7 +346,7 @@ export const natsEuScenario22Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The record holds five incidents, in the order of what the station receives (twice), what it transmits, what it keeps time by and what it commands with. The 12th covers the carrier and the spray together, and the hop-set retirement is a cost of the 16th, not a sixth incident. Each incident needed more access than the last, and each one was possible with what was exported on the 12th.',
+              'The record holds five incidents, in the order of what the station receives (twice), what it transmits, what it keeps time by and what it commands with. The 12th covers the carrier and the spray together, and the hop-set retirement is a cost of the 16th, not a sixth incident. Each incident needed more access than the last, and each later one was possible with what was exported on the 12th.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -662,7 +662,8 @@ export const natsEuScenario22Data: ScenarioData = {
             evidence: ['record-read', 'chain-read'],
             decisionOptions: [
               {
-                label: 'One actor, one method: every event used a parameter from the 12 April export, and the KG-01 log ties the command-link probe to the same off-station source',
+                label:
+                  'One actor, one method: every later event used a parameter from the 12 April export, and the KG-01 log ties the command-link probe to the same off-station source',
                 correctWhen: { fact: 'evidence-chain-intact', is: true },
                 consequence: { log: 'Attribution: single actor, single method, origin the 12 April configuration export; command-link probe tied by the KG-01 unit log' },
               },
@@ -679,7 +680,7 @@ export const natsEuScenario22Data: ScenarioData = {
               {
                 label: 'Unrelated events: interference is common on the west coast, sprays are constant, the spoof was a GNSS anomaly and the replay a counter glitch',
                 feedback:
-                  "Each of those explanations was ruled out on its own day, in its own record: the carrier followed the plan, the spoof was local, and the replay matched your own frame. Five coincidences inside one exported parameter set isn't the simpler story.",
+                  "Each of those explanations was ruled out on its own day, in its own record: the carrier followed the plan, the spoof was local, and the replay matched your own frame. Four coincidences inside one exported parameter set isn't the simpler story.",
               },
               {
                 label: 'An insider: only someone on the station could have known the frequency plan, the command carrier and the key schedule, so the leak came from inside',
@@ -688,7 +689,7 @@ export const natsEuScenario22Data: ScenarioData = {
               },
             ],
             explanation:
-              'The chain is the export first, then every input in turn using what the export contained. The command-link probe is the only event the station can tie to an off-station source, and only through the KG-01 log. With that log, the report says one actor. Without it, the report says one actor for four events and an unattributable fifth, and says why.',
+              'The chain turns on the export: every later input was attacked using what it contained. The command-link probe is the only event the station can tie to an off-station source, and only through the KG-01 log. With that log, the report says one actor. Without it, the report says one actor for four events and an unattributable fifth, and says why.',
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -774,7 +775,7 @@ export const natsEuScenario22Data: ScenarioData = {
       id: 'board-summary',
       nice: ['T1606'],
       title: 'Brief the Board',
-      description: "Write one paragraph for the people who won't read the timeline. Cover the impact, the exposure, the cost and the ask.",
+      description: "Write one paragraph for the people who won't read the timeline. Cover the impact, the exposure, the cost and what has changed.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['continuity-plan'],
       timeLimitSeconds: 3 * 60,
@@ -787,7 +788,7 @@ export const natsEuScenario22Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What does the board paragraph say?',
             options: [
-              'Five deliberate events over ten days, enabled by one export; no pass lost, one hop set spent, one key rotated; four changes in force',
+              'Five deliberate events over ten days, four enabled by one export; no pass lost, one hop set spent, one key rotated; four changes in force',
               'The station has been under sustained attack by a hostile state and requires immediate investment in hardened equipment and additional staff',
               'Several technical anomalies occurred during April; all were resolved by the operator on duty and no further action is required',
               'A security breach on 12 April exposed the station configuration; the full extent of the compromise is still unknown',
@@ -798,7 +799,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Board',
             documentLine:
-              "Board summary: five deliberate events 12-21 Apr against GW-01's downlink, uplink, timing reference and command link, enabled by an unauthorized configuration export on 12 Apr. No pass lost. Cost: one TRANSEC hop set, one out-of-cycle key rotation. Source unlocated, referred to specialist assets. Four procedural changes in force from 22 Apr; no capital ask.",
+              "Board summary: five deliberate events 12-21 Apr against GW-01's downlink, uplink, timing reference and command link, the last four enabled by an unauthorized configuration export on 12 Apr. No pass lost. Cost: one TRANSEC hop set, one out-of-cycle key rotation. Source unlocated, referred to specialist assets. Four procedural changes in force from 22 Apr; no capital ask.",
           },
           mustMaintain: false,
         },
@@ -866,11 +867,11 @@ export const natsEuScenario22Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The header says what the report is, what it covers, what it found and where it stopped. "State-level" is a claim, "resolved" is a wish, and "compromised" without the rest is a headline. Only the first option is a finding.',
+              'The header says what the report is, what it covers, what it found and where it stopped. "State-level" is a claim, "resolved" is a wish, and "compromised" without the rest is a headline. Only the header with one actor, one method and no named party is a finding.',
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
-              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - parameters obtained by the unauthorized configuration export of 12 Apr 02:33Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
+              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - the four after the first used parameters obtained by the unauthorized configuration export of 12 Apr 02:33Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
           },
           mustMaintain: false,
         },

@@ -58,7 +58,7 @@ export const hamTechS05Data: ScenarioData = {
         nice: ['T1566', 'T1611'],
         title: 'Assemble the Antenna',
         description:
-          'Inspect the dipole, then connect the feed line to it. The elements are cut slightly long, so leave them alone for now. With the receiver on the dipole, record a baseline reading of the reference signal.',
+          'Inspect the dipole, then connect the feed line to it. The elements are cut slightly long, so leave them alone for now. With the receiver on the dipole, record a baseline reading of the reference signal on 146.550 MHz FM.',
         points: 15,
         conditions: [
           eventHappened('inspect:dipole', {}, 'Dipole inspected'),
@@ -71,7 +71,7 @@ export const hamTechS05Data: ScenarioData = {
         nice: ['T0431', 'S0842'],
         title: 'Find the Resonant Region',
         description:
-          'Replace the receiver with the analyzer at the coax, calibrate it and sweep 120 to 160 MHz. Shorten both elements by the same amount, sweep again, and stop when the dip sits on 146.550 MHz.',
+          'Replace the receiver with the analyzer at the coax, calibrate it and sweep 120 to 160 MHz. Shorten both elements by the same amount, sweep again, and stop when the dip, the low point of the curve, is within 1 MHz of 146.550 MHz.',
         points: 20,
         conditions: [
           eventHappened('calibrate:analyzer', {}, 'Analyzer calibrated'),
@@ -110,7 +110,8 @@ export const hamTechS05Data: ScenarioData = {
         id: 'check-exposure',
         nice: ['K0773'],
         title: 'Check the Exposure Plan',
-        description: 'Before anyone transmits on this antenna, estimate the power density at 1 m from 5 W, the antenna gain, the duty cycle and the public limit.',
+        description:
+          'Before anyone transmits on this antenna, fill in the RF exposure worksheet in the Logbook: the power density at 1 m from 5 W, the antenna gain and the duty cycle, compared with the public limit.',
         points: 10,
         conditions: [worksheetCorrect('s05-exposure', 'Exposure estimate within limit')],
       },
@@ -158,7 +159,7 @@ export const hamTechS05Data: ScenarioData = {
         Emotion.CONFIDENT
       ),
       'resonant-region': riley(
-        "The dip is right on 146.550, so you trimmed it evenly and stopped at the right place. Now let's see how the antenna's direction matters, because the reference signal is vertical.",
+        "The dip is close enough to 146.550, so you trimmed it evenly and stopped at the right place. Now let's see how the antenna's direction matters, because the reference signal is vertical.",
         Emotion.EXCITED
       ),
       'match-polarization': riley(

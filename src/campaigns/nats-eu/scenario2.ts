@@ -83,7 +83,7 @@ export const natsEuScenario2Data: ScenarioData = {
   subtitle: 'Acceptance Testing & Link Budgets',
   duration: '30-35 min',
   missionType: 'Commissioning',
-  description: `GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>Charlie has left the site survey numbers on the console. Read the ones you can verify on the console first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.`,
+  description: `GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>The site survey numbers are in the brief. Read the ones you can verify on the console first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.`,
   equipment: ['4m Ku-Band LEO Tracking Antenna', 'Ku-Band RF Front End (13100 MHz LNB LO)', 'Link Analysis Console', 'QPSK 3/4 Receiver'],
   settings: {
     isSync: true,
@@ -217,7 +217,7 @@ export const natsEuScenario2Data: ScenarioData = {
       id: 'reference-and-lnb',
       nice: ['T0431', 'K0740'],
       title: 'Reference and LNB Check',
-      description: 'Confirm the GPSDO is locked and the LNB is thermally stable, because both feed the system noise figure the test card assumes.',
+      description: 'Confirm the GPSDO is locked (it keeps the frequency accurate) and the LNB is thermally stable (the test card assumes its noise temperature).',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['tx-cold-check'],
       timeLimitSeconds: 2 * 60,
@@ -283,7 +283,7 @@ export const natsEuScenario2Data: ScenarioData = {
       id: 'open-link-analysis',
       nice: ['S0015'],
       title: 'Open the Link Analysis Console',
-      description: 'Open the Link Analysis tab, which holds the acceptance worksheet, and read the survey numbers before you start entering values.',
+      description: 'Open the Link Analysis tab, which holds the acceptance worksheet. Have the survey numbers from the brief in front of you before you start entering values.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['read-the-rack'],
       timeLimitSeconds: 2 * 60,
@@ -463,7 +463,7 @@ export const natsEuScenario2Data: ScenarioData = {
       nice: ['S0015', 'T0153', 'T0513'],
       title: 'Measure and Commit the Link',
       description:
-        'With the receiver locked on the 1414 MHz downlink, go back to Link Analysis and press Commit Link near culmination, between 14:05:10 and 14:08:20. Acceptance needs at least 4 dB of margin over the 4.2 dB demodulator threshold.',
+        'With the receiver locked on the 1414 MHz downlink, go back to Link Analysis and press Commit Link at culmination, about 14:06:45, so the card records the peak (a press between about 14:05:10 and 14:08:20 can pass). Acceptance needs at least 4 dB of margin over the 4.2 dB demodulator threshold.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['rising-leg'],
       conditions: [
@@ -682,7 +682,7 @@ export const natsEuScenario2Data: ScenarioData = {
         <em>[Text message from Charlie Brooks at 13:44]</em>
       </p>
       <p>
-        "First light was a start, but it doesn't count as acceptance. Rotterdam wants a number on a signed card before they'll schedule us for real tasking, which means real customer passes. That number has to be predicted before it's measured, otherwise it isn't a test, it's a guess that happened to work. The survey figures are on the Link Analysis console. Read the ones you can check against the rack first, and do the arithmetic before AOS."
+        "First light was a start, but it doesn't count as acceptance. Rotterdam wants a number on a signed card before they'll schedule us for real tasking, which means real customer passes. That number has to be predicted before it's measured, otherwise it isn't a test, it's a guess that happened to work. The survey figures are in the brief, and you'll enter them on the Link Analysis console. Read the ones you can check against the rack first, and do the arithmetic before AOS."
       </p>
       `,
       character: Character.CHARLIE_BROOKS,

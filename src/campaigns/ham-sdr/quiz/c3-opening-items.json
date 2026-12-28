@@ -123,7 +123,7 @@
     },
     { "localId": "O06-Q1", "officialId": "T3B02", "explanation": "Polarization follows the electric field. The arms of a dipole lie along that field." },
     { "localId": "O06-Q2", "officialId": "T9A04", "explanation": "A short flexible antenna is far below the length it needs, so it turns less of the signal into something useful." },
-    { "localId": "O06-Q3", "officialId": "T9A08", "explanation": "19 inches is about 49 cm, one quarter wave at 146 MHz. One arm of your dipole is the same length." },
+    { "localId": "O06-Q3", "officialId": "T9A08", "explanation": "19 inches is about 48 cm, one quarter wave at 146 MHz. One arm of your dipole is close to the same length." },
     { "localId": "O06-Q4", "officialId": "T9A02", "explanation": "A coil in the element makes a short antenna act like a longer one." },
     { "localId": "O06-Q5", "officialId": "T9A07", "explanation": "Metal around the antenna holds the signal back. A room costs signal in the same way, though usually less." },
     { "localId": "O06-Q6", "officialId": "T9A06", "explanation": "A Yagi puts most of its response into one direction. Your dipole spreads it over two sides." },

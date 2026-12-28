@@ -724,7 +724,7 @@ export const scenario16Data: ScenarioData = {
       nice: ['T0153', 'K0740'],
       title: 'Verify Receiver Locked',
       description:
-        'Switch to RX Analysis. With the uplink back on the air, your own carrier comes back down through TIDEMARK-1. Confirm RX modem 1 has reacquired it with a healthy C/N margin of at least 8 dB, now that the LNB is locked.',
+        'Switch to RX Analysis. With the uplink back on the air, your own carrier comes back down through TIDEMARK-1. Confirm RX modem 1 has reacquired it with a healthy C/N reading of at least 8 dB, now that the LNB is locked.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['verify-tx-output-clean'],
       timeLimitSeconds: 3 * 60,
@@ -838,7 +838,7 @@ export const scenario16Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'James Okafor is still on the line. Which message do you send him?',
             options: [
-              'Three faults found and cleared in priority order. The link is operational, and a written report follows within the hour.',
+              'Your dropouts traced to three faults, now cleared in priority order. The link is operational, and a written report follows within the hour.',
               'No faults found on our end after a full board check. The link is operational. Please check the vessel terminals on your side.',
               'Three faults hit VT-01 at once and the link is still degraded. Recovery is under way. Expect an update within the hour.',
               "Equipment failure on VT-01 across three subsystems. The link is down. We're escalating to vendor support, with no restoration ETA yet.",

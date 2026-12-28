@@ -681,7 +681,7 @@ export const scenario14Data: ScenarioData = {
       id: 'hpa-backoff-decision-quiz',
       nice: ['S0675', 'K0721'],
       title: 'HPA Backoff Decision',
-      description: "Reducing HPA backoff would add a couple of dB of uplink power. Decide whether that's the right move right now.",
+      description: "Reducing HPA backoff would add about 3 dB of uplink power. Decide whether that's the right move right now.",
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['open-tx-chain'],
       timeLimitSeconds: 2 * 60,
@@ -810,7 +810,7 @@ export const scenario14Data: ScenarioData = {
       id: 'decision-hold',
       nice: ['K0721', 'S0593'],
       title: 'Make the Call',
-      description: 'Given current link state, log your operational call for the next ten minutes.',
+      description: 'Given current link state, log your operational call for the rest of this front.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['handover-threshold-quiz'],
       timeLimitSeconds: 2 * 60,
@@ -1010,7 +1010,7 @@ export const scenario14Data: ScenarioData = {
       'document-handover-avoided': {
         text: `
         <p>
-          Clean ride through. Drop James a line on the portal that we held, then log it with the trigger thresholds you were watching - if it'd gone the other way, the next operator should know what we were looking at. Good shift.
+          Clean ride through. Log it, note that we held for James, and include the trigger thresholds you were watching - if it'd gone the other way, the next operator should know what we were looking at. Good shift.
         </p>
         `,
         character: Character.DANA_TORRES,

@@ -308,7 +308,7 @@ export const scenario24Data: ScenarioData = {
       id: 'sequencing-quiz',
       nice: ['S0807', 'S0593'],
       title: 'Set the Sequence',
-      description: 'Decide the order of the work before you touch anything. That is the heart of incident command.',
+      description: 'Decide the order of the work before you touch anything. That is the heart of incident command. The front is about 4 minutes out, so decide quickly.',
       groundStation: 'VT-01',
       prerequisiteObjectiveIds: ['review-mission-brief'],
       timeLimitSeconds: 3 * 60,

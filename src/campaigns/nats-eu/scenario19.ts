@@ -231,7 +231,7 @@ export const natsEuScenario19Data: ScenarioData = {
       nice: ['K0645', 'K0925'],
       title: 'Read the Brief',
       description:
-        'Open the shift brief. It covers the reissued plan, the hop set keyed at Rotterdam, the two commands SAR-2 needs inside its window, and what a NAK with a Valid key means.',
+        'Open the shift brief. It covers the reissued plan, the hop set loaded by Rotterdam, the two commands SAR-2 needs inside its window, and what a NAK with a Valid key means.',
       groundStation: 'GW-01',
       freezesScenarioTimer: true,
       prerequisiteObjectiveIds: [],
@@ -561,7 +561,7 @@ export const natsEuScenario19Data: ScenarioData = {
       nice: ['K0926', 'K0751', 'T1250'],
       title: 'Call the NAK',
       description:
-        'Send PLD-STATUS. From {{at:event:sar2-uplink-jam:start:s|13:22:30}} it comes back NAK, which means the uplink is denied, even though the key reads Valid, Doppler is on and the window is open. The jam returns through the command transponder at 1320 MHz IF, so look for it on the analyzer (center 1320 MHz, span 10 MHz), not in the 1370 MHz video window. Read the key and the console, then call it.',
+        'Give it ten seconds, then send PLD-STATUS. It comes back NAK, which means the uplink is denied, even though the key reads Valid, Doppler is on and the window is open. The jam returns through the command transponder at 1320 MHz IF, so look for it on the analyzer (center 1320 MHz, span 10 MHz), not in the 1370 MHz video window. Read the key and the console, then call it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['first-command'],
       timeLimitSeconds: 2 * 60,

@@ -505,7 +505,7 @@ export const natsEuScenario20Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The offset is a few hundred microseconds at most and the clock shows whole seconds. The unit believes what it hears, so its front panel cannot warn you. The delta-T and the second station did.',
+              'The offset is hundreds of microseconds or more, and the clock shows only whole seconds. The unit believes what it hears, so its front panel cannot warn you. The delta-T and the second station did.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -581,7 +581,7 @@ export const natsEuScenario20Data: ScenarioData = {
               },
             ],
             explanation:
-              "The constellation is healthy, the offset is walking and the other station is clean, so this is a spoof local to Galway. It isn't an outage, because nothing was lost, and it isn't a fault, because nothing on the station is broken. The defense is to stop trusting the input rather than fix the equipment: take GNSS down, let the oscillator free-run, and fly the pass on a reference that's a few hundred microseconds off true but no longer moving.",
+              "The constellation is healthy, the offset is walking and the other station is clean, so this is a spoof local to Galway. It isn't an outage, because nothing was lost, and it isn't a fault, because nothing on the station is broken. The defense is to stop trusting the input rather than fix the equipment: take GNSS down, let the oscillator free-run, and fly the pass on a reference that's hundreds of microseconds or more off true but no longer moving.",
             pointPenalty: 10,
           },
           mustMaintain: false,

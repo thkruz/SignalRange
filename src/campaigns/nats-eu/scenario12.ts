@@ -237,7 +237,7 @@ export const natsEuScenario12Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The test plan runs power, pattern, decode and record in that order. Why does the order matter when the console will accept the commands in any order?',
             options: [
-              'Each step is evidence for the next: the pattern shows power, and the decode shows the pattern is on the air.',
+              'Each step rests on the one before: PLD-ON powers the payload, the pattern puts a signal on the air, and only the decode proves both.',
               "It's the order the commands are listed on the TT&C console: the card copies the console so the two records match.",
               "It doesn't matter if every step is finished before LOS: the card records results, not the sequence.",
               'The payload rejects PLD-TEST-PATTERN unless PLD-ON came first: the spacecraft enforces the order itself.',
@@ -829,7 +829,7 @@ export const natsEuScenario12Data: ScenarioData = {
       nice: ['T1092', 'S0842', 'T0513'],
       title: 'First Imagery Decode',
       description:
-        'Retune RX modem 1 from 1414 MHz to 1340 MHz (11760 MHz RF), lock the test pattern, and hold C/N above 8 dB. Then press Commit Link near maximum elevation (10:10:45), with at least 4 dB of margin over the 4.2 dB threshold, and put the number on the card beside your prediction.',
+        'Retune RX modem 1 from 1414 MHz to 1340 MHz (11760 MHz RF), lock the test pattern, and hold C/N above 8 dB (the commit itself needs 8.2 dB: 4 dB over the 4.2 dB threshold). Then press Commit Link near maximum elevation (10:10:45), with at least 4 dB of margin over the 4.2 dB threshold, and put the number on the card beside your prediction.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['secure-for-decode'],
       conditions: [

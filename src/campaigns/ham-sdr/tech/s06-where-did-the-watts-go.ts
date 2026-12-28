@@ -38,7 +38,8 @@ export const hamTechS06Data: ScenarioData = {
         id: 'fault-baseline',
         nice: ['T0431', 'T1611'],
         title: 'Record the Fault Baseline',
-        description: 'With the antenna connected, key the radio briefly for a test and read the SWR meter while keyed. Release the key right after the reading.',
+        description:
+          'With the antenna connected, pick Identify on the mic card, so your call sign goes out with the test. Key the radio briefly and read the SWR meter (standing wave ratio) while keyed. Release the key right after the reading.',
         points: 10,
         conditions: [
           swrReading({ min: 2, termination: 'antenna', current: false }, 'High SWR recorded on the antenna'),
@@ -63,7 +64,7 @@ export const hamTechS06Data: ScenarioData = {
         nice: ['T0237', 'K0761'],
         title: 'Test the Long Feed Line',
         description:
-          'Put the meter back on the long coax and move the dummy load to the far end of that cable using the barrel adapter. Take a short reading with the load in place of the antenna.',
+          'Put the meter back on the long coax and move the dummy load to the far end of that cable using the barrel adapter (a small joiner for two cable ends). Take a short reading with the load in place of the antenna.',
         points: 15,
         conditions: [
           swrReading({ min: 1.8, termination: 'dummy-load', current: false }, 'Long coax with a load at its far end still reads poorly'),
@@ -107,7 +108,7 @@ export const hamTechS06Data: ScenarioData = {
         nice: ['T1092', 'S0889'],
         title: 'Repeat Both Radio Tests',
         description:
-          'Repeat the dummy-load test, then the antenna test, using the new coax. When both read well, call Riley on 146.550 and finish a short exchange with your call sign.',
+          'Repeat the dummy-load test, then the antenna test, using the new coax. Pick Identify on the mic card for the antenna test. When both read well, call Riley on 146.550 and finish a short exchange with your call sign.',
         points: 20,
         conditions: [
           swrReading({ max: 1.3, termination: 'dummy-load', afterEvent: 'install:spare-coax', current: false }, 'New coax into the dummy load reads low'),

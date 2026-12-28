@@ -771,7 +771,7 @@ export const scenario19Data: ScenarioData = {
               "TX IF = uplink RF − LNB LO = 6053 − 5250 = 803 MHz. AURORA's chain uses the one LO 5250 - the same on both sides",
               "TX IF = 1447 MHz per the transmit SOP. AURORA's chain uses its own BUC LO - see the separate transmit procedure for the value",
             ],
-            reviewHint: 'Check the transmit authorization boundary and the safe state in the SOP.',
+            reviewHint: "Work the TX IF from the BUC LO in the brief's reference table.",
             correctIndex: 0,
             explanation:
               'The worked formula carries both the number and the trap in one line. Mixing up 7500 and 7000 has burned a real operator here, leaving the carrier 500 MHz off. The LNB LO belongs to the receive chain, and a bare number with no working breaks the day the LO changes.',

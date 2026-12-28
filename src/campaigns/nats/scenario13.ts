@@ -450,7 +450,7 @@ export const scenario13Data: ScenarioData = {
             reviewHint: 'Compare the electrical load and the available cooling with normal settings.',
             correctIndex: 0,
             explanation:
-              'Two causes stack. At 33 dB the BUC draws 4.0 A against 3.1 A at 23 dB, and with a healthy fan that alone would settle in the mid-50s. The degraded fan pushes the same dissipation toward the mid-60s. The gain is the cause you can remove live, and the fan is why the swap ticket still matters.',
+              'Two causes stack. At 33 dB the BUC draws 4.0 A against 3.1 A at 23 dB, and with a healthy fan that alone would settle in the mid-50s. The degraded fan pushes the same dissipation higher still, how much higher depending on how bad the fan is. The gain is the cause you can remove live, and the fan is why the swap ticket still matters.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -609,7 +609,7 @@ export const scenario13Data: ScenarioData = {
             reviewHint: 'Read back the applied settings and live outputs on both TX panels.',
             correctIndex: 0,
             explanation:
-              "The BUC dropped 10 dB, from about 2 dB under its P1dB to about 12 dB under it, so there's no saturation risk and 10 dB less to dissipate. The HPA's ALC raised its own gain by the same 10 dB, so its output, back-off and IM3 didn't move. The customer EIRP is unchanged.",
+              "The BUC dropped 10 dB, from about 2 dB under its P1dB to about 12 dB under it, so there's no saturation risk and 10 dB less to dissipate. The HPA's ALC raised its own gain by the same 10 dB, so its output and back-off didn't move. The customer EIRP is unchanged.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -767,10 +767,10 @@ export const scenario13Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which entry correctly records this action in the operations log?',
             options: [
-              '1003 - VT-01 BUC thermal trend (57->62°C, fan degraded) addressed by 10 dB gain de-rate. Trend reversing, swap ticket open, carrier nominal.',
-              '1003 - VT-01 BUC failure (over-temperature alarm at 70°C) forced BUC mute. Customer outage logged, swap ticket open, carrier restored.',
-              '1003 - VT-01 BUC thermal trend (57->62°C over 10 min) noted. Hold and monitor, no action taken, next shift to reassess, carrier nominal.',
-              '1003 - VT-01 BUC thermal trend (57->62°C over 10 min) addressed by on-shift BUC swap. Customer briefly down, ticket closed, carrier restored.',
+              'VT-01 BUC thermal trend (57->62°C, fan degraded) addressed by 10 dB gain de-rate. Trend reversing, swap ticket open, carrier nominal.',
+              'VT-01 BUC failure (over-temperature alarm at 70°C) forced BUC mute. Customer outage logged, swap ticket open, carrier restored.',
+              'VT-01 BUC thermal trend (57->62°C over 10 min) noted. Hold and monitor, no action taken, next shift to reassess, carrier nominal.',
+              'VT-01 BUC thermal trend (57->62°C over 10 min) addressed by on-shift BUC swap. Customer briefly down, ticket closed, carrier restored.',
             ],
             reviewHint: 'Compare the initial readings, intervention, verified result and follow-up work.',
             correctIndex: 0,

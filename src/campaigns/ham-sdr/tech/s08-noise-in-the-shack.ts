@@ -42,7 +42,8 @@ export const hamTechS08Data: ScenarioData = {
         id: 'record-pattern',
         nice: ['T1611'],
         title: 'Record the Noise Pattern',
-        description: 'Leave the tuning, gain and bandwidth alone and record the receiver noise. Every later reading is compared with this one.',
+        description:
+          'With the plug-in supply and the laptop charger both on, leave the tuning, gain and bandwidth alone and record the receiver noise. Every later reading is compared with this one.',
         points: 10,
         conditions: [measured({ instrument: 'receiver', quantity: 'noise-rise', min: 10, current: false }, 'Baseline noise recorded'), quiz('S08-Q1'), quiz('S08-Q2')],
       },
@@ -157,7 +158,10 @@ export const audioPractice: ScenarioData = {
   optionalPractice: true,
   followUpFor: 'ham-tech-s07',
   prerequisiteScenarioIds: ['ham-tech-s07'],
-  settings: techSettings(8, audioPracticeStation),
+  settings: {
+    ...techSettings(8, audioPracticeStation),
+    missionBriefUrl: 'https://docs.signalrange.space/campaign-3/followup-audio?content-only=true&dark=true',
+  },
   objectives: [
     briefObjective('Read the outgoing audio exercise in the brief.'),
     ...chain('review-mission-brief', [
@@ -166,7 +170,7 @@ export const audioPractice: ScenarioData = {
         nice: ['T0237', 'S0889'],
         title: 'Compare Two Audio Problems',
         description:
-          'Send the Test tone intent to Riley twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain turned up to 9. Read her two reports: one problem follows the power, the other follows the gain. Then answer the worksheet.',
+          'Choose Test tone on the mic card and send it to Riley twice. First at 15 W with the mic gain at 5, then at 5 W with the mic gain turned up to 9. Read her two reports: one problem follows the power, the other follows the gain. Then answer the worksheet. A ferrite choke, one of the remedies listed there, is a magnetic sleeve on a cable that keeps stray radio energy from traveling along it.',
         points: 40,
         conditions: [
           audioReported('feedback', 'Riley hears hum and squeal at high power with normal gain'),
@@ -191,7 +195,7 @@ export const audioPractice: ScenarioData = {
   dialogClips: {
     objectives: {
       'compare-audio': riley('Now put the gain back at five. Call me at full power so we can check the feed line.'),
-      'check-audio': riley('Clean at full power. The gain was never the problem, so the choke on the feed line was the right fix.', Emotion.HAPPY),
+      'check-audio': riley('Clean at full power. That hum came from the high power, not the gain, so the choke on the feed line was the right fix.', Emotion.HAPPY),
     },
   },
 };

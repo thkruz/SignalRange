@@ -47,7 +47,7 @@ const traceSheet: Worksheet = {
 const networksSheet: Worksheet = {
   id: 's09-networks',
   title: 'Tell the digital networks apart',
-  prompt: 'Answer from what you saw in the packet window and on the reference page.',
+  prompt: 'Answer from what you saw in the packet window and on the Digital networks card.',
   fields: [
     {
       id: 'ui',
@@ -145,6 +145,11 @@ export const s09Station: HamStationConfig = {
       id: 's09-interface',
       title: 'Interface settings',
       body: 'Input device: the interface. Output device: the interface. Transmit level: 4 to 6 (3 to 7 still decodes). Notification sounds: keep them on the laptop speakers. A programming cable is not an audio interface.',
+    },
+    {
+      id: 's09-networks-card',
+      title: 'Digital networks',
+      body: 'APRS: position reports, weather and short messages over packet. Linked voice repeater: repeaters joined together for voice over a wide area. Winlink: email carried through radio gateways. Mesh network: many nodes relaying data for each other, built from commercial Wi-Fi equipment with modified firmware. DMR: digital voice, with two time slots sharing one 12.5 kHz repeater channel. A UI (unconnected) frame, such as a position report, is never acknowledged. A gateway to the Internet grants no transmit privileges.',
     },
   ],
   hints: {

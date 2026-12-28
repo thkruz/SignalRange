@@ -199,7 +199,7 @@ export const hamSdrO02Data: ScenarioData = {
         id: 'move-to-dipole',
         nice: ['T0237', 'K0925'],
         title: 'Try the Other Antenna',
-        description: 'The vertical is the wrong antenna for this station. Move the coax to the dipole and look again.',
+        description: 'The college station sends horizontal waves, and the upright antenna misses most of them. Move the coax to the dipole lying flat and look again.',
         points: 15,
         conditions: [
           eventHappened(`connect:${O02_DIPOLE_CONNECTION}`, {}, 'Coax moved to the dipole'),
@@ -213,7 +213,8 @@ export const hamSdrO02Data: ScenarioData = {
         id: 'set-the-gain',
         nice: ['T1567', 'K0925'],
         title: 'Set the Gain That Works',
-        description: 'The dipole brings in more of everything, including the strong station. Find the gain where the college station stands clear and nothing overloads.',
+        description:
+          'The dipole brings in more of everything, including the strong station. Find the gain where the college station is at least 22 dB above the noise and nothing overloads.',
         points: 30,
         conditions: [
           receiverReads('sdr', (r) => onCollege(r) && !r.overloaded && (r.snrDb ?? 0) >= O02_GOOD_SNR_DB, `College station ${O02_GOOD_SNR_DB} dB above the noise, no overload`),

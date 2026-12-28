@@ -8,7 +8,8 @@
   font: 14px/1.4 Georgia, 'Times New Roman', serif;
 }
 .fpd .fpd-ground { border-block: 1px solid #8c968f; padding: 10px 0; margin: 10px 0; }
-.fpd .fpd-ground h3 { font: bold 19px Georgia, serif; margin: 0 0 4px; }
+/* As light as the text under it, also where headings on paper are dark */
+.fpd section.fpd-ground h3 { font-size: 18px; font-weight: 600; line-height: 1.35; font-family: inherit; color: inherit; margin: 0 0 4px; }
 .fpd .fpd-ground p { margin: 4px 0; }
 .fpd .fpd-ground .fpd-actions { flex-wrap: wrap; }
 .fpd .fpd-head { padding-bottom: 8px; border-bottom: 2px solid var(--fpd-ink); margin-bottom: 14px; }

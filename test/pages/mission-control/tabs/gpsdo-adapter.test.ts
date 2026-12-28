@@ -2,6 +2,7 @@ import { Mock, Mocked, vi } from 'vitest';
 import { GPSDOModuleCore } from '../../../../src/equipment/rf-front-end/gpsdo-module/gpsdo-module-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
+import { GnssThreatManager } from '../../../../src/gnss-threat/gnss-threat-manager';
 import { GPSDOAdapter } from '../../../../src/pages/mission-control/tabs/gpsdo-adapter';
 
 // Mock dependencies
@@ -123,6 +124,30 @@ describe('GPSDOAdapter', () => {
 
       expect(mockGpsdoModule.handleGnssToggle).toHaveBeenCalledWith(true, expect.any(Function));
     });
+  });
+
+  describe('GNSS switch while one station is under a spoof', () => {
+    const flip = (stationId: string): number => {
+      const setReferenceMode = vi.fn();
+      vi.spyOn(GnssThreatManager, 'isInitialized').mockReturnValue(true);
+      vi.spyOn(GnssThreatManager, 'getInstance').mockReturnValue({
+        setReferenceMode,
+        affectsStation: (id: string) => id === 'SH-02',
+        timeOffsetUsFor: () => 0,
+      } as unknown as GnssThreatManager);
+      adapter.dispose();
+      adapter = new GPSDOAdapter(mockGpsdoModule, containerEl, stationId);
+      const gnssSwitch = containerEl.querySelector('#gpsdo-gnss-switch') as HTMLInputElement;
+      gnssSwitch.checked = false;
+      gnssSwitch.dispatchEvent(new Event('change'));
+
+      return setReferenceMode.mock.calls.length;
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('defends the station under the spoof', () => expect(flip('SH-02')).toBe(1));
+    it('leaves it alone when the other station is switched (#571)', () => expect(flip('GW-01')).toBe(0));
   });
 
   describe('syncDomWithState', () => {

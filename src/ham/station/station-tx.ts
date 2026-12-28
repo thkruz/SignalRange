@@ -119,6 +119,7 @@ export function ptt(core: StationCore, deviceId: string, intent: TxIntent, holdS
   const ops = core.ops.onPlayerEmission(emission, intent, s.nowS, prep.outputW);
   for (const ev of ops.events) core.event(ev.name, ev.data);
   s.air.push(...ops.emissions);
+  s.keyed.relayIds = ops.emissions.map((e) => e.id);
   // A digital radio is told whether the repeater let it in, so it can say why a call went nowhere
   const denied = ops.events.find((e) => e.name.startsWith('dmr:') && e.name !== 'dmr:ok');
   const channel = core.device(deviceId)?.radio?.activeDmrChannel;
@@ -137,12 +138,30 @@ export function ptt(core: StationCore, deviceId: string, intent: TxIntent, holdS
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
+/** The player let go early: a relay stops with the transmission, its courtesy tone and the answers follow */
+function releaseEarly(core: StationCore, relayIds: readonly string[]): void {
+  const s = core.state;
+  const relays = s.air.filter((e) => relayIds.includes(e.id));
+  const started = relays.filter((e) => e.startS <= s.nowS + 0.1);
+  const plannedEndS = Math.max(...started.map((e) => e.endS ?? s.nowS));
+  for (const e of started) if (e.endS !== null && e.endS > s.nowS) e.endS = s.nowS;
+  if (plannedEndS > s.nowS) {
+    for (const e of relays) {
+      if (started.includes(e)) continue;
+      e.startS -= plannedEndS - s.nowS;
+      if (e.endS !== null) e.endS -= plannedEndS - s.nowS;
+    }
+  }
+  core.ops.playerReleased(s.nowS);
+}
+
 export function endTx(core: StationCore, reset: boolean): void {
   const k = core.state.keyed;
   if (!k) return;
   const s = core.state;
   const em = s.air.find((e) => e.id === k.emission.id);
   if (em) em.endS = s.nowS;
+  if (s.nowS < k.untilS) releaseEarly(core, k.relayIds ?? []);
   core.event(`txEnd:${k.deviceId}`, { durationS: round(s.nowS - k.emission.startS), reset });
   s.keyed = null;
 }

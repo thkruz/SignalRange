@@ -193,6 +193,10 @@ export class QsoMachine {
   /** End of the player's last transmission: a station answers after it, not over it */
   private playerEndS_ = 0;
 
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+  }
+
   private contact_(id: string): HamContactRecord | undefined {
     return this.contacts_.find((c) => c.id === id);
   }
@@ -200,6 +204,7 @@ export class QsoMachine {
   private say_(st: RemoteStationConfig, nowS: number, text: string, contactId?: string): void {
     this.outbox_.push({
       dueS: Math.max(nowS, this.playerEndS_) + st.replyDelayS,
+      afterS: this.playerEndS_,
       durS: CALL_DUR_S,
       sourceId: st.id,
       callsign: st.callsign,

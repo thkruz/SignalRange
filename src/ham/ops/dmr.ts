@@ -86,6 +86,10 @@ export class DmrRepeater {
     return { code, message: MESSAGES[code], emissions };
   }
 
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+  }
+
   onPlayerEmission(e: OnAirEmission, nowS: number): DmrAccessResult {
     const c = this.cfg_;
     if (e.mode !== 'DMR' || !e.dmr) return this.result_(e, nowS, 'wrong-mode');
@@ -113,6 +117,7 @@ export class DmrRepeater {
     const callsign = e.payload.callsign ?? 'the caller';
     this.outbox_.push({
       dueS: (e.endS ?? nowS + 4) + r.replyDelayS,
+      afterS: e.endS ?? nowS + 4,
       durS: 4,
       sourceId: c.id,
       callsign: r.callsign,

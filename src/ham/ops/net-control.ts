@@ -168,10 +168,18 @@ export class NetControl {
     if (this.outageArmedAtS_ === null) this.outageArmedAtS_ = atS;
   }
 
+  /** End of the player's transmission while its answers are queued, else null */
+  private playerEndS_: number | null = null;
+
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+  }
+
   private speak_(who: 'ncs' | 'receiver', dueS: number, text: string, tag?: string, freqMHz?: number): void {
     const s = this.cfg_[who];
     this.outbox_.push({
       dueS,
+      afterS: this.playerEndS_ ?? undefined,
       durS: 5,
       sourceId: s.id,
       callsign: s.callsign,
@@ -210,6 +218,12 @@ export class NetControl {
   }
 
   onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): void {
+    this.playerEndS_ = Math.max(nowS, e.endS ?? nowS);
+    this.answer_(e, intent, nowS);
+    this.playerEndS_ = null;
+  }
+
+  private answer_(e: OnAirEmission, intent: TxIntent | null, nowS: number): void {
     const c = this.cfg_;
     if (!intent || !this.listensOn(e)) return;
     if (!c.hears(e, c.ncs.id).decoded) {

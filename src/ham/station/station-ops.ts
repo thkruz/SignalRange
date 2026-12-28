@@ -152,6 +152,11 @@ export class StationOps {
     return out;
   }
 
+  /** The player let go before the planned end: every queued answer follows the real end */
+  playerReleased(nowS: number): void {
+    for (const service of [this.qso, this.repeater, this.dmr, this.hf, this.sat, this.net]) service?.playerReleased(nowS);
+  }
+
   tick(nowS: number): OnAirEmission[] {
     const res: OnAirEmission[] = [];
     if (this.net && this.repeater) {

@@ -39,6 +39,8 @@ export interface KeyedTx {
   emission: OnAirEmission;
   intent: TxIntent;
   untilS: number;
+  /** Relays of this transmission (repeater, satellite): they end when it ends */
+  relayIds?: string[];
   outputW: number;
   deliveredW: number;
   termination: string;

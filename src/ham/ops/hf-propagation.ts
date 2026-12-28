@@ -171,6 +171,7 @@ export class HfPropagation {
   private say_(st: HfStationConfig, nowS: number, text: string, tag: string): void {
     this.outbox_.push({
       dueS: Math.max(nowS, this.playerEndS_) + st.replyDelayS,
+      afterS: this.playerEndS_,
       durS: 5,
       sourceId: st.id,
       callsign: st.callsign,
@@ -181,6 +182,10 @@ export class HfPropagation {
       position: st.position,
       tag,
     });
+  }
+
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
   }
 
   onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): HfEvaluation[] {

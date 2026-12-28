@@ -127,6 +127,10 @@ export class Repeater {
     return { code, message, emissions };
   }
 
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+  }
+
   onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): RepeaterAccessResult {
     const c = this.cfg_;
     const onInput = sameFreq(e.freqHz, c.inputMHz * 1e6, 2500);
@@ -198,6 +202,7 @@ export class Repeater {
     const speak = (text: string, tag: string): void =>
       this.outbox_.push({
         dueS: endS + op.replyDelayS,
+        afterS: endS,
         durS: 4,
         sourceId: this.cfg_.id,
         callsign: op.callsign,

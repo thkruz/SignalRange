@@ -26,6 +26,29 @@ describe('HamStationManager repeater', () => {
     expect(C.evaluateWith(C.repeaterAccess('relayed'), h.m)).toBe(true);
     expect(C.evaluateWith(C.relayHeard(0.5), h.m)).toBe(true);
   });
+
+  it('ends the relay and brings the operator answer forward when the player lets go early', () => {
+    const h = harness(baseConfig({ repeater: repeaterBlock() }));
+    h.actOk({ type: 'radio.set', deviceId: 'mobile', patch: { vfoMHz: 146.94, offset: 'minus', offsetKHz: 600, txToneHz: 100 } });
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'cq' }, holdS: 60 });
+    h.advance(2);
+    const onAir = () => h.m.getState().air.filter((e) => !e.isPlayer && (e.endS ?? 0) > h.m.getState().nowS);
+    // The repeater's own ID is on the air too, and that one plays to its end
+    const relayIds = onAir()
+      .filter((e) => e.payload.callsign === CALL || e.payload.kind === 'carrier')
+      .map((e) => e.id);
+    expect(relayIds.length).toBeGreaterThan(0);
+    h.actOk({ type: 'pttRelease' });
+    h.advance(1);
+    expect(onAir().filter((e) => relayIds.includes(e.id))).toHaveLength(0);
+    let heardAtS: number | null = null;
+    for (let i = 1; i <= 20 && heardAtS === null; i++) {
+      h.advance(1);
+      if (onAir().some((e) => e.payload.text?.startsWith(`${CALL} `))) heardAtS = i;
+    }
+    expect(heardAtS).not.toBeNull();
+    expect(heardAtS).toBeLessThan(10);
+  });
 });
 
 describe('HamStationManager DMR', () => {

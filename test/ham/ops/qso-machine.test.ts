@@ -42,6 +42,14 @@ describe('QsoMachine', () => {
     expect(q.isValidContact(c.id)).toBe(true);
   });
 
+  it('answers after the real end when the player lets go early', () => {
+    const q = mk();
+    q.onPlayerEmission(playerEmission({ freqHz: F, endS: 60 }), { kind: 'cq' }, 0);
+    q.playerReleased(1);
+    expect(q.tick(2.9)).toHaveLength(0);
+    expect(q.tick(3)).toHaveLength(1);
+  });
+
   it('low intelligibility does not set playerHeardRemote', () => {
     const q = mk();
     q.onPlayerEmission(call(), { kind: 'cq' }, 0);

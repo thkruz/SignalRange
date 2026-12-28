@@ -1,8 +1,9 @@
-import { type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { powerSetMode, recordsAcceptUnit } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   answerStatusCheck,
+  cameraStill,
   checkLaptopNetwork,
   collectPageProblems,
   expectMissionComplete,
@@ -10,6 +11,7 @@ import {
   LATEST,
   LATEST_SUPPORTED_RUN,
   openFrontlineScenario,
+  openPart,
   plantInspect,
   readFieldStatus,
   recordsExpectRefused,
@@ -38,6 +40,29 @@ async function takeAllEurosat(page: Page): Promise<void> {
 test.describe('Frontline S11 full completion', () => {
   test.setTimeout(10 * 60 * 1000);
   test.use({ actionTimeout: 15000 });
+
+  test('shows both services at the case connector', async ({ page }) => {
+    await openFrontlineScenario(page, 11);
+    const modal = await openPart(page, 'vsat-ifl:modem');
+    await expect(modal.locator('[data-verb="reseat"]')).toBeVisible();
+    await cameraStill(page);
+    await expect(modal.locator('[data-verb="swap"]')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: test.info().outputPath('03-case.jpg') });
+    const bank = modal.locator('[data-fp-bank]').last();
+    await bank.locator('[data-check-light]').first().click();
+    await expect(bank.locator('[data-fp-readout]').first()).toHaveText('Up');
+    await expect(bank.locator('[data-check-light]').first()).toHaveAttribute('title', /Up.*Current/u);
+    await expect(modal.locator('[data-fp-readout]').first()).toHaveText('Unchecked');
+    await expect(modal.locator('[data-fp-bank]')).toHaveCount(2);
+    await expect(modal.locator('#pcu-verbs')).toContainText('Checks');
+    await expect(modal.locator('#pcu-indicators')).not.toContainText('not looked at yet');
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await expect(modal.locator('[data-verb="swap"]')).toBeEnabled();
+    await expect(modal.locator('[data-verb="swap"]')).toBeInViewport({ ratio: 1 });
+    const panel = modal.locator('.pp-side');
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('04-small.jpg') });
+  });
 
   test('plays S11 to Mission Complete through the UI', async ({ page }) => {
     const problems = collectPageProblems(page);

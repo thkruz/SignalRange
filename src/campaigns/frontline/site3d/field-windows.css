@@ -77,6 +77,9 @@
 .field-immersive .docs :is(.fpp-stat, .fpp-table, .fpp-table thead th) { background: none; border-color: var(--fv-line); }
 .field-immersive .docs .fpp-stat { border-width: 1px; border-radius: 4px; }
 .field-immersive .docs .fpp-stat b { color: #fff; font: 500 1.25em / 1.3 'Roboto', sans-serif; }
+.field-immersive .docs .fpp-table tbody th, .field-immersive .docs .fpp-device { color: #f4f5f5; }
+.field-immersive .docs .fpp-axis { fill: #ccd7de; font-size: 11px; }
+.field-immersive .docs .fpp-line-ok { stroke: #7ee08a; }
 .field-immersive .docs .fpp-mode-on { color: #7ee08a; }
 .field-immersive .docs .fpp-mode-warn { color: #f0c75e; }
 .field-immersive .docs .fpp-mode-idle { color: var(--fv-quiet); }

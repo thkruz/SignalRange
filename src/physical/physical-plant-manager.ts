@@ -1254,6 +1254,41 @@ export class PhysicalPlantManager {
     return [...this.cables_.keys()];
   }
 
+  /** Use the same upstream boot order for the preview and the actual outage. */
+  private restartTimes_(dependants: string[], startS: number): (id: string) => number {
+    // A dependant behind another restarting part only starts its own boot once that part is back
+    const readyS = new Map<string, number>();
+    const readyAt = (id: string): number => {
+      const known = readyS.get(id);
+      if (known !== undefined) {
+        return known;
+      }
+      const upstream = this.parts_.get(id)?.poweredBy;
+      const gate = upstream && dependants.includes(upstream) && upstream !== id ? readyAt(upstream) : startS;
+      const end = gate + this.bootSeconds_(id);
+      readyS.set(id, end);
+
+      return end;
+    };
+    return readyAt;
+  }
+
+  /** Work and boot time include satellite acquisition. Do not consume a random draw to preview it. */
+  interruption(target: string, workS: number): { parts: string[]; minS: number; maxS: number } {
+    const parts = this.dependants_(target);
+    const readyAt = this.restartTimes_(parts, workS);
+    let minS = workS;
+    let maxS = workS;
+    for (const id of parts) {
+      const end = readyAt(id);
+      const terminal = this.parts_.get(id)?.kind === 'terminal';
+      const gate = end - this.bootSeconds_(id);
+      minS = Math.max(minS, end, terminal ? gate + TERMINAL_ACQUIRE_S.minS : 0);
+      maxS = Math.max(maxS, end, terminal ? gate + TERMINAL_ACQUIRE_S.maxS : 0);
+    }
+    return { parts, minS, maxS };
+  }
+
   /** Display label of a part, connector or cable (falls back to the id) */
   getLabel(id: string): string {
     return this.parts_.get(id)?.label ?? this.connectors_.get(id)?.label ?? this.cables_.get(id)?.label ?? id;
@@ -2041,6 +2076,8 @@ export class PhysicalPlantManager {
         }
         const outS = verb === 'reseat' || verb === 'plugIn' ? this.connectBack_([target]) : 0;
         const cleared = this.removeFaults_((rt) => rt.fault.target === target && kinds.includes(rt.fault.kind));
+        // Generator voltage, fuel and switch state are sampled after the action advances time.
+        if (verb === 'powerCycle' && this.parts_.get(target)?.kind === 'generator') return { observation: '', cleared };
         const state: ObsState = cleared.length > 0 ? 'cleared' : this.unfixedState_(verb, target);
 
         return { observation: this.line_(target, verb, state), cleared, downtimeSeconds: outS };
@@ -2071,20 +2108,7 @@ export class PhysicalPlantManager {
 
     if (disruptive && target) {
       const dependants = this.dependants_(target);
-      // A dependant behind another restarting part only starts its own boot once that part is back
-      const readyS = new Map<string, number>();
-      const readyAt = (id: string): number => {
-        const known = readyS.get(id);
-        if (known !== undefined) {
-          return known;
-        }
-        const upstream = this.parts_.get(id)?.poweredBy;
-        const gate = upstream && dependants.includes(upstream) && upstream !== id ? readyAt(upstream) : this.deps_.now() + costSeconds;
-        const end = gate + this.bootSeconds_(id);
-        readyS.set(id, end);
-
-        return end;
-      };
+      const readyAt = this.restartTimes_(dependants, this.deps_.now() + costSeconds);
       let longestBoot = 0;
       for (const id of dependants) {
         const end = readyAt(id);
@@ -2111,6 +2135,13 @@ export class PhysicalPlantManager {
         const endS = Math.max(this.rebootUntilS_.get(id) ?? 0, this.searchUntilS_.get(id) ?? 0);
         downtimeSeconds = Math.max(downtimeSeconds, endS - startS);
       }
+    }
+    if (verb === 'powerCycle' && target && this.parts_.get(target)?.kind === 'generator') {
+      let state: ObsState = cleared.length ? 'cleared' : 'no-effect';
+      if ((this.fuelL_.get(target) ?? 0) <= 0 || this.hasActiveFault_(target, ['out-of-fuel'])) state = 'out-of-fuel';
+      else if (!this.isRunning_(target)) state = this.getModeOptions(target).some((m) => m.id === 'run') ? 'unpowered' : 'supply-absent';
+      else if (this.isStarting(target)) state = 'booting';
+      outcome.observation = this.line_(target, verb, state);
     }
     downtimeSeconds += outcome.downtimeSeconds ?? 0;
     this.downtimeS_ += downtimeSeconds;
@@ -2215,6 +2246,7 @@ export class PhysicalPlantManager {
     if (part.kind === 'generator' && this.isStarting(target)) {
       state = 'booting';
     } else if (!supplied) {
+      if (part.kind === 'generator' && verb === 'inspect' && !this.isRunning_(target) && !this.getModeOptions(target).some((m) => m.id === 'run')) return 'supply-absent';
       state = 'unpowered';
     } else if (this.isRebooting_(target)) {
       state = 'booting';
@@ -2626,6 +2658,14 @@ export class PhysicalPlantManager {
 
   private isRebooting_(partId: string): boolean {
     return this.deps_.now() < (this.rebootUntilS_.get(partId) ?? 0);
+  }
+
+  /** The watch follows the live boot and satellite acquisition timers, including after a restore. */
+  get terminalRestartRemainingMs(): number {
+    const terminal = this.terminalPart_();
+    if (!terminal || !this.getStartupPhase(terminal.id) || !this.supplyOf_(terminal.id, new Map(), 0).ok) return 0;
+    const end = Math.max(this.rebootUntilS_.get(terminal.id) ?? 0, this.searchUntilS_.get(terminal.id) ?? 0);
+    return Math.max(0, Math.ceil((end - this.deps_.now()) * 1000));
   }
 
   /** What a running device is doing instead of serving: restarting after a supply loss, or searching for its satellite (null when neither) */

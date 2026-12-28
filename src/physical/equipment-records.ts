@@ -80,6 +80,8 @@ export interface CorrectionRequest {
 
 /** A correction the player may file; the response is decided by the authored event */
 export interface CorrectionRequestConfig {
+  /** Set when the reply explicitly accepts the referral. */
+  acceptedLabel?: 'Accepted';
   id: string;
   unitId: string;
   field: CorrectionField;

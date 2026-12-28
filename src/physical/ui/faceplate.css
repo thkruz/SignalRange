@@ -153,3 +153,7 @@
 @media (max-height: 860px) {
   .pp-closeup .fp-hint { display: none; }
 }
+
+.pcu-symbol {display:none}
+.pcu-time, .pcu-impact, .pcu-energy {margin-inline-end: .4em}
+.pcu-units {display:none}

@@ -243,6 +243,7 @@ if (scenarioSettings.physicalPlant) {
         to: 'specialist-review',
         responseEventId: S12_EVENT_RESPONSE,
         referral: true,
+        acceptedLabel: 'Accepted',
         replyNotice: S12_REPLY_NOTICE,
         note: 'The specialist reviews the package and answers in the Notice inbox below after a short wait. Your local configuration stays as it is.',
       },
@@ -312,7 +313,7 @@ export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
         id: 's12-review-path',
         title: 'Identify the Complete Service Path',
         description:
-          "Read the task's connection diagram and service requirement. Identify the local network, satellite service, and separate remote connection segment before interpreting a symptom.",
+          'Open Documents > Wiring diagram and read the service requirement. Identify the local network, satellite service, and separate remote connection segment before interpreting a symptom.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: [],
         nice: ['K0689', 'K0792'],
@@ -363,7 +364,7 @@ export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
         id: 's12-bound-conclusion',
         title: "State the Evidence's Limits",
         description:
-          'Identify the segment supported by the collected evidence and state what remains unconfirmed. Distinguish a likely scope from proof of the physical cause. Mark the remote segment on the Service paths diagram again after the interruption: select only the remote tile, with no laptop, modem or power station.',
+          'Identify the segment supported by the collected evidence and state what remains unconfirmed. Distinguish a likely scope from proof of the physical cause. Mark the remote segment in Documents > Wiring diagram again after the interruption: select only the remote tile, with no laptop, modem or power station.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s12-compare-observations'],
         nice: ['T0081', 'K0741'],
@@ -371,7 +372,7 @@ export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
         conditions: [
           diagramSelection(
             { include: [`endpoint:${FORWARD_EUROSAT_ENDPOINT}`], exclude: ['laptop', 'vsat-modem', 'power-station'], afterEvent: S12_EVENT_INTERRUPTION },
-            'Remote segment marked on the Service paths diagram again after the interruption'
+            'Remote segment marked in Documents > Wiring diagram again after the interruption'
           ),
           handoverValid('diagnosis', 'Scope and confidence recorded without a physical cause'),
           {
@@ -380,6 +381,7 @@ export const frontlineScenario12Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'A current local service test passes while the remote status is stale. What can you conclude from those facts alone?',
+              reviewHint: 'Check the age of the remote reading. Which end did the latest test actually measure?',
               options: [
                 'The local check passed, but the remote path remains unverified.',
                 'The full path is healthy because one current test passed.',

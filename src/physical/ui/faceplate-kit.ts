@@ -19,6 +19,7 @@ export interface FacePush {
   /** Cost text shown small under the label (already HTML-escaped / entity-formatted) */
   costHtml?: string;
   tone: FaceTone;
+  icon?: string;
   /** Full-width control (long label or spare count) */
   wide?: boolean;
   disabled?: boolean;
@@ -41,7 +42,24 @@ export function fpPush(c: FacePush): string {
   if (c.wide) cls.push('fp-wide');
   const mech = c.tone === 'hazard' ? '<span class="fp-lever" aria-hidden="true"><span class="fp-lever-arm"></span></span>' : '<span class="fp-cap" aria-hidden="true"></span>';
 
-  return `<button type="button" class="${cls.join(' ')}" data-fp-control ${c.attrs}${c.disabled ? ' disabled' : ''}>${mech}<span class="fp-engrave">${escapeHtml(c.label)}</span>${c.costHtml ? `<span class="fp-cost">${c.costHtml}</span>` : ''}</button>`;
+  return `<button type="button" class="${cls.join(' ')}" data-fp-control ${c.attrs}${c.disabled ? ' disabled' : ''}>${mech}${actionIcon(c.icon)}<span class="fp-engrave">${escapeHtml(c.label)}</span>${c.costHtml ? `<span class="fp-cost">${c.costHtml}</span>` : ''}</button>`;
+}
+
+const ICONS: Record<string, string> = {
+  inspect: 'M2 12Q12 -2 22 12Q12 26 2 12Z M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12',
+  feel: 'M7 13V6a1.5 1.5 0 0 1 3 0v5V4a1.5 1.5 0 0 1 3 0v7V6a1.5 1.5 0 0 1 3 0v6V9a1.5 1.5 0 0 1 3 0v6q0 6-6 6H9L3 13q-1-3 2-2l2 2',
+  wiggle: 'M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4M12 4v4m0 8v4',
+  multimeter: 'M3 18a10 10 0 1 1 18 0H3ZM12 15l5-7M6 13h1m5-6v1m5 5h1',
+  'cable-tester': 'M3 4h7v9H3zM5 8h3M6 13v4q0 4 4 4h4q4 0 4-4v-4m-3-6h6v6h-6ZM17 7V4m2 3V4',
+  tighten: 'M14 5a6 6 0 0 0-1 6l-9 7 2 3 9-8a6 6 0 0 0 7-7l-4 4-4-4 3-3Z',
+  reseat: 'M4 10h16v5H4zM7 18h10M12 2v5M9 4l3 3 3-3M12 18v4',
+  unplug: 'M6 9h12v3a6 6 0 0 1-12 0ZM9 9V3m6 6V3m-3 15v4',
+  swap: 'M3 7h17l-4-4m5 14H4l4 4',
+  powerCycle: 'M12 2v10M7 5a9 9 0 1 0 10 0',
+};
+function actionIcon(key?: string): string {
+  const path = (key && ICONS[key]) || 'M6 12h12m-5-5 5 5-5 5';
+  return `<svg class="pcu-symbol" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 }
 
 export interface FaceSelectorOption {

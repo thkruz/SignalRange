@@ -29,6 +29,7 @@ export const SHORTCUTS: readonly { group: string; keys: readonly (readonly [keys
     group: 'Field missions',
     keys: [
       ['C', 'Clipboard'],
+      ['F', 'Answer a question'],
       ['N', 'Notebook'],
       ['R', 'Radio'],
       ['Tab, Shift+Tab', 'Go to the next or the previous thing'],

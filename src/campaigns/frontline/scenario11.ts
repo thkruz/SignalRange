@@ -69,6 +69,7 @@ const deliveryForm: HandoverFormConfig = {
     {
       key: 'serial',
       label: 'Terminal serial against the delivery record',
+      hint: 'Compare the two serial number columns in the equipment log, digit by digit.',
       required: true,
       rule: pick({ matches: 'Matches the record', mismatch: 'Does not match', unchecked: 'Not compared' }, ['matches']),
     },
@@ -275,7 +276,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
     description:
       'Tomek has brought the EuroSat kit from Saarikoski depot. Commission the new connection, establish what it can support, and give Irena a service report that includes the tasks still unavailable. Ola will run the simulated workload checks once the connection is ready.',
     equipment: [
-      'EuroSat GEO terminal and modem',
+      'EuroSat geostationary (GEO) terminal and modem',
       'SkyLink terminal with restricted service',
       'Router and pilot workstation',
       'Generator and battery power station',
@@ -310,7 +311,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
         id: 's11-commission-terminal',
         title: 'Commission the New Connection',
         description:
-          'Use the approved setup procedure for the accepted EuroSat unit. Check which network the laptop uses in NetProbe > Network. Confirm readiness through the terminal checks before asking Ola to run a workload.',
+          'The IFL cable links the modem in the shared case to the LNB, the receiver on the dish. Use the approved setup procedure for the accepted EuroSat unit. Check which network the laptop uses in NetProbe > Network. Confirm readiness through the terminal checks before asking Ola to run a workload.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s11-receive-equipment'],
         nice: ['K0773', 'T0431', 'T0129'],
@@ -326,7 +327,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
       {
         id: 's11-measure-service',
         title: 'Measure the Available Service',
-        description: 'Collect a fresh EuroSat service sample after commissioning. Compare delay, delay variation, usable capacity, and interruptions with the camp GEO reference.',
+        description: 'Collect a fresh EuroSat service sample after commissioning. Compare delay, delay variation, usable capacity, and interruptions with SkyLink.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s11-commission-terminal'],
         nice: ['T0153', 'K0740'],
@@ -354,6 +355,7 @@ export const frontlineScenario11Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: "A GEO service meets a transfer's capacity requirement but exceeds an interactive task's delay limit. Which assessment follows?",
+              reviewHint: 'Compare the measured delay with each of the two delay limits separately. Capacity alone cannot settle both.',
               options: [
                 'Both tasks are ready because the terminal is registered.',
                 'The transfer may qualify; the interactive task does not.',

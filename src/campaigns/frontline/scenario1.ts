@@ -134,7 +134,14 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
     missionType: 'Field Communications Training',
     description:
       'Your first shift at Kivilahti starts with healthy equipment. Sergeant Marek Domański introduces the post, while pilot Aleksandra Wysocka prepares a simulated application check. Trace the equipment, complete the camp checks, and establish what usable service looks like before you have to diagnose a fault.',
-    equipment: ['Battery power station and generator', 'SkyLink terminal and router', 'Power and data cable', 'Pilot workstation', 'Camp reference VSAT'],
+    equipment: [
+      'Battery power station and generator',
+      'SkyLink terminal and router',
+      'Power and data cable',
+      'Pilot workstation',
+      'Camp reference VSAT (very small aperture terminal, a small satellite dish and modem)',
+      'The IFL (interfacility link) cable joins the modem to the LNB (low-noise block converter), the receiver on the dish. A geostationary (GEO) satellite stays over one point on Earth.',
+    ],
     settings,
     mechanicTodos: [],
     objectives: [
@@ -153,14 +160,14 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
             description: 'Power station inspected (power source)',
             params: { partId: 'power-station' },
             mustMaintain: false,
-            next: 'click the power station and press Inspect.',
+            next: 'click the power station and press Inspect. Watt-hours (Wh) measure stored energy.',
           },
           {
             type: 'part-inspected',
             description: 'SkyLink router inspected (local network)',
             params: { partId: 'skylink-router' },
             mustMaintain: false,
-            next: 'click the router and press Inspect.',
+            next: 'click the router and press Inspect. Each LED is a status light.',
           },
           {
             type: 'part-inspected',
@@ -182,6 +189,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'Which description separates the roles of the equipment at this post?',
+              reviewHint: 'Trace the local network to the router. Which piece of equipment talks to the satellite?',
               options: [
                 'The battery supplies power, the router connects local devices, and the terminal reaches the satellite service.',
                 'The battery supplies power, the router reaches the satellite directly, and the terminal only stores application data.',
@@ -191,7 +199,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
               explanation: "Each device serves a different part of the path. Identifying those roles helps you choose a useful check when the application doesn't work.",
             },
             mustMaintain: false,
-            next: 'once the four items are inspected, answer Marek on the radio and pick the answer that matches what you saw.',
+            next: 'once the four items are inspected, press F to answer Marek. Pick the reply that matches what you saw.',
             hint: 'Look closely at each item again and read its label and its cables. Ask what comes in and what goes out.\nFollow one cable at a time. One item gives the others power, one joins the devices in the tent, and one stands outside with a clear view of the sky.\nRead each answer in three parts, one for each device it names. One wrong part makes the whole answer wrong.',
           },
         ],
@@ -213,7 +221,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
           withHint(
             withNext(
               siteChecked(['skylink-cable:dish', 'skylink-cable:router'], 'SkyLink cable plugs checked'),
-              'in the cable run close-up, select the plug at each end and press Inspect or Wiggle.'
+              'right-click the cable, open Plugs and cables and select each plug in turn. Inspect or Wiggle both ends.'
             ),
             'The generator, the dish and the cable run are outside. Check them in one trip, because each trip counts toward your three.\nThe cable and its two plugs are separate checks. Open the cable run up close and inspect the cable first, then the plug at each end.\nIf this row stays open, one plug is still unchecked. Select the plug at the dish end, press Inspect, then do the same at the router end.'
           ),
@@ -238,7 +246,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
               layerObserved(SKYLINK_SERVICE, 'registration', { status: 'up' }, 'Terminal link observed'),
               'look at the Terminal link light on the router, or in NetProbe on the laptop pick Through the terminal and run Link status.'
             ),
-            'These are two separate readings. The first is about the devices in the tent, and the second is about the dish and its satellite service.\nBoth are in NetProbe on the laptop. Look closely at the laptop, press Use laptop and open NetProbe.\nUnder SkyLink, pick Local network and press Ping. Then pick Through the terminal and press Link status. Wait for each result before you leave.'
+            'These are two separate readings. The first is about the devices in the tent, and the second is about the dish and its satellite service.\nBoth are in NetProbe on the laptop. Look closely at the laptop, press Use laptop and open NetProbe.\nUnder SkyLink, pick Local network and press Ping to send a test packet and time its return. Then pick Through the terminal and press Link status to check registration, the terminal signing in to the network. Wait for each result before you leave.'
           ),
         ],
       },
@@ -246,7 +254,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
         id: 's1-test-application',
         title: 'Run the Application Check',
         description:
-          'Start a new simulated application check with Ola on the SkyLink connection. Confirm the completed result at both ends before calling the service usable. Take the endpoint-report reading after the run finishes; one taken earlier does not count.',
+          'Latency is the delay in a connection. Jitter is how much that delay varies. Mbps measures the data rate in megabits per second. Start a new simulated application check with Ola on the SkyLink connection. Confirm the completed result at both ends before calling the service usable. Take the endpoint-report reading after the run finishes; one taken earlier does not count.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s1-establish-connection'],
         points: 15,
@@ -259,9 +267,9 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
           withHint(
             withNext(
               layerObserved(SKYLINK_SERVICE, 'application', { status: 'up' }, 'Result confirmed at the remote end (endpoint-report reading taken after the run finishes)'),
-              'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 REM OP, choose the SkyLink application question and press PTT.'
+              'when the run has finished, pick up the Radio. It opens on CH1 PILOT, who cannot see the far end. Turn the channel knob to CH2 Remote operator, choose the SkyLink application question and press PTT (push to talk).'
             ),
-            'You need two results: the run on the laptop, and what the person at the other end saw. A good result at your end does not prove the other one.\nStart the run in MissionRunner on the laptop, with Route set to SkyLink. Let it finish before you pick up the Radio.\nOn the Radio, turn to CH2 REM OP, choose the SkyLink application question and press PTT. If you asked before the run finished, ask again.'
+            'You need two results: the run on the laptop, and what the person at the other end saw. A good result at your end does not prove the other one.\nStart the run in MissionRunner on the laptop, with Route set to SkyLink. Let it finish before you pick up the Radio.\nOn the Radio, turn to CH2 Remote operator, choose the SkyLink application question and press PTT (push to talk). If you asked before the run finished, ask again.'
           ),
         ],
       },

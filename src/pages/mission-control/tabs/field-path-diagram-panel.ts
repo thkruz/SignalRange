@@ -27,6 +27,7 @@ import './field-path-diagram-panel.css';
  */
 
 export interface PathDiagramDeps {
+  selectionGoal?: () => { include: string[]; exclude?: string[] } | undefined;
   plant: () => PhysicalPlantManager | null;
   evidence: () => EvidenceLog | null;
   /** Default true; a scenario that asks the player to find the shared dependencies sets false */
@@ -142,7 +143,22 @@ export class FieldPathDiagramPanel {
   /** Says why a recorded set does not meet the step (counts only, never the tile names) */
   private coverageNote_(picked: string[]): string {
     const expect = this.deps_.plant()?.getConfig().diagram?.expect;
-    if (!expect) return '';
+    if (!expect) {
+      const goal = this.deps_.selectionGoal?.();
+      if (!goal) return '';
+      const missing = new Set(goal.include.filter((id) => !picked.includes(id)));
+      if (missing.size) {
+        const segment = this.getDiagram()
+          ?.lanes.flatMap((l) => l.nodes)
+          .find((n) => missing.has(n.id))?.segment;
+        if (segment === 'remote') return ' The path still lacks one end.';
+        if (segment === 'provider') return ' Check the service and account boxes. One is missing.';
+        if (segment === 'power') return ' Part of the power chain is missing.';
+        if (segment === 'link') return ' The satellite link is incomplete.';
+        return ' Part of the local network is missing.';
+      }
+      return goal.exclude?.some((id) => picked.includes(id)) ? ' This selection includes equipment outside the requested path.' : '';
+    }
     const missing = expect.include.filter((id) => !picked.includes(id)).length;
     const foreign = (expect.exclude ?? []).some((id) => picked.includes(id));
     if (missing === 0 && !foreign) return ' It covers every local component.';

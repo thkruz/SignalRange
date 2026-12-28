@@ -307,7 +307,7 @@ export const frontlineScenario13Data: FrontlineScenarioData = withPlaces(
         id: 's13-map-endpoints',
         title: 'Identify Both Service Endpoints',
         description:
-          'Trace the ground endpoint, provider network, and simulated onboard terminal in the task diagram. Confirm which service and account apply to each endpoint, then file them on the Service endpoints handover form.',
+          'Open Documents > Wiring diagram. Trace the ground endpoint, account, provider network and simulated onboard terminal. Confirm which service and account apply to each endpoint, then file them on the Service endpoints handover form.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: [],
         nice: ['K0689', 'K0792'],
@@ -382,6 +382,7 @@ export const frontlineScenario13Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'The notice names the remote terminal as restricted, while the ground equipment is healthy. What would changing only the ground provider establish?',
+              reviewHint: 'Check which endpoint the restriction names. Which equipment would the provider change leave in place?',
               options: [
                 'It would remove the restriction from both endpoints automatically.',
                 'It would change the ground path without clearing remote policy.',

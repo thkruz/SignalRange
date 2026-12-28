@@ -234,7 +234,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
         id: 's09-map-service',
         title: 'Trace the Local Dependencies',
         description:
-          'Identify the service path and the power and network components it depends on. On the Service paths diagram, ring every local device on the path, including the laptop, and the power chain behind it, but not the account, provider or remote endpoint. Then press Mark selection. The note below the button says if the set is short or includes a box that is not local.',
+          'Identify the service path and the power and network components it depends on. Open Documents > Wiring diagram. Ring every local device on the path, including the laptop, and the power chain behind it, but not the account, provider or remote endpoint. Then press Mark selection. The note below the button says if the set is short or includes a box that is not local.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s09-reconcile-post'],
         nice: ['K0689', 'K0792'],
@@ -292,6 +292,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'A remote status was captured before the latest interruption and has not updated. How should you describe it?',
+              reviewHint: 'Compare the timestamp of the remote reading with the time of the interruption.',
               options: [
                 'Current, because the local terminal is connected again.',
                 'Failed, because every old reading proves the endpoint is offline.',

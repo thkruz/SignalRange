@@ -158,9 +158,9 @@ describe('M24 S10 completion', () => {
     svc.evidence?.recordSelection([ACCOUNT_NODE], 'Early guess');
     tick(25);
     svc.evidence?.recordSelection([ACCOUNT_NODE, 'skylink-router'], 'Blames the router');
-    expect(incomplete(svc, 's10-compare-health')).toContain('Changed segment marked without local equipment');
+    expect(incomplete(svc, 's10-compare-health').join('|')).toContain('Changed segment marked without local equipment');
     svc.evidence?.recordSelection([ACCOUNT_NODE], 'Account only');
-    expect(incomplete(svc, 's10-compare-health')).not.toContain('Changed segment marked without local equipment');
+    expect(incomplete(svc, 's10-compare-health').join('|')).not.toContain('Changed segment marked without local equipment');
   });
 
   it('rejects a task assessment that calls the camera feed supported', () => {

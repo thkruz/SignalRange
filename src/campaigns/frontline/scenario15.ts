@@ -129,7 +129,13 @@ const anomalyForm: HandoverFormConfig = {
   title: 'Anomaly record',
   documentSection: 'Anomaly',
   fields: [
-    { key: 'service', label: 'Affected service', required: true, rule: pick({ eurosat: 'EuroSat', skylink: 'SkyLink', both: 'Both connections' }, ['eurosat']) },
+    {
+      key: 'service',
+      label: 'Affected service',
+      hint: 'Open NetProbe history. Which service dropped first?',
+      required: true,
+      rule: pick({ eurosat: 'EuroSat', skylink: 'SkyLink', both: 'Both connections' }, ['eurosat']),
+    },
     { key: 'onset', label: 'Onset event', required: true, rule: { evidence: [ONSET_MARK] } },
     { key: 'local', label: 'Local network at the same time', required: true, rule: { matchesCurrent: { serviceId: EUS, layer: 'local' } } },
     { key: 'skylink', label: 'SkyLink application now', required: true, rule: { matchesCurrent: { serviceId: SKYLINK_SERVICE, layer: 'application' } } },
@@ -323,6 +329,7 @@ if (settings.physicalPlant) {
         to: 'investigation-review',
         responseEventId: S15_EVENT_ACK,
         referral: true,
+        acceptedLabel: 'Accepted',
         replyNotice: S15_REPLY_NOTICE,
         note: 'Request a separate investigation of the EuroSat incident.',
       },
@@ -408,6 +415,7 @@ export const frontlineScenario15Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'A service record supports suspected interference but contains no source-location evidence. Which statement belongs in the incident report?',
+              reviewHint: 'No source location was measured. Check whether your report claims more than the readings show.',
               options: [
                 'The interference source is confirmed because the service changed.',
                 'The nearest known transmitter caused the observed interruption.',

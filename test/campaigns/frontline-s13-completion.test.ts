@@ -207,11 +207,11 @@ describe('M26 S13 completion', () => {
   it('does not accept a path that includes the EuroSat parts or leaves out the remote endpoint', () => {
     const svc = bootScenario(data);
     svc.evidence?.recordSelection([...PATH, 'vsat-modem', `provider:${FORWARD_EUROSAT_PROVIDER}`], 'Everything');
-    expect(incomplete(svc, 's13-map-endpoints')).toContain('Ground terminal, provider network and remote endpoint marked');
+    expect(incomplete(svc, 's13-map-endpoints').join('|')).toContain('Ground terminal, provider network and remote endpoint marked');
     svc.evidence?.recordSelection(PATH.slice(0, 3), 'No remote');
-    expect(incomplete(svc, 's13-map-endpoints')).toContain('Ground terminal, provider network and remote endpoint marked');
+    expect(incomplete(svc, 's13-map-endpoints').join('|')).toContain('Ground terminal, provider network and remote endpoint marked');
     svc.evidence?.recordSelection(PATH, 'Path');
-    expect(incomplete(svc, 's13-map-endpoints')).not.toContain('Ground terminal, provider network and remote endpoint marked');
+    expect(incomplete(svc, 's13-map-endpoints').join('|')).not.toContain('Ground terminal, provider network and remote endpoint marked');
   });
 
   it('rejects a hold report that claims the policy is gone or records a success', () => {

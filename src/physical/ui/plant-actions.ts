@@ -100,10 +100,11 @@ export function actionCost(plant: PhysicalPlantManager, action: PlantAction, tar
 }
 
 /** Stored energy a timed action will use if draw and charging hold (null when nothing runs off a battery, it is charging, or it rounds to nothing) */
-export function batteryText(plant: PhysicalPlantManager, seconds: number): string | null {
+export function batteryText(plant: PhysicalPlantManager, seconds: number, compact = false): string | null {
   const wh = (plant.getBatteryNetDrawW() * seconds) / 3600;
 
-  return wh >= 0.05 ? `about ${whText(wh)} of battery` : null;
+  if (wh < 0.05) return null;
+  return compact ? `≈${whText(wh)}` : `about ${whText(wh)} of battery`;
 }
 
 function costText(result: { costSeconds: number; downtimeSeconds?: number }, usedWh: number): string {

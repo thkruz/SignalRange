@@ -683,6 +683,8 @@ export interface Condition {
    * `Logbook > Worksheets`; C4 and C5 use tab and card names. Replaces the automatic "(check it on the X tab)" suffix.
    */
   where?: string;
+  /** Wiring diagram tiles required together in a single recorded selection. */
+  diagramSelection?: { include: string[]; exclude?: string[] };
   /**
    * A world target to pulse once, the first time this row's objective becomes active and until the player opens
    * the target (src/objectives/locate-pulse.ts). Matches a `data-locate` attribute, for example `kit:logbook`.

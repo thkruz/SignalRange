@@ -468,7 +468,8 @@ const OBS_BY_CLASS: ObsTable = {
       'generator-sag': ['Running, but the engine note rises and falls. Gauge reads {fuel} L.'],
       'generator-noise': ['Inverter generator running smoothly. Gauge reads {fuel} L. Electrical noise is not visible from here.'],
       'out-of-fuel': ['Silent. Fuel gauge reads empty. Cap is on.'],
-      unpowered: ['Silent. Gauge reads {fuel} L. The switch is off.'],
+      unpowered: ['Silent. Gauge reads {fuel} L. The switch is off. Select Run to start the generator.'],
+      'supply-absent': ['The generator is off. You cannot start it in this mission. The power station must last on battery alone.'],
       booting: ['The engine is cranking and catching. The output is not up yet.'],
     },
     feel: {
@@ -488,8 +489,11 @@ const OBS_BY_CLASS: ObsTable = {
       'supply-low': ['{v} V AC under the {w} W load. Expect {nom} V.'],
     },
     powerCycle: {
-      cleared: ['You stop it, wait 10 s and restart. The engine note stays even. Check the output under load.'],
-      'no-effect': ['You stop it, wait 10 s and restart. It runs again at {v} V AC. Compare the load reading.'],
+      cleared: ['Running at {v} V AC. Check the output under load.'],
+      'no-effect': ['Running at {v} V AC. Connect the generator output to the power station input to charge.'],
+      unpowered: ['Stopped. The switch is off. No power. Select Run on the generator, then connect its output to the power station input to charge.'],
+      'supply-absent': ['The generator is off. You cannot start it in this mission. The power station must last on battery alone.'],
+      booting: ['Starting. No output yet. Check the voltage after startup.'],
       'out-of-fuel': ['You pull the cord. It turns over and does not catch. The tank is empty.'],
     },
     setMode: {

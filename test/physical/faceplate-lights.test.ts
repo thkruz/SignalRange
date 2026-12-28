@@ -74,14 +74,14 @@ describe('faceplate status lights', () => {
     expect(document.querySelectorAll('#pcu-lenses [data-fp-led]').length).toBe(0);
   });
 
-  it('looking at a lens takes one device-indicator sample, spends 5 s and writes the light-checked note for that bank', () => {
+  it.each(['lens', 'panel'])('checking a light from the %s takes one sample, spends 5 s and updates only that bank', (source) => {
     const plant = PhysicalPlantService.getInstance().plant;
     PartCloseupModal.getInstance().showCloseup('router');
     const t0 = plant.getTimeSeconds();
     const model = PhysicalPlantService.servicesOrNull()!;
     const serviceId = lensOf('power').dataset.svcService!;
     const before = model.samplesFor(serviceId).length;
-    click(lensOf('power'));
+    click(source === 'lens' ? lensOf('power') : document.querySelector<HTMLElement>(`[data-check-light][data-svc-service="${serviceId}"][data-svc-layer="power"]`)!);
     const samples = model.samplesFor(serviceId);
     expect(samples.length).toBe(before + 1);
     expect(samples.at(-1)).toMatchObject({ layer: 'power', provenance: 'device-indicator' });

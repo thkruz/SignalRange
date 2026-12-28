@@ -905,6 +905,15 @@ export class BenchModel {
     return r;
   }
 
+  /** What the last close look found stays in view, so the player sees the thing with its new power too: that is another look */
+  private power_(id: string, on: boolean): HamActionResult {
+    const isInView = this.clueFor(id) !== null;
+    const r = this.use({ type: 'power', deviceId: id, on });
+    if (r.ok && isInView) this.look_({ type: 'inspect', targetId: id }, id);
+
+    return r;
+  }
+
   /** Run one action of a thing or a connection by its id */
   run(targetId: string, actionId: string): HamActionResult | null {
     const target = this.thing(targetId) ?? this.links().find((l) => l.id === targetId);
@@ -952,7 +961,7 @@ export class BenchModel {
     out.push(this.act_('inspect', 'Look closely', `Inspect ${d.label}`, id('inspect'), () => this.look_({ type: 'inspect', targetId: d.id }, d.id)));
     if (d.kind !== 'sdr' && !PASSIVE_KINDS.includes(d.kind)) {
       const label = d.powered ? 'Switch off' : 'Switch on';
-      out.push(this.act_('power', label, `${label} ${d.label}`, id('power'), () => this.use({ type: 'power', deviceId: d.id, on: !d.powered })));
+      out.push(this.act_('power', label, `${label} ${d.label}`, id('power'), () => this.power_(d.id, !d.powered)));
     }
     if (d.kind === 'coax') out.push(this.act_('dctest', 'Continuity test', `DC test ${d.label}`, id('dctest'), () => this.look_({ type: 'coax.dcTest', deviceId: d.id }, d.id)));
     out.push(...this.toolActions_(d));

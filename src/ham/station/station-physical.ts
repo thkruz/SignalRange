@@ -148,7 +148,7 @@ export function inspect(core: StationCore, targetId: string): ActionResult {
     if (away) return away;
   }
   const faults = core.state.faults.filter((f) => !f.cleared && f.target === targetId);
-  core.event(`inspect:${targetId}`, { faults: faults.length });
+  core.event(`inspect:${targetId}`, { faults: faults.length, energized: targetEnergized(core, targetId) });
   if (faults.length > 0) return done(faults.map((f) => faultClue(core, f)).join(' '), { faultIds: faults.map((f) => f.id) });
   const note = core.cfg.devices.find((d) => d.id === targetId)?.inspectNote;
   if (conn && !conn.seated) return done('The connector is not fully home: you can see thread showing.');
@@ -187,13 +187,13 @@ export function fuseAction(core: StationCore, deviceId: string, op: 'pull' | 'in
   return done(s.fuseBlown ? 'Fuse back in the holder, but its element is still broken.' : 'Fuse back in the holder.');
 }
 
-function targetEnergized(core: StationCore, f: FaultRuntime): boolean {
-  const dc = core.dcSystems.get(f.target);
+function targetEnergized(core: StationCore, targetId: string): boolean {
+  const dc = core.dcSystems.get(targetId);
   if (dc) return dc.isEnergized();
-  const board = core.boards.get(f.target);
+  const board = core.boards.get(targetId);
   if (board) return board.state.powered;
 
-  return Boolean(core.device(f.target)?.powered);
+  return Boolean(core.device(targetId)?.powered);
 }
 
 /** Has the meter located this fault yet? Faults with no `locate` rule always are. */
@@ -236,7 +236,7 @@ export function repair(core: StationCore, faultId: string): ActionResult {
 
     return refuse(`That cannot be repaired in place. ${how}`, 'not-repairable');
   }
-  if (f.deenergizeToRepair && targetEnergized(core, f)) return refuse('Switch it off and disconnect the supply before you work on it.', 'energized');
+  if (f.deenergizeToRepair && targetEnergized(core, f.target)) return refuse('Switch it off and disconnect the supply before you work on it.', 'energized');
   const why = core.repairModel(f);
   if (why) return refuse(why, 'repair-refused');
   core.bump();

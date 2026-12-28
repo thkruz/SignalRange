@@ -88,9 +88,14 @@ describe('S7 solve (K0XQW)', () => {
     expect(failing(data, 'explain-missing-voltage', h.m)).toEqual([]);
 
     // repair: refused while energized
+    const leadOpen = (): boolean => failing(data, 'repair-lead', h.m).some((c) => JSON.stringify(c).includes('Lead checked'));
     h.actOk({ type: 'inspect', targetId: 'psu' });
+    expect(leadOpen()).toBe(true); // a look at it with the supply on is allowed, but is not the step
     expect(h.actRefused({ type: 'repair', faultId: 'worn-dc-lead' }).refusal).toBe('energized');
     h.actOk({ type: 'power', deviceId: 'psu', on: false });
+    expect(leadOpen()).toBe(true);
+    h.actOk({ type: 'inspect', targetId: 'psu' });
+    expect(leadOpen()).toBe(false);
     h.actOk({ type: 'repair', faultId: 'worn-dc-lead' });
     expect(failing(data, 'repair-lead', h.m)).toHaveLength(1);
     h.actOk({ type: 'power', deviceId: 'psu', on: true });

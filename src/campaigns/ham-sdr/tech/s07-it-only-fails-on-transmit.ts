@@ -3,8 +3,8 @@ import {
   contactComplete,
   deviceRunning,
   dummyLoadUsed,
-  eventHappened,
   faultCleared,
+  inspectedOff,
   keyReleased,
   measured,
   noResetDuringTx,
@@ -99,7 +99,7 @@ export const hamTechS07Data: ScenarioData = {
         description: 'Switch the supply off first. Then check the lead, replace it and keep the fuse. Afterward, switch the supply back on. The radio starts with it.',
         points: 20,
         conditions: [
-          eventHappened('inspect:psu', {}, 'Lead inspected'),
+          inspectedOff('psu', S07_FAULT_ID, 'Lead checked with the supply off'),
           faultCleared(S07_FAULT_ID, 'Worn lead replaced'),
           deviceRunning('mobile', { afterEvent: FAULT_REPAIRED }, 'Radio running again on the new lead'),
           quiz('S07-Q5'),

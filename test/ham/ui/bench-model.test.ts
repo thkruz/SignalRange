@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
 import { s03Station } from '../../../src/campaigns/ham-sdr/tech/s03-station';
+import { s07Station } from '../../../src/campaigns/ham-sdr/tech/s07-station';
 import type { HamStationConfig } from '../../../src/ham/ham-station-config';
 import { type HamAction, HamStationManager } from '../../../src/ham/ham-station-manager';
 import { type BenchEvent, BenchModel, portKey } from '../../../src/ham/ui/bench/bench-model';
@@ -64,6 +65,21 @@ describe('bench model', () => {
     const repair = model.thing('ht')?.actions.find((x) => x.id.startsWith('repair'));
     expect(repair?.run()?.ok).toBe(true);
     expect(model.thing('ht')?.clue).toBeNull();
+  });
+
+  it('counts switching a thing off in the close view as a look at it without power (#551)', () => {
+    const { model, m } = bench(structuredClone(s07Station));
+    const looks = (): unknown[] => m.events('inspect:psu').map((e) => e.data?.energized);
+    model.run('psu', 'inspect');
+    expect(looks()).toEqual([true]);
+    expect(model.run('psu', 'power')?.ok).toBe(true);
+    expect(looks()).toEqual([true, false]);
+  });
+
+  it('does not count switching a thing off that the player has not looked at', () => {
+    const { model, m } = bench(structuredClone(s07Station));
+    model.run('psu', 'power');
+    expect(m.events('inspect:psu')).toHaveLength(0);
   });
 
   it('unplugs a part, plugs it back in, and undoes', () => {

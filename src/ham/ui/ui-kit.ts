@@ -5,6 +5,7 @@
  */
 
 import type { HamStationManager } from '../ham-station-manager';
+import { HF_BACKGROUND } from '../ops/hf-propagation';
 
 type Child = Node | string | null | undefined | false;
 
@@ -117,6 +118,12 @@ export function emitterLabel(m: HamStationManager, id: string): string {
   const r = m.config.remoteStations?.stations.find((x) => x.id === id);
   if (r) return `${r.callsign} (${r.name})`;
   if (id === m.config.repeater?.id) return `${m.config.repeater.callsign} repeater`;
+  if (id === m.config.packet?.node.id) return `${m.config.packet.node.callsign} packet station`;
+  if (id === m.config.satellite?.id) return m.config.satellite.name;
+  const hf = m.config.hf?.stations.find((s) => s.id === id);
+  if (hf) return `${hf.callsign} (${hf.name})`;
+  const example = HF_BACKGROUND.find((b) => b.id === id);
+  if (example) return `${example.callsign} (${example.mode})`;
   if (id === m.config.dmr?.id) return `${m.config.dmr.callsign} repeater`;
 
   return id;

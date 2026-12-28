@@ -72,7 +72,7 @@ const propagationSheet: Worksheet = {
 const allowedSheet: Worksheet = {
   id: 's10-allowed',
   title: 'Place the examples on the band chart',
-  prompt: 'You heard CW on 28.060 MHz and an FT8 signal on 28.074 MHz. Answer from the band chart.',
+  prompt: 'You heard CW on 28.060 MHz and an FT8 signal on 28.074 MHz. Answer from the reference cards Band and Privilege Card and How Wide a Signal Is.',
   fields: [
     {
       id: 'cw',
@@ -88,9 +88,15 @@ const allowedSheet: Worksheet = {
       options: ['No, it is a narrow digital mode in the data segment', 'Yes, it is a voice mode', 'It is a CW signal'],
       answer: 'No, it is a narrow digital mode in the data segment',
     },
+    { id: 'fit', label: 'How many 50 Hz FT8 signals fit side by side in the 2,800 Hz of one voice signal?', kind: 'number', answer: 56, tolerance: 1 },
   ],
-  explanation: 'The bottom of ten meters holds CW and digital signals. Voice belongs in the phone segment from 28.300 MHz up.',
-  wrongFeedback: { cw: 'Look at the segment that starts at 28.000 MHz on the chart.', ft8: 'FT8 is a digital mode sent as tones.' },
+  explanation:
+    'The bottom of ten meters holds CW and digital signals. Voice belongs in the phone segment from 28.300 MHz up. One voice signal takes the room of 56 FT8 signals, or about 18 CW signals.',
+  wrongFeedback: {
+    cw: 'Look at the segment that starts at 28.000 MHz on the chart.',
+    ft8: 'FT8 is a digital mode sent as tones.',
+    fit: 'Divide the width of the voice signal by the width of one FT8 signal.',
+  },
 };
 
 export const s10Station: HamStationConfig = {
@@ -156,8 +162,13 @@ export const s10Station: HamStationConfig = {
   cards: [
     {
       id: 's10-privileges',
-      title: 'Band and privilege card',
-      body: 'Technician ten meters: 28.000 to 28.300 MHz CW and data, 28.300 to 28.500 MHz CW and SSB voice. A USB signal occupies the 2.8 kHz above the dial frequency, so keep the whole signal inside the segment.',
+      title: 'Band and Privilege Card',
+      body: 'Technician ten meters: 28.000 to 28.300 MHz CW and data, 28.300 to 28.500 MHz CW and SSB voice. A USB signal occupies the 2.8 kHz above the dial frequency, so keep the whole signal inside the segment. Power limit: 200 watts PEP (peak envelope power, the power at the loudest moments of your voice).',
+    },
+    {
+      id: 's10-widths',
+      title: 'How Wide a Signal Is',
+      body: 'Room each signal takes on the band: SSB voice about 2,800 Hz, CW (Morse code) about 150 Hz, FT8 about 50 Hz. The WIDTH knob sets how much of the band your receiver lets in. It does not change how wide a signal is.',
     },
     {
       id: 's10-exchange',
@@ -167,7 +178,7 @@ export const s10Station: HamStationConfig = {
   ],
   hints: {
     'check-segment': [
-      'Open the Band and privilege card in the Reference cards, then the segment worksheet in the Logbook, under Worksheets.',
+      'Open the Band and Privilege Card in the Reference cards, then the segment worksheet in the Logbook, under Worksheets.',
       'Find the phone row on the card. It gives the lowest and the highest frequency for voice.',
       'An upper sideband signal takes up 2.8 kHz above the dial. The top of the signal has to stay below the edge, so the dial has to stop earlier.',
     ],
@@ -193,8 +204,8 @@ export const s10Station: HamStationConfig = {
     ],
     'compare-modes': [
       'CW and digital signals sit below the voice segment. The CW signal is on 28.060 MHz and the FT8 signal on 28.074 MHz.',
-      'Tune DIAL to each one, listen, and look at how wide it is. Voice needs much more room.',
-      'Then open the band chart worksheet in the Logbook. The Band and privilege card shows which row covers each frequency.',
+      'Tune DIAL to each one and copy it. The card How Wide a Signal Is, in the Reference cards, compares both with voice.',
+      'Then open the band chart worksheet in the Logbook. The Band and Privilege Card shows which row covers each frequency.',
     ],
     'reject-band-edge': [
       'Set USB on 28.498 MHz and press PTT for a moment. The radio refuses, so nothing goes out.',

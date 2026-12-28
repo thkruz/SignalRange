@@ -106,6 +106,7 @@ test('ham-tech-s10 completes all objectives', async ({ page, missionControlPage:
   await submitWorksheet(page, 's10-allowed', {
     cw: 'CW is allowed there, in the segment below 28.300 MHz',
     ft8: 'No, it is a narrow digital mode in the data segment',
+    fit: 56,
   });
   await step('Compare CW and FT8', 'compare-modes', 2);
 

@@ -216,7 +216,7 @@ const SCENARIO_15_OBJECTIVES: Scenario15Objective[] = [
     id: 'confirm-spectrum-clean-for-partner',
     title: 'Draft Confirmation to RedSky',
     type: 'quiz',
-    correctAnswer: 'Confirmed clear. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions below your slot. Proceed 5961 MHz V-pol as scheduled.',
+    correctAnswer: 'Confirmed clear. TP-1 carrier 5967-6003 MHz H-pol, adjacent-channel emissions below the coordination floor. Proceed 5961 MHz V-pol as scheduled.',
   },
 
   // ============================================================

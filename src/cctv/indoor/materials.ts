@@ -61,6 +61,8 @@ const SURFACES: Readonly<Record<string, Surface>> = {
   PanelCharcoal: ['#343941', 0, 0.5, 'powder', 0.4, 2.8],
   KeyWhite: ['#e2e3e0', 0, 0.5, 'plastic', 0.35, 2],
   Blue: ['#1f4fa3', 0, 0.45, 'plastic', 0.3, 2],
+  Violet: ['#6b3fa0', 0, 0.45, 'plastic', 0.3, 2],
+  Brown: ['#5a2f14', 0, 0.45, 'plastic', 0.3, 2],
   Copper: ['#c98257', 1, 0.32, 'plated', 0.6, 2],
   CableBlue: ['#1c56a8', 0, 0.55, 'plastic', 0.3, 2],
   CableYellow: ['#d9b01a', 0, 0.55, 'plastic', 0.3, 2],

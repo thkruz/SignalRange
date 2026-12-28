@@ -6,6 +6,7 @@
 
 import type { BufferGeometry, InstancedMesh, Object3D } from 'three';
 import type { Spot } from '../layout/site-layout';
+import type { EyeRoom } from './camera';
 import type { MenuItem, MenuModel } from './menu';
 import type { Vec3 } from './projection';
 
@@ -42,6 +43,8 @@ export interface CloseLook {
   dir: Vec3;
   /** What to look at; the middle of the part when left out */
   at?: Vec3;
+  /** The room the eye must stay in */
+  room?: EyeRoom;
 }
 
 export interface PickablePart {

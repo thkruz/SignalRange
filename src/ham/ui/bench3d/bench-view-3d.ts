@@ -13,7 +13,7 @@ import { cableClient, type Laid } from '@app/site3d/cables/cable-client';
 import type { PlacedInput } from '@app/site3d/cables/placed-input';
 import { between, spread } from '@app/site3d/cables/quick-form';
 import type { CableEnd } from '@app/site3d/cables/route-cables';
-import type { Pose } from '@app/site3d/interaction/camera';
+import { isInRoom, type Pose } from '@app/site3d/interaction/camera';
 import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import { unit } from '@app/site3d/layout/pose';
@@ -579,6 +579,20 @@ export class BenchView3d {
     this.view_?.lookAt(devPick(id));
   }
 
+  /** What hangs on a side wall is looked at from the middle of the room over the chair and below the window, all else from the front and above */
+  private deviceLook_(id: string, size: Vec3, isCable: boolean): CloseLook {
+    const at = this.state_.parts.find((p) => p.id === id)?.at;
+    const { eyeRoom } = this.place_;
+    const x = at?.[0] ?? 0;
+    if (at && eyeRoom && (x < eyeRoom.low[0] || x > eyeRoom.high[0]) && isInRoom(at, eyeRoom))
+      return { size: Math.max(...size) * 1.4, dir: [-Math.sign(x), 0.65, 0.1], at: [x, at[1] - 0.43, at[2]] };
+
+    // Near and from above, so that all that is printed on it can be read, and to the left of the panel
+    if (at && this.ctx_.manager.device(id)?.kind === 'circuit-board') return { size: Math.max(...size) * 1.2, dir: [0.05, 0.9, 0.45], at: [at[0] + 0.027, at[1], at[2] + 0.012] };
+
+    return { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] };
+  }
+
   /** Far enough from the antenna to see it from tip to tip, wherever it stands */
   private antennaLook_(id: string): CloseLook | undefined {
     const part = this.state_.parts.find((p) => p.id === id);
@@ -701,6 +715,7 @@ export class BenchView3d {
     const size = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0.2, 0.1, 0.2];
     const antenna = this.antennaAt_(id);
     const isDipole = this.state_.parts.find((p) => p.id === id)?.model.dipole != null;
+    const look = isLaptop ? undefined : isDipole || antenna ? this.antennaLook_(id) : this.deviceLook_(id, size, isCable);
 
     return {
       id: devPick(id),
@@ -730,11 +745,7 @@ export class BenchView3d {
       ],
       // A click on the laptop starts its program, one on the antenna kit picks it up; the rest is in the menu. The arms of a
       // dipole are above the picture of the bench, so a click there steps back to see all of it, with its actions beside it
-      closeup: isLaptop
-        ? undefined
-        : isDipole || antenna
-          ? this.antennaLook_(id)
-          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+      closeup: look && { ...look, room: this.place_.eyeRoom },
       controls: isDipole && !this.ctx_.manager.config.outside3d?.includes(id) ? this.controlsOf_(id) : undefined,
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };

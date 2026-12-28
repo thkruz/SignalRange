@@ -137,7 +137,6 @@ test('ham-tech-s01 is played to the end on the 3D bench', async ({ page, mission
   // The laptop opens its program on a click; its jobs are in its menu
   const laptop = await pointOn(page, 'ham-bench-dev-laptop');
   await page.mouse.click(laptop.x, laptop.y, { button: 'right' });
-  await page.getByRole('menuitem', { name: 'More' }).click();
   await page
     .getByRole('menuitem', { name: 'Laptop: Shows the waterfall and plays the audio' })
     .or(page.getByRole('menuitemradio', { name: 'Laptop: Shows the waterfall and plays the audio' }))

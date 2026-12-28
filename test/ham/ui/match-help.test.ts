@@ -29,7 +29,7 @@ describe('a worksheet that asks for the job of each part', () => {
     for (const job of Object.values(CHAIN)) expect(first()).toContain(`Laptop: ${job}`);
     expect(clickOn(PLACE, laptop(), HERE)).toMatchObject({ kind: 'run', action: { id: 'program:signalbench' } });
     // Every other part has a panel for them
-    const antenna = menuOf(PLACE, view['parts_']().find((p) => p.id === 'dev:antenna')!, HERE).items.flatMap((i) => ('label' in i ? [i.label] : []));
+    const antenna = menuOf(PLACE, view['parts_']().find((p) => p.id === 'dev:sdr-ant')!, HERE).items.flatMap((i) => ('label' in i ? [i.label] : []));
     expect(antenna.join()).not.toContain('Antenna:');
     m.act({ type: 'worksheet.answer', id: trace.id, values: { order: CHAIN } });
     expect(first().join()).not.toContain('Laptop:');

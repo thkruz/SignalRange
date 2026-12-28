@@ -487,7 +487,6 @@ async function tagOnBench(page: Page, part: string, job: string): Promise<void> 
     await clear3d(page);
     const shape = await shape3d(page, 'ham-bench-dev-laptop');
     await shape?.dispatchEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
-    await page.getByRole('menuitem', { name: 'More' }).click();
     const name = `${part}: ${job}`;
     await page.getByRole('menuitem', { name }).or(page.getByRole('menuitemradio', { name })).click();
 

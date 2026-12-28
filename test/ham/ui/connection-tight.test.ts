@@ -37,6 +37,9 @@ describe('the panel of a connector that was only finger-loose', () => {
     model.run(SMA, 'seat');
     expect(panel().says).toBe('plugged in and tight');
     expect(panel().offers).toEqual(['disconnect']);
+    // A second look does not take it back
+    model.run(SMA, 'inspect');
+    expect(panel().says).toBe('Nothing looks wrong. The connector is tight.');
     // Clicking the connector must not pull it out
     expect(panel().onClick).toBe('menu');
   });

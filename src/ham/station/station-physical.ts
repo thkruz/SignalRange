@@ -153,7 +153,7 @@ export function inspect(core: StationCore, targetId: string): ActionResult {
   const note = core.cfg.devices.find((d) => d.id === targetId)?.inspectNote;
   if (conn && !conn.seated) return done('The connector is not fully home: you can see thread showing.');
 
-  return done(note ?? 'Nothing looks wrong.');
+  return done(note ?? (conn ? 'Nothing looks wrong. The connector is tight.' : 'Nothing looks wrong.'));
 }
 
 /** Pull, look at, or refit the inline fuse of a DC supply or battery. */

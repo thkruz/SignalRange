@@ -143,8 +143,15 @@ test('ham-tech-audio completes all objectives', async ({ page, missionControlPag
   await simAdvance(page, 15000);
   await inspectItem(page, 'feed');
   await installSpare(page, 'feed-choked', 'feed');
-  await pttTransmit(page, 'mobile', { kind: 'reply', item: 'report' }, 3);
+  // A second call by name is answered with what Riley hears now (#564)
+  await pttTransmit(page, 'mobile', { kind: 'call', target: 'KD2XQZ' }, 4);
   await simAdvance(page, 12000);
+  await expect(
+    page
+      .getByText(/The hum and squeal are gone/u)
+      .filter({ visible: true })
+      .first()
+  ).toBeVisible();
   await pttTransmit(page, 'mobile', { kind: 'identify' }, 3);
   await simAdvance(page, 12000);
   await expectMissionComplete(page);

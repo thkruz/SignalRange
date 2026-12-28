@@ -258,6 +258,7 @@ export const frontlineScenario5Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.MAREK_DOMANSKI,
               question: 'A terminal is registered, but an application is missing its service requirement. What can registration alone establish?',
+              reviewHint: 'Compare what the terminal reports with what the application needs to move traffic.',
               options: [
                 'It establishes that every local device and application meets its current service requirement.',
                 'It establishes the terminal state, while application usability still needs separate evidence.',

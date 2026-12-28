@@ -34,6 +34,7 @@ const inventoryForm: HandoverFormConfig = {
     {
       key: 'serial',
       label: 'Serial on the unit against the inventory',
+      hint: 'Compare the two serial number columns in the equipment log, digit by digit.',
       required: true,
       rule: pick({ matches: 'Matches the inventory entry', differs: 'Differs from the inventory entry', 'not-checked': 'Not checked' }, ['matches']),
     },
@@ -46,6 +47,7 @@ const inventoryForm: HandoverFormConfig = {
     {
       key: 'configuration',
       label: 'Configuration version',
+      hint: 'Compare the two version columns and look for an approval reference.',
       required: true,
       rule: pick({ unconfirmed: 'Differs from the record and is not confirmed', matches: 'Matches the record', 'approved-later': 'Differs from the record but was approved' }, [
         'unconfirmed',
@@ -276,7 +278,7 @@ export const frontlineScenario7Data: FrontlineScenarioData = withPlaces(
         id: 's07-assess-discrepancy',
         title: 'State What the Evidence Supports',
         description:
-          'The reviewed configuration record contains an entry without an approval reference. Assess what that omission establishes before requesting a correction. A Knowledge Check opens for this step (Open Quiz banner, or the ? in this list); answering it completes the step.',
+          'The reviewed configuration record contains an entry without an approval reference. Assess what that omission establishes before requesting a correction. A Knowledge Check opens for this step (press F to answer); answering it completes the step.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: ['s07-review-records'],
         nice: ['K0792'],
@@ -289,6 +291,7 @@ export const frontlineScenario7Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'What can you conclude from a configuration entry with no matching approval reference?',
+              reviewHint: 'Check which evidence the missing reference would supply. What else would you need to establish who made the change?',
               options: [
                 'The unit is compromised and every other record must be discarded.',
                 'The entry is unexplained and needs authorized review.',
@@ -322,7 +325,10 @@ export const frontlineScenario7Data: FrontlineScenarioData = withPlaces(
         nice: ['T0431', 'K0645'],
         points: 25,
         conditions: [
-          recordAccepted(UNIT, 'SkyLink router accepted on a matching record'),
+          {
+            ...recordAccepted(UNIT, 'SkyLink router accepted on a matching record'),
+            next: 'after the reply, start a fresh Ola check in MissionRunner. Then initial the matching record in the equipment log.',
+          },
           workloadVerified({ card: OLA_CHECK_CARD.id, service: SKYLINK_SERVICE, afterRequestApproved: REQUEST }, 'Service checked after the approved correction'),
           handoverCurrent('acceptance', 'Authorized service verified and handover submitted'),
         ],

@@ -224,6 +224,50 @@ describe('cable faults', () => {
 });
 
 describe('power faults', () => {
+  it.each([false, true])('reports the real generator state after power cycle (switch on %s)', (running) => {
+    const config = baseConfig();
+    config.parts[0].running = running;
+    const { plant } = makePlant(config);
+    const result = plant.powerCycle('generator');
+    expect(plant.isGeneratorRunning()).toBe(running);
+    expect(result.observation).toMatch(running ? /running.*2\d\d\.\d V AC/iu : /generator is off.*cannot start.*battery alone/iu);
+    expect(plant.getLog().at(-1)?.observation).toBe(result.observation);
+  });
+
+  it('explains the battery limit on inspection when there is no start control', () => {
+    const config = baseConfig();
+    config.parts[0].running = false;
+    expect(makePlant(config).plant.inspect('generator').observation).toContain('battery alone');
+  });
+
+  it('points to Run when the generator has a start switch', () => {
+    const config = baseConfig();
+    Object.assign(config.parts[0], {
+      running: false,
+      mode: 'off',
+      modes: [
+        { id: 'off', label: 'Off', loadW: 0 },
+        { id: 'run', label: 'Run', loadW: 0 },
+      ],
+    });
+    expect(makePlant(config).plant.powerCycle('generator').observation).toContain('Select Run');
+  });
+
+  it('does not promise output if the generator runs out of fuel during the action', () => {
+    const config = baseConfig();
+    config.parts[0].fuelL = 0.00001;
+    expect(makePlant(config).plant.powerCycle('generator').observation).toContain('empty');
+  });
+  it('previews the complete restart interval without changing the circuit', () => {
+    const { plant } = makePlant();
+    const before = plant.getState();
+    const preview = plant.interruption('generator', 20);
+    expect(preview.parts).toContain('skylink-dish');
+    expect(plant.getState()).toEqual(before);
+    const actual = plant.powerCycle('generator').downtimeSeconds!;
+    expect(actual).toBeGreaterThanOrEqual(preview.minS);
+    expect(actual).toBeLessThanOrEqual(preview.maxS);
+  });
   it('generator sag under load: multimeter shows low voltage, the dish browns out and reboots', () => {
     const { plant, advance } = makePlant();
     plant.injectFault(fault({ id: 'sag', target: 'generator', kind: 'generator-sag', trigger: { loadW: '>100' } }));
@@ -259,9 +303,13 @@ describe('power faults', () => {
     advance(35);
 
     expect(plant.skylinkStatus()).toBe('booting');
+    const remaining = plant.terminalRestartRemainingMs;
+    expect(remaining).toBeGreaterThan(120000);
     advance(120);
     expect(plant.skylinkStatus()).toBe('searching');
+    expect(plant.terminalRestartRemainingMs).toBe(remaining - 120000);
     advance(200);
+    expect(plant.terminalRestartRemainingMs).toBe(0);
     expect(plant.skylinkStatus()).toBe('online');
   });
 

@@ -385,6 +385,7 @@ export const frontlineScenario14Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'Two working terminals depend on the same power station and workstation. What does the second terminal establish by itself?',
+              reviewHint: 'Trace both paths through the power station and the workstation. Which failures would affect both?',
               options: [
                 'Complete independence from every local power and network fault.',
                 'Protection from any fault because the satellite services differ.',

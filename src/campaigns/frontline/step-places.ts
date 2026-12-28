@@ -5,6 +5,7 @@
  */
 
 import type { Condition, Objective, ObjectiveState } from '@app/objectives/objective-types';
+import { buildServicePathDiagram } from '@app/physical/service-path-diagram';
 import type { FrontlineScenarioData } from './scenario-support';
 import { TARGETS } from './site3d/site3d-map';
 
@@ -34,7 +35,7 @@ function partsIn({ id = '', type, params }: Row): string[] {
 export function placeOf(row: Row, isForward: boolean): string | null {
   const parts = partsIn(row);
   if (parts.length === 0) return PAPERS.find(([id]) => id.test(row.id ?? ''))?.[1] ?? null;
-  if (isForward) return null;
+  if (isForward) return parts.every((p) => ['vsat-modem', 'vsat-ifl:modem'].includes(p)) ? 'SkyLink router and EuroSat modem case' : null;
   const within = parts.filter((part) => INSIDE.has(part)).length;
   if (within === parts.length) return 'inside the tent';
 
@@ -64,9 +65,22 @@ export function neededThing(states: readonly ObjectiveState[]): string | null {
 
 export function withPlaces(data: FrontlineScenarioData): FrontlineScenarioData {
   const isForward = data.settings.physicalPlant?.site?.mode === 'forward';
+  const plant = data.settings.physicalPlant;
+  const labels = new Map<string, string>();
+  if (plant && data.objectives.some((o) => o.conditions.some((c) => c.diagramSelection))) {
+    const local = new Map([...plant.parts, ...plant.connectors, ...plant.cables].map((p) => [p.id, p.label]));
+    const diagram = buildServicePathDiagram(plant, (id) => local.get(id) ?? id);
+    for (const lane of diagram.lanes) for (const node of lane.nodes) labels.set(node.id, node.label);
+  }
   const objectives = data.objectives.map((o: Objective) => ({
     ...o,
-    conditions: o.conditions.map((c) => ({ ...c, where: c.where ?? placeOf(c, isForward) ?? undefined })),
+    conditions: o.conditions.map((c) => ({
+      ...c,
+      ...(c.diagramSelection
+        ? { description: `${c.description}. Mark together in Documents > Wiring diagram: ${c.diagramSelection.include.map((id) => labels.get(id) ?? id).join(', ')}.` }
+        : {}),
+      where: c.where ?? placeOf(c, isForward) ?? undefined,
+    })),
   }));
 
   return { ...data, objectives };

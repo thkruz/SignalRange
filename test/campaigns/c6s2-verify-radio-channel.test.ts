@@ -17,16 +17,16 @@ describe('C6 S2 verify objective: the Radio channel that gives the application r
   it('pilot channel offers no application question and the remote operator channel does', () => {
     const [pilot, operator] = radioChannels(fakeModel);
     expect(pilot.questions.every((q) => q.layer !== 'application')).toBe(true);
-    expect(operator.tag).toBe('REM OP');
+    expect(operator.tag).toBe('Remote operator');
     expect(operator.number).toBe(2);
     expect(operator.questions.some((q) => q.serviceId === 'skylink' && q.layer === 'application')).toBe(true);
   });
 
-  it('the Next line names the channel knob, CH2 and REM OP, and warns the Radio opens on the pilot', () => {
+  it('the Next line names the channel knob, CH2 and Remote operator, and warns the Radio opens on the pilot', () => {
     const objective = frontlineScenario2Data.objectives?.find((o) => o.id === 's2-verify-service-reserve');
     const next = (objective?.conditions ?? []).map((c) => c.next ?? '').find((n) => n.includes('Radio')) ?? '';
     expect(next).toContain('CH1 PILOT');
-    expect(next).toContain('CH2 REM OP');
+    expect(next).toContain('CH2 Remote operator');
     expect(next).toContain('channel knob');
   });
 });

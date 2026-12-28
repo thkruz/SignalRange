@@ -410,10 +410,13 @@ export class GameMenu {
   }
 
   private shortcutsHtml_(): string {
-    return SHORTCUTS.map(
-      ({ group, keys }) =>
-        `<section class="game-settings-section"><h2>${group}</h2><dl class="game-shortcuts">${keys.map(([key, does]) => `<dt><kbd>${key}</kbd></dt><dd>${does}</dd>`).join('')}</dl></section>`
-    ).join('');
+    const field = document.documentElement.classList.contains('field-immersive');
+    return SHORTCUTS.filter(({ group }) => !field || group !== 'Station rooms')
+      .map(
+        ({ group, keys }) =>
+          `<section class="game-settings-section"><h2>${group}</h2><dl class="game-shortcuts">${keys.map(([key, does]) => `<dt><kbd>${key}</kbd></dt><dd>${does}</dd>`).join('')}</dl></section>`
+      )
+      .join('');
   }
 
   private settingsHtml_(): string {

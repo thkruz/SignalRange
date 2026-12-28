@@ -28,9 +28,9 @@ const CFG: EquipmentConfig = {
   requests: [{ id: 'req1', unitId: 'u1', field: 'accountId', to: 'acct-b', responseEventId: 'ev1' }],
 };
 
-function rig(withLedger = true) {
+function rig(withLedger = true, config = CFG) {
   let t = 100;
-  const ledger = withLedger ? new EquipmentLedger(CFG, () => t) : null;
+  const ledger = withLedger ? new EquipmentLedger(config, () => t) : null;
   const deps: FieldRecordsDeps = { plant: null as never, service: null, evidence: null, runs: () => [], getCardVersion: () => 1, equipment: ledger };
   const records = new FieldRecords([], deps);
   const host = document.createElement('div');
@@ -40,6 +40,14 @@ function rig(withLedger = true) {
 }
 
 describe('M16 records panel', () => {
+  it.each([undefined, 'Accepted'] as const)('distinguishes a referral reply from approval (%s)', (acceptedLabel) => {
+    const r = rig(true, { ...CFG, requests: [{ ...CFG.requests![0], referral: true, acceptedLabel }] });
+    r.panel.sync();
+    expect(r.panel.requestCorrection('req1')).toBe(true);
+    r.ledger.respond('req1', 'approved');
+    r.panel.sync();
+    expect(r.host.querySelector('[data-frp="req-status-req1"]')?.textContent).toBe(acceptedLabel ?? 'Acknowledged');
+  });
   it('is hidden without a ledger', () => {
     const r = rig(false);
     r.panel.sync();

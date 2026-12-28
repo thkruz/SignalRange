@@ -6,8 +6,8 @@ describe('C6 S2 Trace the Shared Supply: the quiz row tells the player where the
   const objective = frontlineScenario2Data.objectives?.find((o) => o.id === 's2-trace-dependencies');
   const quiz = objective?.conditions.find((c) => c.type === 'status-check');
 
-  it('the Next line names Open Quiz and says the Notebook theory does not complete the row', () => {
-    expect(quiz?.next ?? '').toContain('Open Quiz');
+  it('the Next line names F Answer and says the Notebook theory does not complete the row', () => {
+    expect(quiz?.next ?? '').toContain('F Answer');
     expect(quiz?.next ?? '').toContain('Notebook');
   });
 

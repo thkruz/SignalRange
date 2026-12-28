@@ -374,7 +374,7 @@ export const hotspotAvailable = (spot: SiteHotspot, has: (id: string) => boolean
 export const visibleHotspots = (scene: SiteView | 'forward', has: (id: string) => boolean): SiteHotspot[] => {
   const base = scene === 'forward' ? FORWARD_HOTSPOTS : hotspotsForView(scene);
 
-  return base.filter((h) => hotspotAvailable(h, has));
+  return base.filter((h) => hotspotAvailable(h, has)).map((h) => (h.id === 'site-fwd-router' && has('vsat-modem') ? { ...h, label: FORWARD_ROUTER_EUROSAT.title } : h));
 };
 
 export const CLOSEUPS: Record<CloseupId, CloseupDef> = {

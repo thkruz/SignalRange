@@ -71,6 +71,7 @@ const assignmentForm: HandoverFormConfig = {
     {
       key: 'requirement',
       label: 'Workload requirement',
+      hint: 'Read the workload row in MissionRunner. Check which rate is download and which is upload.',
       required: true,
       rule: pick(
         {

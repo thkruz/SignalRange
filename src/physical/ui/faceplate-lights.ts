@@ -91,7 +91,7 @@ export class FaceplateLights {
   }
 
   private onClick_(event: Event): void {
-    const lens = (event.target as HTMLElement).closest<HTMLElement>('[data-fp-led]');
+    const lens = (event.target as HTMLElement).closest<HTMLElement>('[data-fp-led], [data-check-light]');
     if (lens?.dataset.svcService && lens.dataset.svcLayer) {
       this.look(lens.dataset.svcService, lens.dataset.svcLayer as ServiceLayer);
     }
@@ -112,7 +112,8 @@ export class FaceplateLights {
     const key = view.map((s) => `${s.id}:${this.anchors_[s.id] ? 'art' : 'plate'}:${s.rows.map((r) => r.layer).join(',')}`).join('|');
     if (key !== this.builtKey_) {
       this.builtKey_ = key;
-      this.host_.innerHTML = view.map((svc) => this.bankHtml_(svc)).join('');
+      this.host_.innerHTML =
+        `<div class="pcu-indicator-title">Status lights <span>${CHECK_COST_S[SOURCE]} s per check</span></div>` + view.map((svc) => this.bankHtml_(svc)).join('');
       if (this.artHost_) {
         this.artHost_.innerHTML = view.map((svc) => this.artRowHtml_(svc)).join('');
         this.artHost_.hidden = !this.artHost_.firstElementChild;
@@ -138,10 +139,17 @@ export class FaceplateLights {
   private bankHtml_(svc: ServicePanelService): string {
     const onArt = Boolean(this.anchors_[svc.id]);
     const lenses = onArt ? '' : `<div class="fp-led-row">${svc.rows.map((row) => this.lensHtml_(svc, row)).join('')}</div>`;
-    const hint = onArt ? '<p class="fp-hint">The lenses are on the device. Look at one to read it.</p>' : '';
-    const readouts = svc.rows.map((row) => `<li id="fp-ro-${idPart(svc.id)}-${row.layer}" data-fp-readout data-svc-layer="${row.layer}"></li>`).join('');
-
-    return `<section class="fp-lights" data-fp-bank="${escapeHtml(svc.id)}" aria-label="${escapeHtml(svc.label)} status lights">${fpPlate(`${svc.label} lights`)}${hint}${lenses}<ul class="fp-readouts">${readouts}</ul><p class="fp-look-note" data-fp-note aria-live="polite"></p><details class="fp-light-log"><summary>Light log</summary><ul data-fp-history></ul></details></section>`;
+    const readouts = svc.rows
+      .map((row) => {
+        const label = escapeHtml(LAYER_LABEL[row.layer]);
+        const id = `fp-ro-${idPart(svc.id)}-${row.layer}`;
+        const check = onArt
+          ? `<button type="button" data-check-light data-svc-service="${escapeHtml(svc.id)}" data-svc-layer="${row.layer}" aria-label="Check ${escapeHtml(svc.label)} ${label}, ${CHECK_COST_S[SOURCE]} seconds" aria-describedby="${id}">${label}</button>`
+          : '';
+        return `<li data-layer="${row.layer}">${check}<span id="${id}" data-fp-readout data-svc-layer="${row.layer}"></span></li>`;
+      })
+      .join('');
+    return `<section class="fp-lights" data-fp-bank="${escapeHtml(svc.id)}" aria-label="${escapeHtml(svc.label)} status lights">${fpPlate(svc.label)}${lenses}<ul class="fp-readouts">${readouts}</ul><p class="fp-look-note" data-fp-note aria-live="polite"></p><details class="fp-light-log"><summary aria-label="${escapeHtml(svc.label)} light log">Log</summary><ul data-fp-history></ul></details></section>`;
   }
 
   private patch_(view: ServicePanelService[]): void {
@@ -180,9 +188,17 @@ export class FaceplateLights {
     set('ledFresh', row.freshness ?? '');
     set('ledValue', row.sample ? row.value : '');
     const label = LAYER_LABEL[row.layer];
-    const text = row.sample ? `${label}: ${row.value} · ${row.age} · ${badgeText(row)}` : `${label}: not looked at yet. Looking takes ${CHECK_COST_S[SOURCE]} s.`;
+    const text = row.sample ? `${label}: ${row.value} · ${row.age} · ${badgeText(row)}` : `${label} · Unchecked`;
     set('label', text);
     const readout = bank.querySelector<HTMLElement>(`[data-fp-readout][data-svc-layer="${row.layer}"]`);
-    if (readout && readout.textContent !== text) readout.textContent = text;
+    if (readout) {
+      const value = !row.sample ? 'Unchecked' : row.freshness === 'current' ? row.value : 'Recheck';
+      const check = readout.previousElementSibling;
+      if (check instanceof HTMLButtonElement && check.title !== text) check.title = text;
+      if (readout.getAttribute('aria-label') !== text) readout.setAttribute('aria-label', text);
+      if (readout.textContent !== value) readout.textContent = value;
+      const displayState = row.sample && row.freshness !== 'current' ? 'stale' : state;
+      if (readout.dataset.state !== displayState) readout.dataset.state = displayState;
+    }
   }
 }

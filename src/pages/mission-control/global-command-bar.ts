@@ -9,6 +9,7 @@ import { t7e } from '@app/locales/i18n';
 import type { TimeSkipOffer } from '@app/objectives/objective-types';
 import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { selectionText } from '@app/pages/selection-browser';
+import { PhysicalPlantService } from '@app/physical/physical-plant-service';
 import { LoadoutModal } from '@app/sandbox/loadout-modal';
 import { SandboxLoadoutService } from '@app/sandbox/sandbox-loadout';
 import { ScenarioManager } from '@app/scenario-manager';
@@ -185,7 +186,10 @@ export class GlobalCommandBar {
   /** Whether any objective of the scenario offers a timeSkip. */
   private static readObjectiveSkipEnabled_(): boolean {
     try {
-      return (ScenarioManager.getInstance().data?.objectives ?? []).some((objective) => objective.timeSkip !== undefined);
+      return (
+        !!ScenarioManager.getInstance().data?.settings?.physicalPlant?.site ||
+        (ScenarioManager.getInstance().data?.objectives ?? []).some((objective) => objective.timeSkip !== undefined)
+      );
     } catch {
       // ScenarioManager not initialized (menus, sandbox boot) - no scenario, no skip.
       return false;
@@ -342,7 +346,22 @@ export class GlobalCommandBar {
     this.timeSkipBtn_?.addEventListener('click', () => this.handleTimeSkipClick_());
     this.objectiveSkipBtn_ = parentDom?.querySelector<HTMLButtonElement>('#objective-skip-control') ?? null;
     this.objectiveSkipBtn_?.addEventListener('click', () => {
-      TimeSkipController.getInstance().startObjectiveSkip();
+      const controller = TimeSkipController.getInstance();
+      if (this.objectiveSkipBtn_?.dataset.wait === 'terminal') {
+        const plant = PhysicalPlantService.plantOrNull();
+        if (plant)
+          controller.startWarmupWait(
+            {
+              get warmupRemainingMs() {
+                return plant.terminalRestartRemainingMs;
+              },
+              get state() {
+                return { isPowered: plant.skylinkStatus() !== 'no-power' };
+              },
+            },
+            'SkyLink restart'
+          );
+      } else controller.startObjectiveSkip();
       this.refreshObjectiveSkipControl_();
     });
     EventBus.getInstance().on(Events.TIME_SKIP_ENDED, this.boundOnTimeSkipEnded_);
@@ -361,6 +380,18 @@ export class GlobalCommandBar {
 
     const controller = TimeSkipController.getInstance();
     const offer = controller.findObjectiveSkip();
+    const terminal = !offer && !controller.isSkipping && (PhysicalPlantService.plantOrNull()?.terminalRestartRemainingMs ?? 0) > 0;
+    if (terminal) {
+      const reason = controller.getWarmupWaitBlockedReason();
+      this.objectiveSkipBtn_.dataset.wait = 'terminal';
+      this.objectiveSkipBtn_.style.display = '';
+      this.objectiveSkipBtn_.disabled = reason !== null;
+      this.objectiveSkipBtn_.title = reason ?? 'Wait for SkyLink to finish restarting and searching for a satellite.';
+      const label = this.objectiveSkipBtn_.querySelector('#objective-skip-control-label');
+      if (label && label.textContent !== 'Wait for SkyLink') label.textContent = 'Wait for SkyLink';
+      return;
+    }
+    delete this.objectiveSkipBtn_.dataset.wait;
     this.objectiveSkipBtn_.style.display = offer && !controller.isSkipping ? '' : 'none';
     if (!offer) {
       return;

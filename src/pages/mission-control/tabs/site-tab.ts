@@ -214,6 +214,11 @@ export class SiteTab extends BaseElement {
     this.pathPanel_ = new FieldPathDiagramPanel(qs<HTMLElement>('#site-path-panel'), {
       plant: () => PhysicalPlantService.plantOrNull(),
       evidence: () => PhysicalPlantService.evidenceOrNull(),
+      selectionGoal: () =>
+        ObjectivesManager.getInstance()
+          .getObjectiveStates()
+          .filter((s) => s.isActive && !s.isCompleted)
+          .flatMap((s) => s.objective.conditions.filter((c, i) => c.diagramSelection && !s.conditionStates[i]?.isSatisfied))[0]?.diagramSelection,
       highlightShared: () => PhysicalPlantService.plantOrNull()?.getConfig().diagram?.highlightShared !== false,
     });
 

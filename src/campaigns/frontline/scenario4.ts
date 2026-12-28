@@ -124,6 +124,7 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'SkyLink is up. If it restarts, about how long will it normally take to carry traffic again?',
+              reviewHint: 'Compare the start time in the equipment guide with the time it takes to run a service test.',
               options: [
                 'Under ten seconds, so anything longer is a fault.',
                 'About a minute and a half, so waiting is the right first step.',
@@ -166,6 +167,7 @@ export const frontlineScenario4Data: FrontlineScenarioData = withPlaces(
             params: {
               character: Character.SYSTEM,
               question: 'The terminal came back up. Now registration and the application are down again. What does that tell you?',
+              reviewHint: 'Check the order of events. Did the second loss happen before or after normal service returned?',
               options: [
                 'Waiting will not explain it, because the normal start is over.',
                 'The start time was wrong, so wait for another minute and a half to pass.',

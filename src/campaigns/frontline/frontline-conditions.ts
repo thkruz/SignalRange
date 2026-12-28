@@ -722,7 +722,7 @@ export function priorityDeferred(args: { defer: string; keep: string }, descript
  * selection counts; earlier wrong selections stay in the notebook but never block a later correct one.
  */
 export function diagramSelection(args: { include: string[]; exclude?: string[]; afterEvent?: string; diagramId?: string }, description = 'Path diagram marked'): Condition {
-  return make(
+  const row = make(
     `diagramSelection:${args.include.join(',')}${args.exclude ? `!${args.exclude.join(',')}` : ''}${args.afterEvent ? `@${args.afterEvent}` : ''}`,
     description,
     () => {
@@ -743,6 +743,7 @@ export function diagramSelection(args: { include: string[]; exclude?: string[]; 
     },
     args.afterEvent !== undefined
   );
+  return { ...row, diagramSelection: args };
 }
 
 /**

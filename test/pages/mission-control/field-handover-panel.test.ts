@@ -134,6 +134,10 @@ describe('M14 handover panel', () => {
     expect(describeReading(r.service, 'skylink', 'registration').current).toBe(false);
     r.panel.check();
     expect(r.host.querySelector('[data-hf-note="reg"]')?.textContent).toContain('out of date');
+    r.service.takeSample('skylink', 'registration', 'device-indicator');
+    r.panel.sync();
+    expect(r.host.querySelector('[data-hf-note="reg"]')?.textContent ?? '').not.toContain('out of date');
+    expect(r.host.querySelector('[data-fhf="msg"]')?.textContent).not.toContain('out of date');
   });
 
   it('check shows plain failures without recording; submit files the record', () => {
@@ -180,6 +184,10 @@ describe('M14 handover panel', () => {
     r.plant.inspect('router');
     r.panel.check();
     expect(r.host.querySelector('[data-hf-note="reg"]')?.textContent).toContain('out of date');
+    r.service.takeSample('skylink', 'registration', 'device-indicator');
+    r.panel.sync();
+    expect(r.host.querySelector('[data-hf-note="reg"]')?.textContent ?? '').not.toContain('out of date');
+    expect(r.host.querySelector('[data-fhf="msg"]')?.textContent).not.toContain('out of date');
   });
 
   it('use-my-reading fills fuel only after the generator was inspected', () => {

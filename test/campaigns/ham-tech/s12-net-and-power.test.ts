@@ -71,6 +71,7 @@ describe('S12 net control and power (#561)', () => {
     panel.mount(host, { manager: h.m, act: (c: never) => h.m.act(c), journal: [] } as never);
     const text = host.querySelector('[data-testid="ham-log-heard-mobile"]')?.textContent ?? '';
     expect(text).toContain('here is the whole message again');
+    expect(text).toContain('by noon Thursday. I spell Quincy: Quebec Uniform India November Charlie Yankee.');
     expect(text).toContain('readback: ');
     panel.dispose();
   });

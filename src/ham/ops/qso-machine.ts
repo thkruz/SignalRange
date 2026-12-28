@@ -388,7 +388,7 @@ export class QsoMachine {
       case 'name':
         return `My name is ${st.name}. `;
       case 'location':
-        return `I am in ${st.location}. `;
+        return st.location === 'across town' ? 'I am across town. ' : `I am in ${st.location}. `;
       case 'grid':
         return `My grid is ${st.grid}. `;
       default:

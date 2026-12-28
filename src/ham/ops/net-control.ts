@@ -34,6 +34,11 @@ export interface NetControlConfig {
   hears: HearsFn;
 }
 
+/** ITU phonetic alphabet, A to Z */
+const PHONETIC =
+  'Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ');
+const spell = (word: string): string => [...word.toUpperCase()].flatMap((c) => PHONETIC[c.charCodeAt(0) - 65] ?? []).join(' ');
+
 /** Net control repeats its call for check-ins this often until the player is on the list, s */
 const CHECK_IN_CALL_EVERY_S = 45;
 
@@ -277,7 +282,7 @@ export class NetControl {
         if (intent.item === 'fill' || intent.item === 'say-again') {
           if (this.stage_ === 'traffic-assigned' || this.stage_ === 'message-delivered') {
             this.fills_++;
-            this.speak_('ncs', due, `${c.playerCallsign}, here is the whole message again: ${c.message}`, 'assignment');
+            this.speak_('ncs', due, `${c.playerCallsign}, here is the whole message again: ${c.message}.${this.spelledWord_()}`, 'assignment');
           }
         }
         return;
@@ -304,6 +309,13 @@ export class NetControl {
     const words = this.cfg_.message.split(' ');
     words[i] = '(noise)';
     return words.join(' ');
+  }
+
+  /** A fill spells the word that was lost, as the net asks everyone to do with unusual words */
+  private spelledWord_(): string {
+    const word = this.cfg_.message.split(' ')[this.cfg_.missingWordIndex ?? -1];
+
+    return word ? ` I spell ${word}: ${spell(word)}.` : '';
   }
 
   private onFallback_(e: OnAirEmission): boolean {

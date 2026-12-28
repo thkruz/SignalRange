@@ -54,7 +54,10 @@ export interface RoomPort {
 const isShown = (el: HTMLElement): boolean => el.isConnected && el.style.display !== 'none';
 
 export class RoomInput {
-  readonly question = new RoomQuestion(() => this.sync());
+  readonly question = new RoomQuestion(() => {
+    if (!this.question.isOpen) this.toRoom_();
+    this.sync();
+  });
   private readonly moved_: MovedWindows;
   private readonly reader_ = new PadReader();
   private device_: Device = 'mouse';
@@ -174,7 +177,10 @@ export class RoomInput {
     } else if (key.toLowerCase() === 'f' && this.canAsk_ && (isInQuestion || isInRoom) && target !== this.room_.cablePick) this.toggleQuestion_();
     else if (!isInQuestion) return;
     else if (key === 'Escape' && this.question.canFold) this.foldAway_();
-    else if (ARROWS[key]) this.move_(ARROWS[key], [this.question.box as HTMLElement]);
+    else if (this.question.isOpen && (key === 'PageUp' || key === 'PageDown')) {
+      const content = this.question.box?.querySelector<HTMLElement>('.draggable-box__content');
+      if (content) content.scrollTop += (key === 'PageDown' ? 1 : -1) * content.clientHeight * 0.9;
+    } else if (this.question.isOpen && ARROWS[key]) this.move_(ARROWS[key], [this.question.box as HTMLElement]);
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();

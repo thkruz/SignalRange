@@ -330,6 +330,21 @@
   padding: 0.5rem 0.75rem !important;
 }
 
+/* Keep each value and its steppers together when a notch card narrows. */
+.rx-analysis-tab .notch-slot {
+  container-type: inline-size;
+}
+
+@container (width < 310px) {
+  .rx-analysis-tab .notch-slot .col-6 {
+    width: 100%;
+  }
+
+  .rx-analysis-tab .notch-slot .input-group > button {
+    padding-inline: 0.35rem;
+  }
+}
+
 /* Match the numeric input's border across the entire segmented control. */
 .rx-analysis-tab .notch-slot .input-group > .btn-outline-secondary {
   border-color: #666;

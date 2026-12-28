@@ -326,6 +326,28 @@ describe('one set of controls for every device', () => {
       expect(box.classList.contains('is-folded')).toBe(false);
     });
 
+    it('pages through long answers and returns arrows to the room after folding or closing', () => {
+      room.goTo('racks');
+      const box = askQuestion();
+      const content = box.querySelector<HTMLElement>('.draggable-box__content')!;
+      Object.defineProperty(content, 'clientHeight', { value: 200 });
+      expect(key('PageDown')).toBe(false);
+      expect(content.scrollTop).toBe(180);
+      expect(key('PageUp')).toBe(false);
+      expect(content.scrollTop).toBe(0);
+      expect(key('ArrowRight')).toBe(false);
+      expect(spot()).toBe('racks');
+      const fold = box.querySelector<HTMLButtonElement>('.quiz-fold')!;
+      fold.focus();
+      fold.click();
+      key('ArrowRight');
+      expect(spot()).toBe('racks-2');
+      box.style.display = 'none';
+      input.sync();
+      key('ArrowLeft');
+      expect(spot()).toBe('racks');
+    });
+
     it('gets a closed question back with X and with F', () => {
       document.body.insertAdjacentHTML('beforeend', '<div class="pending-quiz-indicator show"><button>Open Quiz</button></div>');
       const opened = vi.fn();

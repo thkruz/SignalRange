@@ -161,7 +161,7 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
   test('[log-the-baseline] logs the SAR-1 result after LOS', async () => {
     await advanceMissionClockToUtc(page, '2027-03-15T14:10:30Z');
     await closeWorkingDocumentIfOpen(page);
-    await answerSystemQuiz(page, 'program-track locked, decoded, peak C/N about 11 dB');
+    await answerSystemQuiz(page, 'program-track locked, decoded, peak C/N about 12 dB');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Log the Baseline');
   });

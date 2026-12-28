@@ -13,6 +13,24 @@
   background: var(--mc-surface-1);
 }
 
+/* The station being operated, in missions with several */
+.canvas-station {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  padding: 0 0.75rem;
+  border-right: 1px solid var(--mc-border);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.canvas-station[hidden] { display: none; }
+
+.canvas-station strong { font-size: 0.875rem; }
+
 /* Tab styling - most handled by Tabler, keep custom for icons/labels */
 .tabbed-canvas #tab-bar .nav-link { position: relative; }
 .tabbed-canvas #tab-bar .nav-link.active::after {

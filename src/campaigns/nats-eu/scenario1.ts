@@ -23,7 +23,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * Pass timeline (Galway, 5 deg mask as the Pass Schedule tab shows it):
  * - MERIDIAN-SAR-1: AOS 14:03:10 az 000, max el 28.0 at 14:06:45 (761 km),
  *   LOS 14:10:18 az 224. Horizon crossings 14:01:59 / 14:11:28.
- *   C/N >= 8 dB roughly 14:05:00 .. 14:08:30, peak ~11 dB at culmination.
+ *   C/N >= 8 dB roughly 14:05:00 .. 14:08:30, peak 11.9 dB at culmination.
  * - MERIDIAN-SAR-2: AOS 14:18:42 az 130, max el 25.0 at 14:22:10 (828 km),
  *   LOS 14:25:40 az 000. C/N >= 8 dB roughly 14:20:30 .. 14:24:00.
  * Doppler on the 11.7 GHz downlink: +274 kHz at the horizon rising, through 0
@@ -674,19 +674,19 @@ export const natsEuScenario1Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What goes in the log for the 14:03 SAR-1 contact?',
             options: [
-              'Decoded; C/N held above 8 dB, peak ~11 dB at 28 degrees, no anomalies',
+              'Decoded; C/N held above 8 dB, peak ~12 dB at 28 degrees, no anomalies',
               'Decoded; C/N not measured, peak elevation 28 degrees, no anomalies',
               'Missed; stale ephemeris, no C/N recorded, anomaly logged for follow-up',
               'Deferred; next pass 23:00, no C/N recorded, no anomalies logged today',
             ],
             correctIndex: 0,
             explanation:
-              "The log needs the peak C/N and the elevation where it happened, because that's a number the next shift can compare against. The predicted peak was 11 dB, and anything more than 3 dB under that goes to Rotterdam as a flag. This contact matched the prediction, so the site is accepted.",
+              "The log needs the peak C/N and the elevation where it happened, because that's a number the next shift can compare against. The predicted peak was 12 dB, and anything more than 3 dB under that goes to Rotterdam as a flag. This contact matched the prediction, so the site is accepted.",
             reviewHint: 'Think about which numbers the next shift needs to compare this contact with a later one.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
-              '14:03Z MERIDIAN-SAR-1 GW-01: decoded, C/N >= 8 dB through culmination, peak ~11 dB at 28 deg. 14:18Z MERIDIAN-SAR-2: decoded, C/N >= 8 dB. Site first light achieved. No anomalies.',
+              '14:03Z MERIDIAN-SAR-1 GW-01: decoded, C/N >= 8 dB through culmination, peak ~12 dB at 28 deg. 14:18Z MERIDIAN-SAR-2: decoded, C/N >= 8 dB. Site first light achieved. No anomalies.',
           },
           mustMaintain: false,
         },

@@ -439,12 +439,14 @@ describe('nats-eu Phase B: link budgets are correct and achievable', () => {
       const t0 = Date.UTC(2027, 2, 15, 13, 59, 0);
       const samples = flyPass(meridianSar1Satellite, t0, t0 + 11 * MINUTE_MS);
 
-      expect(peakOf(samples)).toBeGreaterThan(9 + 0.5);
+      // The mission's texts say 10.7 dB here and 11.9 dB at Galway: the player reads both on the instrument
+      expect(Math.abs(peakOf(samples) - 10.7)).toBeLessThan(0.3);
       expect(secondsAtOrAbove(samples, 8)).toBeGreaterThanOrEqual(90);
       // ...and it is a different pass from Galway's: lower, so a lower peak.
       EventBus.destroy();
       buildChain(galwayGroundStation, 1414);
       const galway = flyPass(meridianSar1Satellite, t0, t0 + 12 * MINUTE_MS);
+      expect(Math.abs(peakOf(galway) - 11.9)).toBeLessThan(0.3);
       expect(peakOf(galway) - peakOf(samples)).toBeGreaterThan(0.5);
       expect(peakOf(galway) - peakOf(samples)).toBeLessThan(2.5);
     });

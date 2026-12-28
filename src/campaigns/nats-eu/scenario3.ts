@@ -1,4 +1,5 @@
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
+import { CommandingManager } from '@app/commanding/commanding-manager';
 import { Character, Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import type { dBm, IfFrequency } from '@app/types';
@@ -258,7 +259,7 @@ export const natsEuScenario3Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The window opens thirty seconds after AOS and closes at 14:10:00, which is T+18:40 to T+25:00 on the TT&C console. Outside it, the spacecraft receiver is off the beam or below the mask, and the console reports NAK, a negative acknowledgement, with the detail "out of window".',
+              'The window opens thirty seconds after AOS and closes at 14:10:00, which is T+18:40 to T+25:00 on the TT&C console. You can hear the satellite before the window opens, but Rotterdam only lets it accept commands inside the window. Send one outside it and the console reports NAK, a negative acknowledgement, with the detail "out of window".',
             reviewHint: 'Compare the command window on the TT&C console with the pass times on the Pass Schedule tab.',
             pointPenalty: 5,
           },
@@ -455,6 +456,13 @@ export const natsEuScenario3Data: ScenarioData = {
           mustMaintain: true,
         },
         {
+          type: 'custom',
+          description: 'Command Window Open',
+          // The same reading as the OPEN/CLOSED badge on the TT&C console
+          params: { evaluator: () => CommandingManager.isInitialized() && CommandingManager.getInstance().isWindowOpen() },
+          mustMaintain: false,
+        },
+        {
           type: 'status-check',
           description: 'NAK Understood',
           params: {
@@ -549,7 +557,8 @@ export const natsEuScenario3Data: ScenarioData = {
       id: 'disable-hpa',
       nice: ['S0421', 'K0645'],
       title: 'HPA Down First',
-      description: 'The command is acknowledged. Secure the chain in the mirror order: disable the HPA output while the BUC is still driving it.',
+      description:
+        "Rotterdam has confirmed the command and there's nothing more to send, so don't wait for LOS. Secure the chain in the mirror order: disable the HPA output while the BUC is still driving it.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['confirm-execution'],
       timeLimitSeconds: 2 * 60,
@@ -566,7 +575,7 @@ export const natsEuScenario3Data: ScenarioData = {
           description: 'Shutdown Order Confirmed',
           params: {
             character: Character.SYSTEM,
-            question: "You're securing the uplink after the pass. What comes down first?",
+            question: "The command is confirmed and you're securing the uplink. What comes down first?",
             options: [
               'The HPA. Kill the amplifier before you remove its drive.',
               'The modem. Stop the carrier first, then the amplifier.',
@@ -727,19 +736,6 @@ export const natsEuScenario3Data: ScenarioData = {
         emotion: Emotion.CONFIDENT,
         audioUrl: getAssetUrl('/assets/campaigns/nats-eu/3/obj-enable-hpa.mp3'),
       },
-      'confirm-window-open': {
-        text: `
-        <p>
-          <em>[Text message from Anneke Visser, MERIDIAN Ops, at {{stationTime}}]</em>
-        </p>
-        <p>
-          "Galway, this is Rotterdam. The recorder is at seventy-one percent. The window for SAR-1 opens at 14:03:40 on your side, and anything sent before it opens comes back NAK, which is the spacecraft refusing it and not a fault on your end. Please send once the console reads open."
-        </p>
-        `,
-        character: Character.ANNEKE_VISSER,
-        emotion: Emotion.NEUTRAL,
-        audioUrl: getAssetUrl('/assets/campaigns/nats-eu/3/obj-confirm-window-open.mp3'),
-      },
       'send-the-command': {
         text: `
         <p>
@@ -789,6 +785,21 @@ export const natsEuScenario3Data: ScenarioData = {
         character: Character.CHARLIE_BROOKS,
         emotion: Emotion.NEUTRAL,
         audioUrl: getAssetUrl('/assets/campaigns/nats-eu/3/obj-log-the-window.mp3'),
+      },
+    },
+    objectivesOnStart: {
+      'confirm-window-open': {
+        text: `
+        <p>
+          <em>[Text message from Anneke Visser, MERIDIAN Ops, at {{stationTime}}]</em>
+        </p>
+        <p>
+          "Galway, this is Rotterdam. The recorder is at seventy-one percent. The window for SAR-1 opens at 14:03:40 on your side, and anything sent before it opens comes back NAK, which is the spacecraft refusing it and not a fault on your end. Please send once the console reads open."
+        </p>
+        `,
+        character: Character.ANNEKE_VISSER,
+        emotion: Emotion.NEUTRAL,
+        audioUrl: getAssetUrl('/assets/campaigns/nats-eu/3/obj-confirm-window-open.mp3'),
       },
     },
   },

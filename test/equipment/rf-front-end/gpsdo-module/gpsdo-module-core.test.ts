@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { GPSDOModuleCore } from '../../../../src/equipment/rf-front-end/gpsdo-module/gpsdo-module-core';
 import { defaultGpsdoState, GPSDOState } from '../../../../src/equipment/rf-front-end/gpsdo-module/gpsdo-state';
+import { ReferenceDisturbances } from '../../../../src/equipment/rf-front-end/gpsdo-module/reference-disturbance';
 import { RFFrontEndCore } from '../../../../src/equipment/rf-front-end/rf-front-end-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
@@ -79,6 +80,41 @@ describe('GPSDOModuleCore', () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = '';
+  });
+
+  describe('a false GNSS signal', () => {
+    afterEach(() => ReferenceDisturbances.clear());
+
+    it('is not visible in the accuracy that the unit reports, only in the real accuracy', () => {
+      ReferenceDisturbances.register(() => ({ timeOffsetUs: 380, fractionalFrequencyError: 2e-6 }));
+      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState }, mockRfFrontEnd, 1);
+      for (let i = 0; i < 400; i++) {
+        advanceSimTime(FIXED_STEP_MS);
+        stepModule(gpsdoModule);
+      }
+
+      expect(gpsdoModule.state.utcAccuracy).toBeGreaterThan(100_000);
+      expect(gpsdoModule.reportedUtcAccuracyNs).toBe(30);
+      expect(gpsdoModule.state.frequencyAccuracy).toBeGreaterThan(1000);
+      expect(gpsdoModule.reportedFrequencyAccuracy).toBeLessThan(5);
+    });
+  });
+
+  describe('applyTimeSkip', () => {
+    it('adds the skipped time to the holdover timer, also when it comes in parts of a second', () => {
+      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState, isInHoldover: true, isLocked: false, holdoverDuration: 40 } as GPSDOState, mockRfFrontEnd, 1);
+      for (let i = 0; i < 100; i++) gpsdoModule.applyTimeSkip(3500);
+
+      expect(gpsdoModule.state.holdoverDuration).toBe(390);
+    });
+
+    it('leaves a unit without power alone', () => {
+      gpsdoModule = new TestGPSDOModule({ ...defaultGpsdoState, isPowered: false, isLocked: false, isInHoldover: false } as GPSDOState, mockRfFrontEnd, 1);
+      const before = gpsdoModule.state.operatingHours;
+      gpsdoModule.applyTimeSkip(60_000);
+
+      expect(gpsdoModule.state.operatingHours).toBe(before);
+    });
   });
 
   describe('constructor', () => {

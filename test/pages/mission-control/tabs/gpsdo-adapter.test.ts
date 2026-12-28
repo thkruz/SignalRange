@@ -49,6 +49,8 @@ describe('GPSDOAdapter', () => {
     // Setup mock GPSDOModuleCore
     mockGpsdoModule = {
       state: { ...mockState },
+      reportedUtcAccuracyNs: mockState.utcAccuracy,
+      reportedFrequencyAccuracy: mockState.frequencyAccuracy,
       handlePowerToggle: vi.fn(),
       handleGnssToggle: vi.fn((checked, callback) => {
         if (callback) callback();

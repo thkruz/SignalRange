@@ -169,6 +169,7 @@ export const natsEuScenario20Data: ScenarioData = {
       spoofEndS: 2160,
       endAfterObjectiveId: 'all-clear',
       endOffsetS: 150,
+      realignAfterObjectiveId: 'acquire-sar2',
       offsetDriftUsPerS: 2,
     },
 
@@ -392,7 +393,8 @@ export const natsEuScenario20Data: ScenarioData = {
         {
           type: 'antenna-position',
           description: 'Parked on Az 006 / El 5',
-          params: { azimuth: 6, elevation: 5, tolerance: 3 },
+          // Parked at 005/3 at the start: a wider tolerance credits it before the player moves it
+          params: { azimuth: 6, elevation: 5, tolerance: 1 },
           mustMaintain: false,
         },
       ],
@@ -428,7 +430,7 @@ export const natsEuScenario20Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Nothing on the constellation panel changes. That's the signature: the receiver is tracking a full, consistent set of satellites, and every one of them is telling it the same wrong time. A GPSDO can't detect a lie when it has no second opinion.",
+              "The panel still looks healthy, and even its accuracy figure stays good. That's the signature: the receiver is tracking a full, consistent set of satellites, and every one of them is telling it the same wrong time. A GPSDO can't detect a lie when it has no second opinion.",
             reviewHint: 'Look at the GNSS Constellation panel on the GPS Timing tab while the offset moves.',
             pointPenalty: 5,
           },
@@ -551,7 +553,7 @@ export const natsEuScenario20Data: ScenarioData = {
           params: {
             character: Character.ANNEKE_VISSER,
             prompt:
-              'Your frames from the latest poll are timestamped ahead of ours, and the gap is growing. Your GPSDO reports locked with nine satellites, and Fiona at Shetland reads zero. SAR-1 is about to rise, so what is this, and what do you want to do?',
+              'Your frames from the latest poll are timestamped ahead of ours, and the gap is growing. Your GPSDO reports locked with a full set of satellites, and Fiona at Shetland reads zero. SAR-1 is about to rise, so what is this, and what do you want to do?',
             evidence: ['offset-seen', 'constellation-seen'],
             decisionOptions: [
               {
@@ -567,7 +569,7 @@ export const natsEuScenario20Data: ScenarioData = {
               {
                 label: 'GNSS outage - satellites are being lost. Leave GNSS selected and let the GPSDO drop into holdover by itself',
                 correctWhen: { fact: 'gnss-constellation-healthy', is: false },
-                consequence: { log: 'GNSS outage called with nine satellites tracked; reference left on GNSS' },
+                consequence: { log: 'GNSS outage called with a full satellite count; reference left on GNSS' },
                 feedback:
                   "The panel shows a full satellite count and LOCKED, so nothing is being lost. The GPSDO won't drop into holdover on its own, because as far as it can tell GNSS is fine. Every second GNSS stays selected, the reference gets steered further toward the lie.",
               },
@@ -633,7 +635,7 @@ export const natsEuScenario20Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Reference',
             documentLine:
-              '05:08 GNSS vs REF delta-T on GW-01 began walking +2 us/s; constellation LOCKED with a full satellite count throughout. SH-02 delta-T +0.0 (same sky). Rotterdam timestamps skew confirmed {{at:obj:spot-the-walk|05:10}}. Called GNSS spoof. GNSS switch down, GPSDO holdover, offset frozen at the value shown on the panel at that moment.',
+              '05:08 GNSS vs REF delta-T on GW-01 began walking +2 us/s; constellation LOCKED with a full satellite count throughout. SH-02 delta-T +0.0 (same sky). Rotterdam timestamps skew confirmed {{at:obj:spot-the-walk|05:10}}. Called GNSS spoof. GNSS switch down {{at:event:gnss-holdover:s|05:11}}Z, GPSDO holdover, offset frozen at +{{val:gnss-holdover-offset:1|380}} us.',
           },
           mustMaintain: false,
         },
@@ -759,7 +761,7 @@ export const natsEuScenario20Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
-              'Reported to Group CSIRT and Rotterdam {{at:cond:report-the-attack.1|05:30}}: GNSS spoof local to GW-01 from 05:08, +2 us/s, constellation healthy throughout, SH-02 clean. GW-01 reference in holdover; frozen offset logged for timestamp correction. SAR-1 is being flown on the oscillator, decode clean. Spoofer status: ongoing.',
+              'Reported to Group CSIRT and Rotterdam {{at:cond:report-the-attack.1|05:30}}: GNSS spoof local to GW-01 from 05:08, +2 us/s, constellation healthy throughout, SH-02 clean. GW-01 reference in holdover; frozen offset +{{val:gnss-holdover-offset:1|380}} us from {{at:event:gnss-holdover:s|05:11}}Z, for timestamp correction. SAR-1 is being flown on the oscillator, decode clean. Spoofer status: ongoing.',
           },
           mustMaintain: false,
         },
@@ -794,8 +796,8 @@ export const natsEuScenario20Data: ScenarioData = {
         {
           id: 'probe-offset',
           type: 'gpsdo-time-offset-exceeds',
-          description: 'Offset read on GPS Timing',
-          params: { minOffsetUs: 20, requiresObservation: true, observationTab: 'gps-timing' },
+          description: 'Offset read with GNSS selected',
+          params: { minOffsetUs: 20, referenceMode: 'gnss', requiresObservation: true, observationTab: 'gps-timing' },
           mustMaintain: false,
         },
         {
@@ -880,17 +882,17 @@ export const natsEuScenario20Data: ScenarioData = {
             options: [
               'The delta-T stopped moving with GNSS re-selected, so the spoofer is off the air',
               'Thirty minutes had passed since onset - a spoofer cannot hold a receiver captured longer than that',
-              'The satellite count came back to nine - the constellation re-acquired after the attack',
+              'The satellite count came back to a full set - the constellation re-acquired after the attack',
               'The holdover error figure dropped back to zero - the OCXO had re-converged on GNSS',
             ],
             correctIndex: 0,
             explanation:
-              "The only thing that ever moved was the offset, so the only proof of an all-clear is the offset holding still while the receiver is listening. The satellite count was full throughout, so it proves nothing, and the clock tells you nothing about who's on the air.",
+              "The only thing that ever moved was the offset, so the only proof of an all-clear is the offset holding still while the receiver is listening. The satellite count was full throughout, so it proves nothing, and the clock tells you nothing about who's on the air. Now that GNSS is trusted, the GPSDO sets its time right and delta-T goes back to zero.",
             reviewHint: 'Think about which reading moved during the spoof, and what it does now with GNSS selected.',
             pointPenalty: 5,
             documentSection: 'Reference',
             documentLine:
-              'Probe after SAR-1 LOS: delta-T resumed walking with GNSS re-selected; returned to holdover. Second probe: delta-T still for 30 s with GNSS re-selected and 9 satellites tracked; spoofer off the air. Reference left on GNSS to re-discipline. Frozen offset carried on all SAR-1 frame timestamps.',
+              'Probes after SAR-1 LOS: while the spoofer was on the air, delta-T resumed walking with GNSS re-selected, and the reference went back to holdover. Last probe: delta-T held still with GNSS selected and the constellation tracking; spoofer off the air. Reference left on GNSS, which sets its time right again. All SAR-1 frame timestamps after the switch carry the frozen offset, +{{val:gnss-holdover-offset:1|380}} us.',
           },
           mustMaintain: false,
         },
@@ -902,7 +904,8 @@ export const natsEuScenario20Data: ScenarioData = {
       id: 'acquire-sar2',
       nice: ['S0421', 'K1032', 'T1567'],
       title: 'Acquire MERIDIAN-SAR-2',
-      description: 'SAR-2 rises at 05:44:00 from azimuth 006. Retune RX modem 1 to 1370 MHz, point program-track at SAR-2, and wait for the antenna to lock on it.',
+      description:
+        'With GNSS trusted again, the GPSDO has set its time right and delta-T is back at zero. SAR-2 rises at 05:44:00 from azimuth 006. Retune RX modem 1 to 1370 MHz, point program-track at SAR-2, and wait for the antenna to lock on it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['all-clear'],
       conditions: [
@@ -910,6 +913,8 @@ export const natsEuScenario20Data: ScenarioData = {
           type: 'rx-modem-frequency-set',
           description: 'RX 1370 MHz',
           params: { modemNumber: 1, frequency: 1370e6, frequencyTolerance: 100e3 },
+          // The player may retune early, while the probes wait
+          requiresChange: false,
           mustMaintain: true,
         },
         {
@@ -1001,7 +1006,7 @@ export const natsEuScenario20Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:
-              'Closed {{stationTime}}Z. Open: GNSS spoofer local to GW-01 from 05:08 until the all-clear at {{at:obj:all-clear|05:35}} (source unlocated, referred to Group CSIRT); frozen offset issued to Rotterdam for SAR-1 timestamp correction. Debrief: GNSS vs REF delta-T added to the dashboard sweep; healthy constellation with walking delta-T is called a spoof, not an outage; SH-02 delta-T is the cross-check before any reference action.',
+              'Closed {{stationTime}}Z. Open: GNSS spoofer local to GW-01 from 05:08 until the all-clear at {{at:obj:all-clear|05:35}} (source unlocated, referred to Group CSIRT); frozen offset +{{val:gnss-holdover-offset:1|380}} us issued to Rotterdam for SAR-1 timestamp correction. Debrief: GNSS vs REF delta-T added to the dashboard sweep; healthy constellation with walking delta-T is called a spoof, not an outage; SH-02 delta-T is the cross-check before any reference action.',
           },
           mustMaintain: false,
         },
@@ -1017,7 +1022,7 @@ export const natsEuScenario20Data: ScenarioData = {
         <em>[Text message from Anneke Visser at 04:40]</em>
       </p>
       <p>
-        "It's an early one, I know. SAR-1 rises at 05:22 and SAR-2 at 05:44, and both are receive only, so there's nothing to send. The new hop set, HOP-SAR2-05, is staged, but you won't need it today. Our monitoring polls your station every ten minutes and compares your frame timestamps against our reference. If I ring you before AOS, it's because those numbers moved, not because I'm awake."
+        "It's an early one, I know. SAR-1 rises at 05:22 and SAR-2 at 05:44, and both are receive only, so there's nothing to send. The new hop set, HOP-SAR2-05, is staged, but you won't need it today. Our monitoring polls your station every few minutes and compares your frame timestamps against our reference. If I ring you before AOS, it's because those numbers moved, not because I'm awake."
       </p>
       `,
       character: Character.ANNEKE_VISSER,

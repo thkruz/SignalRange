@@ -4,10 +4,15 @@ import type { Gpsdo, GpsdoCondition, GpsdoReferenceCondition } from '@klgs/equip
 import type { GPSDOState } from './gpsdo-state';
 import { ReferenceDisturbances } from './reference-disturbance';
 
+/** UTC accuracy a locked receiver reports for itself, ns */
+const LOCKED_UTC_ACCURACY_NS = 30;
+
 /** GPS disciplined 10 MHz reference. The klgs Gpsdo does warm-up, lock, holdover and drift. */
 export abstract class GPSDOModuleCore extends RFFrontEndModule<GPSDOState> {
   /** Panels waiting for the GNSS receiver to finish acquiring */
   private readonly gnssCallbacks_: ((state: GPSDOState) => void)[] = [];
+  /** Skipped time not yet counted as a whole second */
+  private skippedMs_ = 0;
 
   constructor(state: GPSDOState, rfFrontEnd: RFFrontEndCore, unit: number) {
     super(state, rfFrontEnd, 'rf-fe-gpsdo', unit);
@@ -28,6 +33,45 @@ export abstract class GPSDOModuleCore extends RFFrontEndModule<GPSDOState> {
     if (this.gnssCallbacks_.length > 0 && !this.state.isGnssAcquiringLock) {
       for (const callback of this.gnssCallbacks_.splice(0)) callback(this.state);
     }
+  }
+
+  /**
+   * A skip to a pass moves the scenario clock but not the run time that the device counts in. The hours and the
+   * drift of the reference went by all the same, so add them here.
+   */
+  applyTimeSkip(skippedMs: number): void {
+    this.skippedMs_ += skippedMs;
+    const seconds = Math.floor(this.skippedMs_ / 1000);
+    if (seconds <= 0) return;
+    this.skippedMs_ -= seconds * 1000;
+    const { state } = this;
+    if (!state.isPowered) return;
+    if (state.isInHoldover) {
+      state.holdoverDuration += seconds;
+      state.holdoverError += this.device_.fractionalFrequencyError() * 1e6 * seconds;
+    } else if (state.isLocked) {
+      state.lockDuration += seconds;
+    } else {
+      return;
+    }
+    state.operatingHours += seconds / 3600;
+  }
+
+  /** Whether a false GNSS signal steers the locked reference. The unit has no means to know it. */
+  private get isMisled_(): boolean {
+    return this.referenceCondition() === 'locked' && ReferenceDisturbances.forStation(this.rfFrontEnd_.groundStationId) !== null;
+  }
+
+  /** UTC accuracy as the unit reports it, ns. A receiver that trusts a false signal still reports a good figure. */
+  get reportedUtcAccuracyNs(): number {
+    return this.isMisled_ && this.state.gnssSignalPresent ? LOCKED_UTC_ACCURACY_NS : this.state.utcAccuracy;
+  }
+
+  /** Frequency accuracy as the unit reports it, x10^-11, without the pull of a false signal */
+  get reportedFrequencyAccuracy(): number {
+    if (!this.isMisled_) return this.state.frequencyAccuracy;
+    const pull = ReferenceDisturbances.forStation(this.rfFrontEnd_.groundStationId)?.fractionalFrequencyError ?? 0;
+    return Math.abs(this.fractionalFrequencyError() - pull) * 1e11;
   }
 
   referenceCondition(): GpsdoReferenceCondition {

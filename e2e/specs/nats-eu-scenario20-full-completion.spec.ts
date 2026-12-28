@@ -220,7 +220,7 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await advanceUntil(page, async () => (await readOffsetUs()) > frozen + 2, { maxMs: 20000, message: 'readOffsetUs' });
     expect(await readOffsetUs()).toBeGreaterThan(frozen + 2);
     await simAdvance(page, 2000);
-    await answerDecision(page, 'Still walking - the spoofer is up', ['GNSS re-selected', 'Offset read on GPS Timing']);
+    await answerDecision(page, 'Still walking - the spoofer is up', ['GNSS re-selected', 'Offset read with GNSS selected']);
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Probe the Sky');
 
@@ -253,6 +253,10 @@ test.describe('nats-eu Scenario 20 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-04-19T05:44:40Z');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Acquire MERIDIAN-SAR-2', 60000);
+
+    // The trusted reference has set its time right
+    await missionControl.selectTab('gps-timing');
+    expect(await readOffsetUs()).toBe(0);
   });
 
   test('[decode-sar2] locks SAR-2 on true time', async () => {

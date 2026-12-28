@@ -506,6 +506,8 @@ export interface SimulationSettings {
     /** End the spoof endOffsetS after this objective goes live, instead of at spoofEndS */
     endAfterObjectiveId?: string;
     endOffsetS?: number;
+    /** Once this objective is live and the spoof is over, GNSS sets the reference's time right (offset 0) */
+    realignAfterObjectiveId?: string;
     offsetDriftUsPerS?: number;
   };
 }

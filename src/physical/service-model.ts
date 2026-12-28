@@ -572,7 +572,8 @@ export class ServiceModel {
   latestAny(serviceId: string, layer: ServiceLayer): ServiceSample | null {
     for (let i = this.samples_.length - 1; i >= 0; i--) {
       const s = this.samples_[i];
-      if (s.serviceId === serviceId && s.layer === layer) {
+      // A state, never a bare figure: "55" (ms) is no answer to "is the application up?"
+      if (s.serviceId === serviceId && s.layer === layer && typeof s.value === 'string') {
         return s;
       }
     }

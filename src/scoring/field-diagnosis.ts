@@ -31,7 +31,8 @@ function minutes(seconds: number): string {
   return `${m} min ${String(s).padStart(2, '0')} s`;
 }
 
-function timeToCauseLine(summary: DiagnosticSummary, hasFault: boolean): string {
+function timeToCauseLine(summary: DiagnosticSummary, hasFault: boolean, hasSoundCause: boolean): string {
+  if (hasSoundCause) return 'Time to cause: not measured here. The equipment was sound, and the cause was in how the service was used.';
   if (!hasFault) return 'Time to cause: nothing to find. This shift had no fault.';
 
   return summary.timeToCauseS === null ? 'Time to cause: the cause was not established with evidence.' : `Time to cause: ${minutes(summary.timeToCauseS)} from the start.`;
@@ -51,11 +52,13 @@ export function describeFieldDiagnosis(
   wrongCauseNotes: readonly string[] = [],
   hasFault = true,
   /** False when the scenario has no hypothesis step: the time-to-cause line would then report a step the player was never asked to do */
-  hasHypothesisStep = true
+  hasHypothesisStep = true,
+  /** True when the scenario has a cause to find although no equipment is at fault, such as too much shared traffic */
+  hasSoundCause = false
 ): FieldDiagnosis {
   const effect = diagnosticPercentEffect(summary, basePoints);
   const lines: string[] = [
-    ...(hasHypothesisStep ? [timeToCauseLine(summary, hasFault)] : []),
+    ...(hasHypothesisStep ? [timeToCauseLine(summary, hasFault, hasSoundCause)] : []),
     `Relevant tests: ${summary.relevantTests} on the affected path, ${summary.irrelevantTests} that did not bear on the symptom.`,
     `Credited negative tests: ${summary.usefulNegatives} (a clean result that ruled a suspect out).`,
     `Lucky swaps: ${summary.unsupportedSpares} (a spare fixed it, but no earlier test pointed there).`,
@@ -108,7 +111,7 @@ export function buildFieldDiagnosis(source: DiagnosisSource, basePoints: number)
   const hasHypothesisStep = (config.hypothesisSpecs?.length ?? 0) > 0 || rules.length > 0 || field.evidence.entries().some((e) => e.kind === 'hypothesis');
 
   const hasFault = plantHasFault(config);
-  const diagnosis = describeFieldDiagnosis(summary, basePoints, notes, hasFault, hasHypothesisStep);
+  const diagnosis = describeFieldDiagnosis(summary, basePoints, notes, hasFault, hasHypothesisStep, !hasFault && (config.hypothesisSpecs?.length ?? 0) > 0);
   // No fault to find and no hypothesis step: nothing was diagnosed, so no negative-test credit and no debrief block
   const nothingDiagnosed = !hasFault && !hasHypothesisStep && summary.wrongCauseActions === 0 && summary.unsupportedFixes === 0 && summary.unsupportedSpares === 0;
 

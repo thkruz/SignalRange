@@ -164,13 +164,14 @@ export function layerObserved(
 }
 
 /** Every listed layer has a current sample */
-export function samplesCurrent(serviceId: string, layers: ServiceLayer[], description = `${serviceId} samples are current`): Condition {
+/** `afterEventId`: the row stays open until that event has fired, so a reading taken before it can't tick the row as the step opens */
+export function samplesCurrent(serviceId: string, layers: ServiceLayer[], description = `${serviceId} samples are current`, afterEventId?: string): Condition {
   return make(
     `samplesCurrent:${serviceId}:${layers.join(',')}`,
     description,
     () => {
       const model = hooks()?.service;
-      if (!model) {
+      if (!model || (afterEventId !== undefined && !hooks()?.events?.hasFired(afterEventId))) {
         return false;
       }
 

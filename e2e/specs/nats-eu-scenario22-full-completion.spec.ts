@@ -92,6 +92,7 @@ test.describe('nats-eu Scenario 22 Full Completion', () => {
     await expect(box).toBeVisible({ timeout: 10000 });
     await expect(box).toContainText('S21 Knocking on the Door');
     await expect(box).toContainText('S17 Unusual Activity');
+    await expect(box).not.toContainText('{{');
     await answerSystemQuiz(page, 'Five: downlink (12th)');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Open the Campaign Record');

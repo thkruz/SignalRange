@@ -67,7 +67,7 @@ export class CampaignRecordPanel {
   private render_(): string {
     const records = CampaignRecordPanel.getRecords();
     if (records.length === 0) {
-      return `<div style="width:520px;max-width:70vw;padding:0.75rem 1rem;"><p class="small font-monospace" style="opacity:0.6;">(No earlier records in this campaign.)</p></div>`;
+      return `<div style="width:100%;box-sizing:border-box;padding:0.75rem 1rem;"><p class="small font-monospace" style="opacity:0.6;">(No earlier records in this campaign.)</p></div>`;
     }
 
     const blocks = records
@@ -87,7 +87,7 @@ export class CampaignRecordPanel {
             ([section, lines]) => `
           <div class="mb-1">
             <div class="fw-bold text-uppercase small" style="opacity:0.7;letter-spacing:0.05em;">${section}</div>
-            <ul class="list-unstyled mb-0 font-monospace small" style="line-height:1.5;">${lines.map((l) => `<li>&#x2713; ${l}</li>`).join('')}</ul>
+            <ul class="list-unstyled mb-0 font-monospace small" style="line-height:1.5;white-space:normal;overflow-wrap:anywhere;">${lines.map((l) => `<li>&#x2713; ${l}</li>`).join('')}</ul>
           </div>`
           )
           .join('');
@@ -99,6 +99,6 @@ export class CampaignRecordPanel {
       })
       .join('');
 
-    return `<div style="width:520px;max-width:70vw;max-height:60vh;overflow-y:auto;padding:0.75rem 1rem;">${blocks}</div>`;
+    return `<div style="width:100%;box-sizing:border-box;max-height:60vh;overflow-y:auto;padding:0.75rem 1rem;">${blocks}</div>`;
   }
 }

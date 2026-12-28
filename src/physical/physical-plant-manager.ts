@@ -2302,6 +2302,9 @@ export class PhysicalPlantManager {
       revealed.push(rt.fault.id);
       this.pushFact_(facts, rt.fault, verb);
     }
+    if (verb === 'inspect' && target === 'skylink-dish' && this.dishHeat_ && this.dishHeat_.clearedAtS === undefined) {
+      lines.push('Packing material lies against the vents behind the panel and blocks the air.');
+    }
     if (lines.length > 0) {
       return { observation: lines.join(' '), revealed, facts, visibleGap };
     }

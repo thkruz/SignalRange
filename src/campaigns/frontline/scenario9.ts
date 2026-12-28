@@ -284,7 +284,7 @@ export const frontlineScenario9Data: FrontlineScenarioData = withPlaces(
         conditions: [
           eventFired(S9_EVENT_INTERRUPTION, 'Interruption has occurred'),
           handoverValid('freshness', 'Each reading classified by its age'),
-          samplesCurrent(SKYLINK_SERVICE, ['application'], 'Fresh remote check taken after the interruption'),
+          samplesCurrent(SKYLINK_SERVICE, ['application'], 'Fresh remote check taken after the interruption', S9_EVENT_INTERRUPTION),
           {
             type: 'status-check',
             description: 'Cached-Reading Limitation Understood',

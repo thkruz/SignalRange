@@ -300,7 +300,7 @@ export class SecurityConsoleTab extends BaseElement {
         <tr>
           <td class="font-monospace small">${entry.timestampLabel === undefined ? '—' : fillDialogTokens(entry.timestampLabel)}</td>
           <td class="font-monospace small">${entry.actor}</td>
-          <td>${entry.action}</td>
+          <td>${fillDialogTokens(entry.action)}</td>
           <td class="small">${entry.category}</td>
           <td><span class="sec-badge ${SEVERITY_BADGE_CLASS[entry.severity]}">${entry.severity.toUpperCase()}</span></td>
           <td class="text-end">${flagCell}</td>

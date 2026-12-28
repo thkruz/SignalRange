@@ -218,6 +218,7 @@ describe('M26 S14 completion', () => {
     expect(p.skylinkStatus()).toBe('thermal-throttle');
     expect(p.clearDishAir()).toBe(false);
     p.readDishHeat();
+    expect(p.inspect('skylink-dish').observation).toContain('blocks the air');
     expect(p.clearDishAir()).toBe(true);
     const hot = p.dishTemperatureC();
     tick(30);

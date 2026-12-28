@@ -23,10 +23,17 @@ export function formatStationTime(timestampMs: number): string {
   return `${h}:${m}`;
 }
 
-/** `{{at:KEY}}`, `{{dur:A..B}}`, `{{val:KEY:1}}`, each with an optional `|fallback` */
-const LEDGER_TOKEN = /\{\{(at|dur|val):([^}|]*)(?:\|([^}]*))?\}\}/gu;
+/** `{{at:KEY}}`, `{{dur:A..B}}`, `{{val:KEY:1}}`, `{{rec:SCENARIO/text HH:MM text}}`, each with an optional `|fallback` */
+const LEDGER_TOKEN = /\{\{(at|dur|val|rec):([^}|]*)(?:\|([^}]*))?\}\}/gu;
 const OFFSET_SUFFIX = /([+-]\d+)(s|m)?$/u;
 const warned_ = new Set<string>();
+
+/** Finds the lines a player filed in an earlier mission; set by the campaign record store */
+let recordLines_: (scenarioId: string) => string[] = () => [];
+
+export function setRecordLookup(lookup: (scenarioId: string) => string[]): void {
+  recordLines_ = lookup;
+}
 
 /** `HH:MM:SS` on the station clock */
 export function formatStationTimeSeconds(timestampMs: number): string {
@@ -95,12 +102,27 @@ function resolveVal_(token: string, spec: string, fallback: string | undefined):
   return value.toFixed(digits);
 }
 
+/** The clock time that stands at `HH:MM` in a line of an earlier mission's record, so two records of one event agree */
+function resolveRec_(token: string, spec: string, fallback: string | undefined): string {
+  const slash = spec.indexOf('/');
+  const [before, after = ''] = spec.slice(slash + 1).split('HH:MM');
+  for (const line of recordLines_(spec.slice(0, slash))) {
+    for (const m of line.matchAll(/\d\d:\d\d/gu)) {
+      const end = m.index + m[0].length;
+      if (line.slice(0, m.index).endsWith(before) && line.slice(end).startsWith(after)) return m[0];
+    }
+  }
+
+  return unresolved_(token, fallback, '--:--');
+}
+
 /**
  * Fill the author tokens in a text. Tokens fill when the text is shown.
  * - `{{stationTime}}` the station clock now
  * - `{{at:KEY|fb}}` HH:MM of a ledger event; `{{at:KEY:s|fb}}` HH:MM:SS; `{{at:KEY+120s|fb}}` offset (s or m)
  * - `{{dur:KEY1..KEY2|fb}}` the span between two events ("3 min")
  * - `{{val:OBJ.N:1|fb}}` the value a condition observed (digits after the last colon)
+ * - `{{rec:SCENARIO/text HH:MM text|fb}}` the time the player's record of an earlier mission gives at HH:MM
  * An unresolved token prints its fallback (or a placeholder) and warns once.
  * @param text HTML as authored
  * @param nowMs station-clock ms to stamp for {{stationTime}} (defaults to the scenario clock now)
@@ -112,6 +134,7 @@ export function fillDialogTokens(text: string, nowMs: number = getSimulatedNowMs
   out = out.replace(LEDGER_TOKEN, (token, kind: string, spec: string, fallback?: string) => {
     if (kind === 'at') return resolveAt_(token, spec, fallback);
     if (kind === 'dur') return resolveDur_(token, spec, fallback);
+    if (kind === 'rec') return resolveRec_(token, spec, fallback);
 
     return resolveVal_(token, spec, fallback);
   });
@@ -119,7 +142,9 @@ export function fillDialogTokens(text: string, nowMs: number = getSimulatedNowMs
   return out;
 }
 
-/** The text as filed when no event happened: every ledger token replaced by its fallback. */
+/** The text as filed when no event happened: every ledger token replaced by its fallback, a closing time left out. */
 export function stripDialogTokens(text: string): string {
-  return text.replace(LEDGER_TOKEN, (_token, kind: string, _spec: string, fallback?: string) => fallback ?? (kind === 'at' ? '--:--' : '--'));
+  return text
+    .replace(/ ?\{\{stationTime\}\}Z?/gu, '')
+    .replace(LEDGER_TOKEN, (_token, kind: string, _spec: string, fallback?: string) => fallback ?? (kind === 'at' || kind === 'rec' ? '--:--' : '--'));
 }

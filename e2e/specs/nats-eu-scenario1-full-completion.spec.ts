@@ -158,7 +158,7 @@ test.describe('nats-eu Scenario 1 Full Completion', () => {
 
   test('[read-the-culmination] reads C/N at the top of the pass and the Doppler crossing', async () => {
     await missionControl.selectTab('rx-analysis');
-    await advanceMissionClockToUtc(page, '2027-03-15T14:06:40Z');
+    await advanceMissionClockToUtc(page, '2027-03-15T14:07:00Z');
     await answerSystemQuiz(page, 'Approach raises the RF');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Pass at Culmination', 60000);

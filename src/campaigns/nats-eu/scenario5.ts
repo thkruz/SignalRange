@@ -596,8 +596,14 @@ export const natsEuScenario5Data: ScenarioData = {
       conditions: [
         {
           type: 'receiver-snr-threshold',
-          description: 'SH-02 C/N >= 9 dB at Culmination',
+          description: 'SH-02 C/N >= 9 dB',
           params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-1-VIDEO', minCNRatio: 9, requiresObservation: true, observationTab: 'rx-analysis' },
+          mustMaintain: false,
+        },
+        {
+          type: 'satellite-pass-phase',
+          description: 'SAR-1 Past Culmination',
+          params: { noradId: 61701, phase: 'past-culmination' },
           mustMaintain: false,
         },
         {

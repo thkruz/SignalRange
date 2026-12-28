@@ -176,7 +176,7 @@ test.describe('nats-eu Scenario 5 Full Completion', () => {
 
   test('[read-shetland-peak] reads the Shetland culmination', async () => {
     await missionControl.selectTab('rx-analysis');
-    await advanceMissionClockToUtc(page, '2027-03-15T14:04:30Z');
+    await advanceMissionClockToUtc(page, '2027-03-15T14:05:00Z');
     await answerSystemQuiz(page, 'Slant range: 860 km');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Shetland Peak', 60000);

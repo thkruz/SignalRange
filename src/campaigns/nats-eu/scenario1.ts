@@ -198,8 +198,14 @@ export const natsEuScenario1Data: ScenarioData = {
               'LNB reference unlocked, a hardware fault with the receive chain down',
             ],
             correctIndex: 0,
+            wrongAnswerFeedback: [
+              '',
+              "There's no fault, but the board isn't clear. It still shows one warning. Read what it says about the receiver.",
+              'The GPSDO has its GPS lock, so it is not in holdover. Read the one warning on the board again.',
+              'The LNB reference is locked and the receive chain is up. Read the one warning on the board again.',
+            ],
             explanation:
-              "The one line on the board isn't a fault. The receive AGC (automatic gain control) is leveling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
+              "The one warning on the board isn't a fault. The receive AGC (automatic gain control) is leveling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -484,8 +490,14 @@ export const natsEuScenario1Data: ScenarioData = {
       conditions: [
         {
           type: 'receiver-snr-threshold',
-          description: 'C/N >= 9 dB at Culmination',
+          description: 'C/N >= 9 dB',
           params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-1-VIDEO', minCNRatio: 9, requiresObservation: true, observationTab: 'rx-analysis' },
+          mustMaintain: false,
+        },
+        {
+          type: 'satellite-pass-phase',
+          description: 'SAR-1 Past Culmination',
+          params: { noradId: 61701, phase: 'past-culmination' },
           mustMaintain: false,
         },
         {
@@ -813,7 +825,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'log-first-light': {
         text: `
         <p>
-          That's the peak C/N and its elevation on record, so the next shift has a number it can hold you to. The next pass is in about ninety minutes and it's a graze, one that barely clears the horizon, so enjoy the quiet while you've got it.
+          That's the peak C/N and its elevation on record, so the next shift has a number it can hold you to. The next pass is SAR-2 again in about eighty minutes, up to twenty-three degrees, so enjoy the quiet while you've got it.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

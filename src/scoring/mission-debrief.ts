@@ -2,7 +2,7 @@ import type { CampaignData } from '@app/campaigns/campaign-types';
 import { campaignEpilogue } from '@app/presentation/campaign-epilogue';
 import type { SceneData } from '@app/presentation/scene-modal';
 import type { ScenarioData } from '@app/ScenarioData';
-import { type AchievementProgress, achievementCatalog, evaluateAchievements } from '@app/user-account/achievement-catalog';
+import { type AchievementProgress, achievementCatalog, campaignMissions, evaluateAchievements } from '@app/user-account/achievement-catalog';
 import type { ScenarioProgress } from '@app/user-account/types';
 import type { MissionRecord } from './mission-records';
 
@@ -14,6 +14,8 @@ export interface MissionDebrief {
   followUp?: Pick<ScenarioData, 'id' | 'title'>;
   nextMission?: Pick<ScenarioData, 'id' | 'title' | 'imageUrl' | 'optionalPractice'>;
   newlyUnlocked: boolean;
+  /** This result completed the last open main mission of the campaign */
+  campaignFinished?: boolean;
   epilogue?: SceneData;
 }
 
@@ -41,6 +43,8 @@ export function buildMissionDebrief(
   const next = campaign?.scenarios.find(
     (m) => !m.followUpFor && !m.isDisabled && m.missionType !== 'Sandbox' && !completed.has(m.id) && (m.prerequisiteScenarioIds ?? []).every((id) => completed.has(id))
   );
+  const main = campaign ? campaignMissions(campaign) : [];
+  const allIn = (done: Set<string>): boolean => main.length > 0 && main.every((mission) => done.has(mission.id));
   const inPractice = campaign?.scenarios.some((s) => s.id === result.scenarioId && s.optionalPractice);
   return {
     previousScore,
@@ -50,6 +54,7 @@ export function buildMissionDebrief(
     followUp: campaign?.scenarios.find((m) => m.followUpFor === result.scenarioId && !m.isDisabled),
     nextMission: next && { id: next.id, title: next.title, imageUrl: next.imageUrl, optionalPractice: next.optionalPractice },
     newlyUnlocked: Boolean(next?.prerequisiteScenarioIds?.some((id) => !completedBefore.has(id))),
+    campaignFinished: allIn(completed) && !allIn(completedBefore),
     epilogue: campaign && !inPractice ? campaignEpilogue(campaign, after) : undefined,
   };
 }

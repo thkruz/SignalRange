@@ -438,6 +438,11 @@ export class PhysicalPlantService {
     this.sync_();
   }
 
+  /** The scenario clock has reached the saved time of a continued mission: no reader may see the supply of clock zero */
+  static clockRestored(): void {
+    this.instance_?.plant.settleRestoredClock();
+  }
+
   /** Catch the singleton up when one exists */
   static catchUp(): void {
     this.instance_?.catchUp();
@@ -468,6 +473,7 @@ export class PhysicalPlantService {
     if (this.clockRestorePending_) {
       this.clockRestorePending_ = false;
       this.lastSyncS_ = nowS;
+      this.plant.settleRestoredClock();
     }
     const dt = nowS - this.lastSyncS_;
     this.lastSyncS_ = nowS;

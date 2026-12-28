@@ -257,6 +257,8 @@ export class PhysicalPlantManager {
   private socWh_ = new Map<string, number>();
   private fuelL_ = new Map<string, number>();
   private solved_ = new Map<string, Supply>();
+  /** The saved supply of a restored plant until the clock reaches the saved time */
+  private restoredSupplied_: Map<string, boolean> | null = null;
   private outside_ = false;
   private trips_ = 0;
   private spotted_ = false;
@@ -1856,6 +1858,21 @@ export class PhysicalPlantManager {
     this.accS_ = copy.accS;
     this.log_ = copy.log;
     this.obsLast_ = new Map();
+    this.restoredSupplied_ = new Map(this.supplied_);
+    this.solve_();
+  }
+
+  /**
+   * The scenario clock now stands at the saved time. `restoreState` solved with the clock of a new page, where a boot
+   * that ended long ago still looked unfinished and cut the supply behind it. Solve again from the saved supply, so that
+   * the clock jump does not count as a supply that came back and restart the terminal.
+   */
+  settleRestoredClock(): void {
+    if (!this.restoredSupplied_) {
+      return;
+    }
+    this.supplied_ = this.restoredSupplied_;
+    this.restoredSupplied_ = null;
     this.solve_();
   }
 

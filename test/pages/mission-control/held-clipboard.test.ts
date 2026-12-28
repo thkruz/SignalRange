@@ -3,13 +3,22 @@ import { boardPlace } from '@app/site3d/held/held-board';
 import { quadMatrix, quadSize } from '@app/site3d/held/quad';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const game = vi.hoisted(() => ({ isImmersive: true, has3d: true }));
+const game = vi.hoisted(() => ({ isImmersive: true, has3d: true, scene: {}, key: 'camp', takes: 0 }));
 vi.mock('@app/scenario-manager', () => ({ ScenarioManager: { getInstance: () => ({ settings: { isFieldImmersive: game.isImmersive } }) } }));
-vi.mock('@app/campaigns/frontline/site3d/site3d-stage', () => ({ Site3dStage: { getInstance: () => ({ studio: () => (game.has3d ? { key: 'camp' } : null) }) } }));
+vi.mock('@app/campaigns/frontline/site3d/site3d-stage', () => ({
+  Site3dStage: { getInstance: () => ({ studio: () => (game.has3d ? { key: game.key, scene: game.scene } : null) }) },
+}));
 vi.mock('@app/site3d/held/board-picture', () => ({
   BoardPhotographer: class {
-    take(): null {
-      return null;
+    take() {
+      game.takes++;
+      const corners = [
+        [0, 0],
+        [400, 0],
+        [400, 600],
+        [0, 600],
+      ];
+      return { canvas: document.createElement('canvas'), board: corners, sheet: corners, paper: '#fff' };
     }
     dispose(): void {}
   },
@@ -43,7 +52,7 @@ const board = (): HTMLElement | null => document.querySelector('[data-held="clip
 
 describe('the clipboard held in the scene', () => {
   beforeEach(() => {
-    Object.assign(game, { isImmersive: true, has3d: true });
+    Object.assign(game, { isImmersive: true, has3d: true, scene: {}, key: 'camp', takes: 0 });
     told.length = 0;
     document.addEventListener('field:held', listen);
     document.body.innerHTML =
@@ -53,6 +62,23 @@ describe('the clipboard held in the scene', () => {
   afterEach(() => {
     HeldClipboard.dispose();
     document.removeEventListener('field:held', listen);
+  });
+
+  it('reuses the board but keeps sheets live and renews the photo for new light or a new scene', async () => {
+    for (const [key, count] of [
+      ['camp', 1],
+      ['camp', 1],
+      ['outside', 2],
+      ['camp', 2],
+      ['camp', 3],
+    ] as const) {
+      if (count === 3) game.scene = {};
+      game.key = key;
+      ask();
+      await vi.waitFor(() => expect(board()?.querySelector('canvas')).toBeTruthy());
+      expect(game.takes).toBe(count);
+      press('Escape');
+    }
   });
 
   it('comes on field:open, and goes on C, Escape or a second field:open', () => {

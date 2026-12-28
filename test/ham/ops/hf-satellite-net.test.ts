@@ -20,7 +20,7 @@ describe('HfPropagation', () => {
   it('open answers a USB call; closed never does, even at high power', () => {
     const open = mk('open');
     open.onPlayerEmission(tx(37), { kind: 'cq' }, 0);
-    expect(open.tick(5)).toHaveLength(1);
+    expect(open.tick(12)).toHaveLength(1);
     const closed = mk('closed');
     const ev = closed.onPlayerEmission(tx(60), { kind: 'cq' }, 0);
     expect(ev[0].reason).toBe('closed');
@@ -33,7 +33,7 @@ describe('HfPropagation', () => {
     expect(m.evaluate(tx(55), m_station(m), 0).decoded).toBe(true);
     const c = mk('closed');
     c.onPlayerEmission(tx(37, 28.46e6), { kind: 'cq' }, 0);
-    expect(c.tick(5)).toHaveLength(1);
+    expect(c.tick(12)).toHaveLength(1);
   });
 
   it('schedule changes the condition and RIT does not move TX', () => {
@@ -55,8 +55,8 @@ describe('HfPropagation', () => {
   it('full contact with open band', () => {
     const h = mk('open');
     h.onPlayerEmission(tx(40), { kind: 'cq' }, 0);
-    const r = h.tick(5)[0];
-    expect(h.getEmissionPathLossDb(r.id, 5)).toBeGreaterThan(130);
+    const r = h.tick(9)[0];
+    expect(h.getEmissionPathLossDb(r.id, 9)).toBeGreaterThan(130);
     h.notePlayerHeard(r.id, 0.9);
     h.onPlayerEmission(tx(40), { kind: 'reply', item: 'report' }, 10);
     h.onPlayerEmission(tx(40), { kind: 'identify' }, 20);

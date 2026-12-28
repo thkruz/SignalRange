@@ -173,6 +173,8 @@ export interface MeasuredSpec {
   current?: boolean;
   /** Accept the probes in either order (magnitude checks; continuity always does) */
   eitherLead?: boolean;
+  /** Only a reading the player took, not the minimum the meter held at a radio reset */
+  taken?: boolean;
   /** Board readings only: require the reading to have been taken with SW1 switched on (or off) */
   sw1On?: boolean;
 }
@@ -212,6 +214,7 @@ export function measured(spec: MeasuredSpec, description = `Measure ${spec.quant
         return (
           (straight || swapped) &&
           (spec.current === false || m.isCurrent(x)) &&
+          (!spec.taken || x.context?.minHold !== true) &&
           (spec.sw1On === undefined || x.context?.sw1On === spec.sw1On) &&
           (spec.min === undefined || x.value >= spec.min) &&
           (spec.max === undefined || x.value <= spec.max)
@@ -539,6 +542,15 @@ export function netClosed(description = 'Close out the net with your call sign')
 /** The device is powered off right now */
 export function devicePoweredOff(deviceId: string, description = `Power off ${deviceId}`): Condition {
   return make(`poweredOff:${deviceId}`, description, (m) => m.device(deviceId)?.powered === false);
+}
+
+/** The device runs again after `afterEvent`, however its power came back */
+export function deviceRunning(deviceId: string, opts: { afterEvent: string }, description = `Power on ${deviceId}`): Condition {
+  return make(
+    `running:${deviceId}:${opts.afterEvent}`,
+    description,
+    (m) => m.firstEvent(opts.afterEvent) !== undefined && m.device(deviceId)?.powered === true && m.energized(deviceId)
+  );
 }
 
 // ---- compare, locate, decide (S5, S6, S8) ----

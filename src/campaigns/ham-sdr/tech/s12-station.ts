@@ -7,7 +7,7 @@
  * - the DC lead has a poor connection (0.30 ohm): fine at 5 W, but the radio resets when keyed at 50 W
  * - club repeater W0CLB: output 146.940 MHz, input 146.340 MHz (-600 kHz), access tone 100.0 Hz
  * - net control W0SRC (Sam) opens the net, takes the check-in, announces the planned repeater outage and
- *   assigns a message for N0RCV (Bel); fallback simplex channel 147.525 MHz FM
+ *   assigns a message for N0RCV (Ray); fallback simplex channel 147.525 MHz FM
  * - the radio starts on the repeater at 5 W; the club check source W0CHK is on 146.580 MHz
  * - all stations and the net are fictional training fixtures
  */
@@ -103,7 +103,8 @@ const energySheet: Worksheet = {
 const radiogramSheet: Worksheet = {
   id: 's12-radiogram',
   title: 'Radiogram header check',
-  prompt: `Net control gave you this text to relay: "${S12_MESSAGE}". Fill in the check for the radiogram header and choose the precedence for a routine supply request.`,
+  prompt:
+    'Use the message you relayed. The station log keeps its text under Receptions. Fill in the check for the radiogram header and choose the precedence for a routine supply request.',
   fields: [
     { id: 'check', label: 'Check (number of words in the text)', kind: 'number', answer: S12_MESSAGE_WORDS, tolerance: 0 },
     { id: 'precedence', label: 'Precedence of a routine supply request', kind: 'choice', options: ['Routine', 'Emergency', 'Priority'], answer: 'Routine' },
@@ -232,7 +233,7 @@ export const s12Station: HamStationConfig = {
   net: {
     freqMHz: S12_REPEATER_OUT_MHZ,
     ncs: { id: 'ncs', callsign: 'W0SRC', name: 'Sam', position: { xKm: 2, yKm: 2, heightM: 10 }, erpDbm: 40 },
-    receiver: { id: 'rcv', callsign: 'N0RCV', name: 'Bel', position: { xKm: 4, yKm: 1, heightM: 10 }, erpDbm: 40 },
+    receiver: { id: 'rcv', callsign: 'N0RCV', name: 'Ray', position: { xKm: 4, yKm: 1, heightM: 10 }, erpDbm: 40 },
     openingS: 30,
     // The outage follows the player's progress: it starts 30 s after the first repeater relay
     // that follows the lead repair, so a slow repair never meets a dead repeater first.

@@ -335,6 +335,10 @@ export function power(core: StationCore, deviceId: string, on: boolean): ActionR
   const dc = core.dcSystems.get(deviceId);
   if (dc) dc.setSourceConnected(on);
   d.powered = on;
+  for (const cfg of core.cfg.devices) {
+    const feed = cfg.dcSystem?.radioId === deviceId ? core.dcSystems.get(cfg.id) : undefined;
+    if (feed) feed.state.radioSwitchedOff = !on;
+  }
   if (!on && core.state.keyed && (core.state.keyed.deviceId === deviceId || !core.energized(core.state.keyed.deviceId))) endTx(core, false);
   core.bump();
   core.event(`power:${deviceId}`, { on });

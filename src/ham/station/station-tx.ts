@@ -153,6 +153,7 @@ export function stepPower(core: StationCore, dtS: number): void {
   for (const cfg of core.cfg.devices) {
     const dc = core.dcSystems.get(cfg.id);
     if (!dc || !cfg.dcSystem) continue;
+    dc.state.radioSwitchedOff = core.device(cfg.dcSystem.radioId)?.powered === false;
     const pk = s.pktKey;
     const pktHere = !!pk && pk.radioId === cfg.dcSystem.radioId && s.nowS - dtS < pk.untilS;
     const keyedHere = s.keyed?.deviceId === cfg.dcSystem.radioId || pktHere;

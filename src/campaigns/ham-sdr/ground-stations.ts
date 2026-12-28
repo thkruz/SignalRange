@@ -94,7 +94,7 @@ const makeSdrFrontEnd = (filterBandwidthIndex: number, filterBandwidthMhz: numbe
     gain: 79 as dB,
     lnaNoiseFigure: 1.0, // budget hardware (right at the alarm threshold)
     mixerNoiseFigure: 16.0,
-    noiseTemperature: 110,
+    noiseTemperature: 75, // 1 dB noise figure; a higher start value raises an alarm for the first moment
     noiseTemperatureStabilizationTime: 0,
     isExtRefLocked: true,
     noiseFloor: -140,

@@ -55,7 +55,7 @@ export const contactPractice: ScenarioData = {
     missionBriefUrl: 'https://docs.signalrange.space/campaign-3/followup-contact?content-only=true&dark=true',
   },
   objectives: [
-    briefObjective('Open the mission brief. It shows the privilege chart and the contact script.'),
+    briefObjective('Open the mission brief. It explains the words you will meet. The privilege chart and the contact script are on the reference cards at the bench.'),
     ...chain('review-mission-brief', [
       {
         id: 'confirm-station-privileges',

@@ -143,7 +143,7 @@ export class StationOps {
       }
       out.emissions.push(...r.emissions);
     }
-    this.qso?.onPlayerEmission(e, intent, nowS);
+    this.qso?.onPlayerEmission(e, intent, nowS, relayed.length > 0 || this.net?.listensOn(e) === true);
     if (this.net) {
       this.net.onPlayerEmission(e, intent, nowS);
       for (const rl of relayed) this.net.onPlayerEmission({ ...rl, isPlayer: true }, intent, nowS);

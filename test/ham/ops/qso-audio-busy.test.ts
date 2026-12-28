@@ -128,7 +128,7 @@ describe('audio reports: overdrive versus RF feedback', () => {
     const q = mkAudio();
     q.onPlayerEmission(tx({ drive: 5, powerW: 15, feedback: true }), { kind: 'test' }, 0);
     expect(q.getAudioReports().map((r) => r.verdict)).toEqual(['feedback']);
-    const text = q.tick(5)[0].payload.text ?? '';
+    const text = q.tick(12)[0].payload.text ?? '';
     expect(text).toContain('squeal');
     expect(text).not.toContain('all power levels');
   });

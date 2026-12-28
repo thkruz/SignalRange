@@ -22,6 +22,7 @@ describe('names of heard stations', () => {
       ...(config.remoteStations?.stations.map((s) => s.id) ?? []),
       ...(config.repeater ? [config.repeater.id] : []),
       ...(config.dmr ? [config.dmr.id] : []),
+      ...(config.net ? [config.net.ncs.id, config.net.receiver.id] : []),
       ...(config.packet ? [config.packet.node.id] : []),
       ...(config.satellite ? [config.satellite.id] : []),
       ...(config.hf ? [...config.hf.stations.map((s) => s.id), 'hf-bg-cw', 'hf-bg-ft8'] : []),

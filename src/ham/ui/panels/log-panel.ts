@@ -9,7 +9,7 @@
 import type { HamStationManager } from '../../ham-station-manager';
 import type { HamMeasurement } from '../../ham-types';
 import type { PanelContext, StationPanel } from '../station-panel';
-import { button, emitterLabel, fmt, h, Rebuilder, textInput, tid, transcriptList } from '../ui-kit';
+import { button, emitterLabel, fmt, h, heardList, Rebuilder, textInput, tid, transcriptList } from '../ui-kit';
 import { emptyLine, sheet, stamp } from './paper';
 
 type TabId = 'receptions' | 'measurements' | 'contacts' | 'notes';
@@ -19,6 +19,9 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'contacts', label: 'Contacts' },
   { id: 'notes', label: 'Events & notes' },
 ];
+
+/** Lines per radio in the station log */
+const LOG_HEARD_LINES = 12;
 
 /** What the station caught when a radio lost its voltage: too short to read off a meter, so the log keeps it */
 function resetLines(m: HamStationManager): { tS: number; text: string }[] {
@@ -46,6 +49,7 @@ export class LogPanel implements StationPanel {
   private readonly tabBtns_: Record<TabId, HTMLElement> = {} as Record<TabId, HTMLElement>;
   private readonly rebuilders_: Record<TabId, Rebuilder> = { receptions: new Rebuilder(), measurements: new Rebuilder(), contacts: new Rebuilder(), notes: new Rebuilder() };
   private transcriptHost_!: HTMLElement;
+  private readonly heardHost_ = h('div', { class: 'hl-transcripts' });
 
   isRelevant(): boolean {
     return true;
@@ -64,7 +68,7 @@ export class LogPanel implements StationPanel {
       this.lists_[t.id] = h('div', { 'data-testid': tid('ham-log', t.id, 'list'), role: 'tabpanel', 'aria-label': t.label });
     }
     this.transcriptHost_ = h('div', { class: 'hl-transcripts', 'data-testid': 'ham-log-transcripts' });
-    this.lists_.receptions.append(this.transcriptHost_, h('div', { 'data-testid': 'ham-log-reception-rows' }));
+    this.lists_.receptions.append(this.heardHost_, this.transcriptHost_, h('div', { 'data-testid': 'ham-log-reception-rows' }));
     const note = textInput('ham-log-note-input', 'Log note', '');
     note.className = 'hl-input';
     note.placeholder = 'Write a note';
@@ -86,6 +90,7 @@ export class LogPanel implements StationPanel {
   }
 
   update(m: HamStationManager): void {
+    this.heard_(m);
     transcriptList(m, this.transcriptHost_, null);
     this.rebuilders_.receptions.run(this.lists_.receptions.lastElementChild as HTMLElement, `${m.stateVersion}`, () => this.receptions_(m));
     this.rebuilders_.measurements.run(this.lists_.measurements, `${m.stateVersion}|${m.revision}`, () => this.measurements_(m));
@@ -107,6 +112,19 @@ export class LogPanel implements StationPanel {
       this.lists_[x.id].hidden = x.id !== t;
       this.tabBtns_[x.id].classList.toggle('active', x.id === t);
       this.tabBtns_[x.id].setAttribute('aria-selected', String(x.id === t));
+    }
+  }
+
+  /** Each voice radio's last lines, so a later answer from the same station is not lost behind its best copy */
+  private heard_(m: HamStationManager): void {
+    for (const d of m.devices()) {
+      if (m.heardOn(d.id).length === 0) continue;
+      let list = this.heardHost_.querySelector<HTMLElement>(`[data-radio="${d.id}"]`);
+      if (!list) {
+        list = h('div', { 'data-radio': d.id, 'data-testid': tid('ham-log-heard', d.id) });
+        this.heardHost_.append(h('div', { class: 'small text-secondary', text: `Last heard on ${d.label ?? d.id}, newest first` }), list);
+      }
+      heardList(m, list, d.id, LOG_HEARD_LINES, null);
     }
   }
 

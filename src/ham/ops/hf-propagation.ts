@@ -165,9 +165,12 @@ export class HfPropagation {
     return { ...base, decoded: true, reason: 'ok' };
   }
 
+  /** End of the player's last transmission: a station answers after it, not over it */
+  private playerEndS_ = 0;
+
   private say_(st: HfStationConfig, nowS: number, text: string, tag: string): void {
     this.outbox_.push({
-      dueS: nowS + st.replyDelayS,
+      dueS: Math.max(nowS, this.playerEndS_) + st.replyDelayS,
       durS: 5,
       sourceId: st.id,
       callsign: st.callsign,
@@ -182,6 +185,7 @@ export class HfPropagation {
 
   onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): HfEvaluation[] {
     const evals: HfEvaluation[] = [];
+    this.playerEndS_ = e.endS ?? nowS;
     if (!intent || intent.kind === 'carrier' || intent.kind === 'test') return evals;
     const me = e.payload.callsign ?? this.cfg_.playerCallsign;
     for (const st of this.cfg_.stations) {

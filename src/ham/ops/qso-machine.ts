@@ -190,13 +190,16 @@ export class QsoMachine {
     return hasActive && this.lastIdS_ !== null && nowS - this.lastIdS_ > ID_INTERVAL_S;
   }
 
+  /** End of the player's last transmission: a station answers after it, not over it */
+  private playerEndS_ = 0;
+
   private contact_(id: string): HamContactRecord | undefined {
     return this.contacts_.find((c) => c.id === id);
   }
 
   private say_(st: RemoteStationConfig, nowS: number, text: string, contactId?: string): void {
     this.outbox_.push({
-      dueS: nowS + st.replyDelayS,
+      dueS: Math.max(nowS, this.playerEndS_) + st.replyDelayS,
       durS: CALL_DUR_S,
       sourceId: st.id,
       callsign: st.callsign,
@@ -213,9 +216,13 @@ export class QsoMachine {
     return e.payload.callsign ?? this.cfg_.playerCallsign;
   }
 
-  /** The player keyed up. `intent` is the content choice behind the transmission. */
-  onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): void {
+  /**
+   * The player keyed up. `intent` is the content choice behind the transmission. `isHandledElsewhere`: a net or a
+   * repeater takes this transmission, so it is no failed simplex contact and gets no note.
+   */
+  onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number, isHandledElsewhere = false): void {
     this.lastNowS_ = nowS;
+    this.playerEndS_ = e.endS ?? nowS;
     if (intent?.kind === 'test' && this.cfg_.audioCheck) {
       this.handleAudioTest_(e, nowS);
       return;
@@ -229,9 +236,9 @@ export class QsoMachine {
     if (intent.kind === 'cq' || intent.kind === 'call') {
       this.handleCall_(e, intent, candidates, nowS);
     } else if (intent.kind === 'reply' || intent.kind === 'identify') {
-      this.handleExchange_(e, intent, candidates, nowS);
-    } else {
-      this.note_(nowS, 'ignored', `Intent ${intent.kind} has no meaning on a simplex contact.`);
+      if (!isHandledElsewhere || candidates.some((s) => this.active_[s.id])) this.handleExchange_(e, intent, candidates, nowS);
+    } else if (!isHandledElsewhere) {
+      this.note_(nowS, 'ignored', 'No net is listening on this frequency.');
     }
     if (intent.kind === 'cq' || intent.kind === 'call' || intent.kind === 'identify') {
       if (e.payload.callsign === undefined || sameCall(e.payload.callsign, this.cfg_.playerCallsign)) {

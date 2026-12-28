@@ -170,6 +170,11 @@ export class TransceiverFront {
     return r.ok;
   }
 
+  /** Turn a level knob; the display shows the new number for a moment, as the ring has no figures to read */
+  private setLevel_(patch: Partial<RadioSettings>, shown: string): void {
+    if (this.set_(patch)) this.flashMsg_(shown);
+  }
+
   private act_(a: Parameters<PanelContext['act']>[0]): boolean {
     const r = this.ctx_.act(a);
     this.flashMsg_(r.ok ? '' : r.message);
@@ -320,7 +325,7 @@ export class TransceiverFront {
           step: 1,
           size: 'mid',
           format: (v) => `Volume ${v} of 10`,
-          onTurn: (v) => this.set_({ volume: v }),
+          onTurn: (v) => this.setLevel_({ volume: v }, `Volume ${v} of 10`),
         },
         (r) => r.volume
       ),
@@ -334,7 +339,7 @@ export class TransceiverFront {
           step: 1,
           size: 'mid',
           format: (v) => (v === 0 ? 'Squelch open, 0 of 10' : `Squelch ${v} of 10`),
-          onTurn: (v) => this.set_({ squelch: v }),
+          onTurn: (v) => this.setLevel_({ squelch: v }, v === 0 ? 'Squelch open, 0 of 10' : `Squelch ${v} of 10`),
         },
         (r) => r.squelch
       ),
@@ -349,7 +354,7 @@ export class TransceiverFront {
           bigStep: 10,
           size: 'mid',
           format: (v) => `RF gain ${v} dB`,
-          onTurn: (v) => this.set_({ rfGainDb: v }),
+          onTurn: (v) => this.setLevel_({ rfGainDb: v }, `RF gain ${v} dB`),
         },
         (r) => r.rfGainDb
       )
@@ -366,7 +371,7 @@ export class TransceiverFront {
             step: 1,
             size: 'mid',
             format: (v) => `Mic gain ${v} of 10`,
-            onTurn: (v) => this.set_({ micGain: v }),
+            onTurn: (v) => this.setLevel_({ micGain: v }, `Mic gain ${v} of 10`),
           },
           (r) => r.micGain
         )

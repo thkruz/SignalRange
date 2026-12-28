@@ -2,6 +2,7 @@ import {
   brownoutSeen,
   contactComplete,
   devicePoweredOff,
+  deviceRunning,
   dummyLoadUsed,
   eventHappened,
   faultCleared,
@@ -82,7 +83,8 @@ export const hamTechS12Data: ScenarioData = {
         id: 'check-into-net',
         nice: ['K0645', 'K0925'],
         title: 'Check into the Club Net',
-        description: 'Set the radio for the club repeater from the net card, wait for net control to call for check-ins, and check in with your call sign.',
+        description:
+          'Set the radio for the club repeater from the net card, and wait for net control to call for check-ins. It repeats the call every 45 seconds, and each one appears on the list beside the radio. Then key Net check-in, which gives your call sign.',
         points: 10,
         conditions: [netCheckedIn('Checked in with your call sign')],
       },
@@ -96,11 +98,19 @@ export const hamTechS12Data: ScenarioData = {
         conditions: [
           brownoutSeen('batt', { maxRadioV: S12_RESET_V, minSourceV: 12.5 }, 'Reset logged with the radio below the reset point and the battery still high'),
           measured(
-            { instrument: 'multimeter', quantity: 'voltage', placement: { target: 'batt', red: 'psu+', black: 'psu-' }, underLoad: true, min: 13, current: false },
+            { instrument: 'multimeter', quantity: 'voltage', placement: { target: 'batt', red: 'psu+', black: 'psu-' }, underLoad: true, taken: true, min: 13, current: false },
             'Battery terminals read high while transmitting at low power'
           ),
           measured(
-            { instrument: 'multimeter', quantity: 'voltage', placement: { target: 'batt', red: 'radio+', black: 'radio-' }, underLoad: true, max: 12.9, current: false },
+            {
+              instrument: 'multimeter',
+              quantity: 'voltage',
+              placement: { target: 'batt', red: 'radio+', black: 'radio-' },
+              underLoad: true,
+              taken: true,
+              max: 12.9,
+              current: false,
+            },
             'Radio terminals read lower than the battery while transmitting'
           ),
         ],
@@ -109,12 +119,12 @@ export const hamTechS12Data: ScenarioData = {
         id: 'replace-lead',
         nice: ['T1589', 'S0594'],
         title: 'Replace the Lead',
-        description: 'Inspect the lead, switch the battery off, replace the lead and keep the fuse. Then switch the battery and the radio back on.',
+        description: 'Inspect the lead, switch the battery off, replace the lead and keep the fuse. Then switch the battery back on. The radio starts with it.',
         points: 15,
         conditions: [
           eventHappened('inspect:batt', {}, 'Lead inspected'),
           faultCleared(S12_FAULT_ID, 'Poor lead replaced'),
-          eventHappened('power:mobile', { afterEvent: FAULT_REPAIRED }, 'Radio powered back on after the repair'),
+          deviceRunning('mobile', { afterEvent: FAULT_REPAIRED }, 'Radio running again on the new lead'),
           quiz('S12-Q3'),
           quiz('S12-Q4'),
           quiz('S12-A1'),
@@ -163,7 +173,7 @@ export const hamTechS12Data: ScenarioData = {
         nice: ['S0610', 'K0645'],
         title: 'Relay the Exact Message',
         description:
-          'Send the assigned message to N0RCV on the fallback channel exactly as written. Use phonetics for the unusual words. When net control first gives you the message, one word is lost: pick Reply with, then fill, to have the missing part repeated. Then listen to the readback.',
+          'Net control read you a message when you checked in, and one word was lost in noise. On the fallback channel, pick Reply with, then fill, and net control repeats it. Then send it to N0RCV exactly as you heard it: pick Message and type every word. On a real radio you would also spell the unusual words with phonetics. Listen to the readback and compare it with the message. The station log keeps both under Receptions.',
         points: 25,
         conditions: [netMessageExact('Message relayed word for word on the fallback channel', { onFallback: true })],
       },

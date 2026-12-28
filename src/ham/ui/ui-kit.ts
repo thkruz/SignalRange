@@ -125,20 +125,27 @@ export function emitterLabel(m: HamStationManager, id: string): string {
   const example = HF_BACKGROUND.find((b) => b.id === id);
   if (example) return `${example.callsign} (${example.mode})`;
   if (id === m.config.dmr?.id) return `${m.config.dmr.callsign} repeater`;
+  const net = [m.config.net?.ncs, m.config.net?.receiver].find((s) => s?.id === id);
+  if (net) return `${net.callsign} (${net.name})`;
 
   return id;
 }
 
 const HEARD_LINES = 4;
 
-/** The notepad beside a radio: the last things its speaker said, newest first */
-export function heardList(m: HamStationManager, host: HTMLElement, deviceId: string): void {
-  const lines = m.heardOn(deviceId).slice(-HEARD_LINES).reverse();
+/** The notepad beside a radio: the last things its speaker said, newest first. `null` leaves an empty list blank. */
+export function heardList(m: HamStationManager, host: HTMLElement, deviceId: string, count = HEARD_LINES, emptyText: string | null = 'Nothing heard yet.'): void {
+  const lines = m.heardOn(deviceId).slice(-count).reverse();
   const sig = JSON.stringify(lines);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
+  if (lines.length === 0 && emptyText === null) {
+    host.replaceChildren();
+
+    return;
+  }
   if (lines.length === 0) {
-    host.replaceChildren(h('div', { class: 'text-secondary small', text: 'Nothing heard yet.' }));
+    host.replaceChildren(h('div', { class: 'text-secondary small', text: emptyText ?? '' }));
 
     return;
   }

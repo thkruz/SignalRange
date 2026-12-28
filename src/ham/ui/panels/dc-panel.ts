@@ -129,7 +129,16 @@ export class DcPanel implements StationPanel {
       if (v.wh) setText(v.wh, `${fmt(s.battery.energyWh, 1)} Wh`);
       setText(v.fuse, s.fuseOut ? `${s.fuseRatingA} A, pulled` : s.fuseBlown ? `${s.fuseRatingA} A BLOWN` : `${s.fuseRatingA} A ok`);
       v.fuse.className = s.fuseBlown ? 'text-danger' : '';
-      setText(v.radio, s.radioState === 'rebooting' ? 'rebooting' : s.sourceConnected && !s.fuseBlown && !s.fuseOut && !s.polarityReversed ? 'powered' : 'no power');
+      setText(
+        v.radio,
+        s.radioSwitchedOff
+          ? 'switched off'
+          : s.radioState === 'rebooting'
+            ? 'rebooting'
+            : s.sourceConnected && !s.fuseBlown && !s.fuseOut && !s.polarityReversed
+              ? 'powered'
+              : 'no power'
+      );
       const b = s.lastBrownout;
       const happened = s.resetCount > 0 && b !== null;
       v.brownout.classList.toggle('d-none', !happened);

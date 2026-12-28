@@ -194,7 +194,7 @@ export class Closeup {
     } else {
       const r = this.ctx_.act({ type: 'worksheet.answer', id: worksheetId, values: sheet.values });
       const ok = r.ok && r.data?.correct === true;
-      this.clues_.set(deviceId, ok ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`);
+      this.clues_.set(deviceId, ok ? `Correct. ${r.message}` : r.message);
     }
     this.update(m, true);
     this.scene_.render();

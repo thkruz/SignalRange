@@ -13,6 +13,8 @@ import { h, labelled, select, tid } from '../ui-kit';
 import { field } from './paper';
 
 export const NOT_TAGGED = 'not tagged yet, click it on the bench';
+/** A click on the laptop opens its program on the 3D bench */
+const LAPTOP_NOT_TAGGED = 'not tagged yet, right-click it on the bench';
 
 export function buildMatchField(
   m: HamStationManager,
@@ -24,12 +26,13 @@ export function buildMatchField(
   const base = tid('ham-ws', ws.id, f.id);
   const keys = typeof f.answer === 'object' ? Object.keys(f.answer) : [];
   const onBench = mapFieldParts(f, m.devices());
+  const askFor = (part: string): string => (m.config.bench3d && m.device(onBench.get(part) ?? '')?.kind === 'laptop' ? LAPTOP_NOT_TAGGED : NOT_TAGGED);
   const selects = new Map<string, HTMLSelectElement>();
   const tagEls = new Map<string, HTMLElement>();
   const wrap = h('fieldset', { class: 'hl-field hl-match', 'data-testid': base }, h('legend', { class: 'hl-label', text: f.label }));
   for (const k of keys) {
     if (onBench.has(k)) {
-      const val = h('span', { class: 'hl-tag', 'data-testid': tid(base, k), 'data-tagged': 'false', text: NOT_TAGGED });
+      const val = h('span', { class: 'hl-tag', 'data-testid': tid(base, k), 'data-tagged': 'false', text: askFor(k) });
       tagEls.set(k, val);
       wrap.append(h('div', { class: 'hl-match-row' }, h('span', { class: 'hl-part', text: k }), val));
     } else {
@@ -44,7 +47,7 @@ export function buildMatchField(
   const refresh = (): void => {
     for (const [k, el] of tagEls) {
       const job = jobOf(k);
-      el.textContent = job ?? NOT_TAGGED;
+      el.textContent = job ?? askFor(k);
       el.setAttribute('data-tagged', String(Boolean(job)));
     }
     if (wrap.isConnected) seen = true;

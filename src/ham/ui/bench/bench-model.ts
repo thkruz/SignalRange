@@ -1086,7 +1086,7 @@ export class BenchModel {
     let text = `Not checked yet: pick a job for the ${sheet.missing.join(', ')} first.`;
     if (sheet.missing.length === 0) {
       const r = this.ctx_.act({ type: 'worksheet.answer', id: worksheetId, values: sheet.values });
-      text = r.ok && r.data?.correct === true ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`;
+      text = r.ok && r.data?.correct === true ? `Correct. ${r.message}` : r.message;
     }
     this.clues_.set(deviceId, { text, stamp: null });
     this.changed_();

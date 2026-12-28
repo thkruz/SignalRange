@@ -721,7 +721,9 @@ export class BenchView3d {
             id: `job:${job.fieldId}:${option}`,
             label: `${job.part}: ${option}`,
             checked: job.chosen === option,
-            more: true,
+            // The laptop has no close look, so its menu is the only way to them
+            more: !isLaptop,
+            named: true,
             run: () => model.tagJob(job, option),
           }))
         ),

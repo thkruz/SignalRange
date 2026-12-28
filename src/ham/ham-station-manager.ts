@@ -465,19 +465,27 @@ export class HamStationManager {
     const rec = (c.state.worksheets[id] ??= { attempts: 0, correct: false });
     rec.attempts += 1;
     const wrong: string[] = [];
+    const parts: string[] = [];
     for (const f of ws.fields) {
       const v = values[f.id];
       let ok = false;
       if (f.kind === 'number') ok = typeof Number(v) === 'number' && Math.abs(Number(v) - Number(f.answer)) <= (f.tolerance ?? 0);
       else if (f.kind === 'choice') ok = String(v) === String(f.answer);
-      else if (typeof f.answer === 'object' && v && typeof v === 'object') ok = Object.entries(f.answer).every(([k, want]) => (v as Record<string, string>)[k] === want);
+      else if (typeof f.answer === 'object') {
+        const given = typeof v === 'object' ? v : {};
+        const off = Object.entries(f.answer).flatMap(([k, want]) => (given[k] === want ? [] : [k]));
+        ok = off.length === 0;
+        parts.push(...off);
+      }
       if (!ok) wrong.push(f.id);
     }
     if (wrong.length > 0) {
       c.event(`worksheet:${id}:wrong`, { fields: wrong.join(',') });
       const feedback = wrong.map((f) => ws.wrongFeedback?.[f]).filter(Boolean);
 
-      return { ok: true, message: feedback.length > 0 ? feedback.join(' ') : 'Not quite. Check your working.', data: { correct: false, wrongFields: wrong } };
+      const message = [feedback.length > 0 ? feedback.join(' ') : 'Not quite. Check your working.', ...(parts.length > 0 ? [`Look again at: ${parts.join(', ')}.`] : [])].join(' ');
+
+      return { ok: true, message, data: { correct: false, wrongFields: wrong } };
     }
     rec.values = structuredClone(values);
     if (!rec.correct) {

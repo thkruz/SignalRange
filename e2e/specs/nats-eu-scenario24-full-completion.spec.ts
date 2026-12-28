@@ -243,7 +243,7 @@ test.describe('nats-eu Scenario 24 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-04-27T03:34:30Z');
     await missionControl.selectTab('rx-analysis');
     await simAdvance(page, 4000);
-    await answerSystemQuiz(page, '03:01-03:16Z rain band GW-01');
+    await answerSystemQuiz(page, '03:01-03:16 rain GW-01');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
     await waitForObjectiveComplete(missionControl, 'Decode the Collect', 60000);

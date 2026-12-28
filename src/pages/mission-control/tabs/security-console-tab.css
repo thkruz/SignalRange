@@ -61,3 +61,15 @@
   color: var(--mc-danger-bright, #ff2827);
   border: 1px solid rgba(var(--mc-danger-rgb, 186, 22, 12), 0.3);
 }
+
+/* Wide enough for the longest status word and the arrow of the select */
+.security-console-tab .sec-account-select {
+  min-width: 7rem;
+}
+
+.security-console-tab .sec-audit-note {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  color: var(--mc-text-secondary);
+  font-size: 0.75rem;
+}

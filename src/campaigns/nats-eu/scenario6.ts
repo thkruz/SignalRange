@@ -130,6 +130,7 @@ export const natsEuScenario6Data: ScenarioData = {
     // three weeks after the install window). One live entry arrives during the
     // shift so the log is seen to be live.
     security: {
+      operatorAccountId: 'op-duty',
       accounts: [
         { id: 'op-charlie', name: 'C. Brooks', role: 'Site Lead', status: 'active' },
         { id: 'op-duty', name: 'Operator on duty (you)', role: 'Operator', status: 'active' },
@@ -157,6 +158,7 @@ export const natsEuScenario6Data: ScenarioData = {
           category: 'auth',
           severity: 'warning',
           isAnomaly: true,
+          disposition: { objectiveId: 'flag-the-off-hours-failures', result: 'finding' },
         },
         {
           id: 'evt-svc-interval',
@@ -166,6 +168,7 @@ export const natsEuScenario6Data: ScenarioData = {
           action: 'Configuration change: telemetry poll interval 30 -> 15 min (change ticket CHG-0412)',
           category: 'config',
           severity: 'warning',
+          disposition: { objectiveId: 'disposition-poll-change', result: 'benign' },
         },
         { id: 'evt-login-charlie', timeS: 0, timestampLabel: '06:02 UTC', actor: 'op-charlie', action: 'Console login', category: 'auth', severity: 'info' },
         {
@@ -185,6 +188,7 @@ export const natsEuScenario6Data: ScenarioData = {
           action: 'Console login (SH-02 remote) - first login from a new source address',
           category: 'auth',
           severity: 'warning',
+          disposition: { objectiveId: 'disposition-new-address', result: 'benign' },
         },
         {
           id: 'evt-cmd-playback',
@@ -400,7 +404,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The logger scores how unusual an entry is, but you score what it means by checking who did it, what they did and when. Fiona logging in from a new address, a service account changing its own poll interval and six failed logins at 02:47 are three different things, so you can't judge them as one batch. Severity is only a hint about where to look first.",
-            reviewHint: 'Think about what a severity level can tell you before anyone checks the entry itself.',
+            reviewHint: 'You have read the three entries but not checked any of them yet. What does the word "warning" prove by itself?',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -470,7 +474,8 @@ export const natsEuScenario6Data: ScenarioData = {
           description: 'Benign or Finding',
           params: {
             character: Character.SYSTEM,
-            question: 'The monitoring service account (svc-monitor) changed its own poll interval at 03:00 and referenced change ticket CHG-0412. Is it a finding?',
+            question:
+              'The monitoring service account (svc-monitor) changed its own poll interval at 03:00 and referenced change ticket CHG-0412. The March change schedule lists that ticket for 03:00. Is it a finding?',
             options: [
               'Benign: a service account changing its own config on schedule, with a ticket reference - note the ticket',
               'Finding: service accounts must never change configuration, ticket or not - revoke its config rights, report',
@@ -561,10 +566,11 @@ export const natsEuScenario6Data: ScenarioData = {
       nice: ['S0844', 'K0686', 'T1348'],
       title: 'Flag the Off-Hours Failures',
       description:
-        "With SAR-1 decoded, it's back to the audit log. At 02:47 there were six failed logins against the antenna contractor's account, hours outside any maintenance window and three weeks after the install closed. Flag the entry so Group Security sees it in this month's return.",
+        "SAR-1 is decoded and the antenna keeps tracking it by itself, so go back to the audit log now. At 02:47 there were six failed logins against the antenna contractor's account, hours outside any maintenance window and three weeks after the install closed. Flag the entry so Group Security sees it in this month's return.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['decode-sar1'],
-      timeLimitSeconds: 2 * 60,
+      // Opens in the middle of the SAR-1 pass; the four steps before SAR-2 may run to its rise at 14:18
+      timeLimitSeconds: 7 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -605,7 +611,7 @@ export const natsEuScenario6Data: ScenarioData = {
         "Kilbride Antenna Services finished the feed work three weeks ago, but their account is still active. Set it to disabled in the access-control panel. Nothing was breached, and that's not a reason to leave it open.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['flag-the-off-hours-failures'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 4 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -646,7 +652,7 @@ export const natsEuScenario6Data: ScenarioData = {
         "T. Nakamura's Vermont secondment ended on 28 February, and the last entry under op-relief is a logout the day before. The account is still active. Set it to expired, so that any return visit has to be re-authorized through London.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['close-the-contractor-account'],
-      timeLimitSeconds: 2 * 60,
+      timeLimitSeconds: 4 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {
@@ -690,7 +696,7 @@ export const natsEuScenario6Data: ScenarioData = {
       description: 'MERIDIAN-SAR-2 rises at 14:18 at azimuth 130 degrees. Retune modem 1 to its 1370 MHz carrier and move the analyzer to its 1397 MHz beacon.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['expire-the-relief-account'],
-      timeLimitSeconds: 3 * 60,
+      timeLimitSeconds: 5 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {

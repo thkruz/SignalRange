@@ -928,6 +928,8 @@ export class TabbedCanvas extends BaseElement {
     KeepTrackEmbedHost.getInstance().hide();
     const content = qs('#canvas-content', this.dom_);
     revealPanel(content);
+    // A new page starts at its top, not at the scroll position of the last one
+    content.scrollTop = 0;
 
     // Deactivate all existing tabs
     this.tabInstances_.forEach((tab) => tab.deactivate());

@@ -2,8 +2,6 @@ import { BaseElement } from '@app/components/base-element';
 import { ContactScheduleManager } from '@app/contact-schedule/contact-schedule-manager';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
-import { ScenarioManager } from '@app/scenario-manager';
-import { scenarioMinElevation } from '@app/services/pass-planner-service';
 import { SimClock } from '@app/simulation/sim-clock';
 import './contact-schedule-tab.css';
 
@@ -64,8 +62,11 @@ export class ContactScheduleTab extends BaseElement {
       )
       .join('');
 
-    const maskDeg = scenarioMinElevation(ScenarioManager.getInstance().settings);
-    const guardNote = `Plan windows are the part of each pass above the ${maskDeg}° planning mask, so they start later and end earlier than the first and last signal. Pass Schedule shows the signal horizon.`;
+    const horizonDeg = config.windowHorizonDeg ?? 0;
+    const guardNote =
+      horizonDeg > 0
+        ? `Plan windows are the part of each pass above the ${horizonDeg}° planning mask, so they start later and end earlier than the first and last signal. Pass Schedule shows the signal horizon.`
+        : 'Plan windows run from horizon to horizon (0° elevation), rounded to 10 seconds. The signal is weak at both ends. Pass Schedule also shows the part of each pass above the mask.';
 
     const requiredNote =
       config.requiredPriorityAtOrAbove !== undefined

@@ -28,6 +28,7 @@ import {
   TxConfigChangedData,
   TxTransmitChangedData,
 } from '@app/events/events';
+import { SecurityConsoleCore } from '@app/security-console/security-console-core';
 import type { AlarmStateChangedWithClears } from '@app/services/alarm-service';
 import {
   formatAgcEvent,
@@ -302,6 +303,9 @@ export class EventAutoLogger {
   private log_(message: string, source?: string, category: OpsLogEntry['category'] = 'action'): void {
     if (!this.isEnabled_ || this.suppressDepth_ > 0 || !OpsLogManager.isInitialized()) return;
     OpsLogManager.getInstance().log(message, category, source);
+    if (category === 'action' && SecurityConsoleCore.isInitialized()) {
+      SecurityConsoleCore.getInstance().recordOperatorAction(source ? `${source}: ${message}` : message, 'config');
+    }
   }
 
   /**

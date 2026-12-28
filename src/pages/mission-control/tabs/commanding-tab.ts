@@ -2,6 +2,7 @@ import { CommandingManager, type CommandRejectReason } from '@app/commanding/com
 import { BaseElement } from '@app/components/base-element';
 import { html } from '@app/engine/utils/development/formatter';
 import { qs } from '@app/engine/utils/query-selector';
+import { CryptoModule } from '@app/equipment/crypto/crypto-module-core';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import './commanding-tab.css';
@@ -291,7 +292,8 @@ export class CommandingTab extends BaseElement {
       }
     }
     const keyIdEl = this.cache_('cmd-key-id');
-    if (keyIdEl) keyIdEl.textContent = mgr.state.keyId ?? '--';
+    // A mission that names no command key uses the one in the crypto unit, which TX Chain already shows
+    if (keyIdEl) keyIdEl.textContent = mgr.state.keyId ?? CryptoModule.getInstance().state.keyId;
 
     // Ranging readout
     const rangeCount = this.cache_('cmd-range-count');

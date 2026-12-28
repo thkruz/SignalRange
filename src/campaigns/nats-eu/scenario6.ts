@@ -244,6 +244,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The baseline covers the whole trail, every warning and every account, because "nothing happened" is a conclusion you reach by looking, not an assumption. Each wrong answer shrinks or skips the review: a search for failed logins misses the other warnings, and a blank return can\'t show you looked. The first pass is at 14:03, and the log will keep but the pass won\'t.',
+            reviewHint: 'Read the baseline task in the shift brief again and check how much of the log it covers.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -288,6 +289,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The only entry on the board is the receive AGC sitting on noise with no carrier, which is an empty sky and not a fault. The AGC is the receiver's automatic gain control, and it has no carrier to settle on until a satellite rises. So the board isn't completely clear, but it has no hardware alarm either. The security console doesn't raise dashboard alarms, which is exactly why somebody has to read it.",
+            reviewHint: 'Open the GW-01 dashboard and read each line, then ask whether it reports a hardware problem.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -398,6 +400,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The logger scores how unusual an entry is, but you score what it means by checking who did it, what they did and when. Fiona logging in from a new address, a service account changing its own poll interval and six failed logins at 02:47 are three different things, so you can't judge them as one batch. Severity is only a hint about where to look first.",
+            reviewHint: 'Think about what a severity level can tell you before anyone checks the entry itself.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -437,6 +440,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "SH-02 went operational this week, so its address is new to the rule, and the account, the hour and the site register all agree. That makes the login expected and explained, and you can check it against the site register. Locking op-fiona or revoking remote access would punish a legitimate login. A rule that fires once for a new site is doing its job, so the disposition says so, and the rule won't fire for Shetland again.",
+            reviewHint: 'Check who logged in, when and from which site, and whether the station expects that.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -476,6 +480,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Check who, what and when: the right actor did the thing it exists to do, at the time the ticket said. Off-hours is a warning sign for a person, but a scheduler runs at any hour by design. The ticket is the evidence, so the return cites it.',
+            reviewHint: 'Check who made the change, what it was, when it ran and what evidence comes with it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -583,6 +588,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The account shouldn't exist any more, the failures look like password guessing, and they happened when nobody was on site. You report the exposure and the attempt, not just the damage, so a failed burst counts even if nothing got in and you don't have to wait for it to repeat. Flag it first, note the time you saw it, then act on the account.",
+            reviewHint: 'Ask whether this account should still exist, and what somebody was trying to do with it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -623,6 +629,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Least privilege means an account holds only the access it needs right now, not what it might need at the next feed job. An unused account is still something an attacker can aim at, and re-enabling one later takes a minute. Disabling it isn't a punishment for the contractor, because the same reason applies if nothing had been attempted. The install phase leaves things behind, and the baseline is where they get picked up.",
+            reviewHint: 'Think about what an unused account still allows, and how hard it is to turn back on.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -663,6 +670,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Either status blocks the account from logging in, so expired doesn't leave the door open. The difference is the story the return tells: expired says the authorization ran out, disabled says someone shut the account on purpose. Somebody reading the roster in six months should be able to tell a lapsed secondment from a closed contractor without asking you.",
+            reviewHint: 'Both settings block the login. Think about what each one tells a later reader of the roster.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -762,6 +770,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The roster clears an-doyle to observe only, yet PAYLOAD lets that account command a capture. op-mensah holds the same rights for a job that needs them, and the contractor account is already dealt with and is not part of this sample. Excess rights show up only when you compare the table with the roster, because every login still succeeds.',
+            reviewHint: "Compare each account's rights with the job the duty roster gives it.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -781,6 +790,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An analyst cleared to observe needs a position that sends nothing, and that is ANALYSIS. Leaving the picture list and download on, or moving to COMMS with its ping and downlink rate commands, still grants more than the job needs.',
+            reviewHint: 'Check what each position can send, then pick the least that still fits an observe-only job.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -814,6 +824,7 @@ export const natsEuScenario6Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A dormant account with maintenance privileges is exposure whether or not anyone used it, and the failed logins at 02:47 show someone was trying it. Filtering out unsuccessful attempts would hide the very thing Group Security needs to see, and a return only needs the findings that are really there. That closes the baseline: the trail is read, three warnings are dispositioned, two accounts are closed, the roster is reconciled and two passes are decoded.',
+            reviewHint: 'Think about the risk the account carried, not only about whether anyone got in.',
             pointPenalty: 5,
             documentSection: 'Findings',
             documentLine:

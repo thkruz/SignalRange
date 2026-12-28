@@ -33,7 +33,7 @@ export class LinkBudgetTab extends BaseElement {
   private readonly domCache_ = new Map<string, HTMLElement>();
   private lastSyncTime_ = 0;
   /**
-   * The measured C/N the operator can currently see. Accept Link commits this
+   * The measured C/N the operator can currently see. Commit Link commits this
    * value rather than a fresh sample, so the grade is the reading on screen
    * (the C/N now comes from the one noise model, so this is the same number
    * the RX modem shows at that instant).
@@ -160,7 +160,7 @@ export class LinkBudgetTab extends BaseElement {
                     <tr><td>Live margin</td><td id="lb-predicted-margin" class="text-end">—</td></tr>
                   </tbody>
                 </table>
-                <button id="lb-commit" class="btn btn-primary w-100" disabled>Accept Link</button>
+                <button id="lb-commit" class="btn btn-primary w-100" disabled>Commit Link</button>
                 <div class="d-flex justify-content-between align-items-center mt-3">
                   <span class="text-muted small">Accepted margin:</span>
                   <span id="lb-applied-margin" class="fw-bold font-monospace">—</span>

@@ -168,6 +168,7 @@ export const natsEuScenario28Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Knowing what normal looks like makes abnormal cheap to see. An operational network has a short list of flows that doesn’t change between maintenance windows, so a new one is the finding before anyone reads what it carried. A baseline that grows with use would absorb tonight’s flow instead of flagging it.',
+            reviewHint: 'Think about which flows an equipment network needs, and how you would notice an extra one.',
             pointPenalty: 5,
             documentLine: 'Flow baseline: M&C hosts -> ACU/RFFE/modems/GPSDO mgmt ports; NTP; monitoring out via firewall; no internet egress. Any other flow is an event.',
           },
@@ -201,6 +202,7 @@ export const natsEuScenario28Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'All three come from the vendor account. The session has no change ticket and falls outside the maintenance window, the outbound flow goes to an address the baseline has never carried, and 212 reads in 40 seconds is not the monitoring service’s poll. The polls and the time check are on the baseline, and the 21:10 login is the operator on duty.',
+            reviewHint: 'Compare each log entry with the baseline, and check which account is behind it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -320,6 +322,7 @@ export const natsEuScenario28Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The boundary is a place, and the procedure has a shape. Nothing inbound reaches the M&C segment, and a real session comes through the jump host on a ticket that names the window and the units, with the account enabled for that window only. Tonight’s session matched neither, and the account being enabled at all on a Saturday night is the finding for Monday.',
+            reviewHint: 'Think about where outside traffic first enters the site, and what an approved vendor visit needs.',
             pointPenalty: 5,
             documentLine: 'Boundary: no inbound to M&C; vendor access via corporate jump host, ticketed window, account enabled for the window only, recorded, operator present.',
           },
@@ -352,6 +355,7 @@ export const natsEuScenario28Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The M&C path is one segment, and a vendor account is rarely scoped as tightly as its ticket, so everything on that path was in reach. The crypto unit has its own path and its own keys, which keeps it out. The read burst suggests the session was mapping the ACU, so every unit on the path gets checked against its baseline before the next pass.',
+            reviewHint: 'Trace the monitor-and-control path, and ask which equipment is on it and which is not.',
             pointPenalty: 5,
             documentLine: 'Reach: full M&C path (ACU, RFFE, modems, GPSDO, workstation); not the crypto unit. Read burst consistent with mapping the ACU.',
           },
@@ -384,6 +388,7 @@ export const natsEuScenario28Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A closing entry carries what was seen with times, what was done, what was preserved and who was told. It also names the next action, here checking every unit on the M&C path against its baseline before the 23:50 pass.',
+            reviewHint: 'Look for an entry with times, the cut, the evidence kept, who was told and the next check.',
             pointPenalty: 5,
             documentLine:
               'Closed {{stationTime}}: svc-vendor disabled, session dropped, entries flagged, logs preserved, Group Security notification requested; M&C baseline check before 23:50.',

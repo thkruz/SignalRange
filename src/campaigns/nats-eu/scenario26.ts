@@ -142,6 +142,7 @@ export const natsEuScenario26Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A baseline is only a control if somebody checks it. Every difference between it and the live station is either a change with a ticket behind it or drift, and drift is how a compromise shows up before anything else does. The sweep makes that comparison every shift.',
+            reviewHint: 'Think about what you learn when the live station and the recorded settings do not match.',
             pointPenalty: 5,
             documentLine: 'Baseline: the recorded known-good configuration; every difference is an authorized change or drift.',
           },
@@ -181,6 +182,7 @@ export const natsEuScenario26Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Four megahertz isn’t tolerance. It’s the difference between locking the SAR-1 video and not. The log gives the who, the when and the missing ticket, and that’s the whole finding. The site lead’s evening session only logged in and out.',
+            reviewHint: 'Compare RX modem 1 on RX Analysis with the sheet, then find the matching change in the audit log.',
             pointPenalty: 5,
             documentLine: 'Drift: RX modem 1 at 1410 MHz vs baseline 1414; changed 03:12 by svc-vendor, no change ticket.',
           },
@@ -282,6 +284,7 @@ export const natsEuScenario26Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation: 'The sheet says 1,405 MHz and the unit agrees. The console was the way in, so a reading that doesn’t pass through it is worth the walk.',
+            reviewHint: 'Read TX modem 1 on its own display, then compare it with the transmit line on the sheet.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -338,6 +341,7 @@ export const natsEuScenario26Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Access is requested and confirmed for a station, a satellite, a window and a set of frequencies, and the confirmation comes from whoever owns the satellite. The board shows what we plan to do, and the request is what we’re allowed to do. No confirmation means no transmit, and a confirmation for yesterday’s pass doesn’t count.',
+            reviewHint: 'Think about who must approve a station to use a satellite, and for which time and frequencies.',
             pointPenalty: 5,
             documentLine: 'Access: SAR-2027-0429-011 confirmed for GW-01 / SAR-1 / 06:08-06:17 by Rotterdam; frequencies per plan.',
           },
@@ -370,6 +374,7 @@ export const natsEuScenario26Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The entry closes the sweep because it records what was found, what was done, who was told and when. It covers found, restored, flagged, held, confirmed and referred, so the next shift can read it and know exactly where the station stands.',
+            reviewHint: 'Look for an entry that tells the next shift what was found, done, checked and reported.',
             pointPenalty: 5,
             documentLine: 'Sweep closed {{stationTime}}: drift restored, entries flagged, svc-vendor held, access confirmed, referred to Group Security.',
           },

@@ -219,6 +219,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Overlapping contacts go to different sites, because one site can't track two satellites at once. Every P1 and P2 contact needs a station, and the P3 passes are yours to keep or drop. The first window opens in about eighteen minutes.",
+            reviewHint: 'Think about what one antenna can do, and which priorities the brief says must be covered.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -263,6 +264,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The AGC, the receiver's automatic gain control, warns of no carrier because nothing is in the beam, so it isn't a fault. The evening shift left the hardware healthy but the receiver tuned to the wrong satellite, and the next three checks sort out which is which.",
+            reviewHint: 'Open the GW-01 dashboard and read each line, then ask whether it reports a broken part.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -387,6 +389,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Cold isn't the same as off. An HPA that's enabled with nothing driving it amplifies the noise floor into the feed, and a chain that was powered down needs a reference lock and a warm-up before anyone can trust it. So the right state is powered, locked and disabled.",
+            reviewHint: 'Think about a state that radiates nothing but can still come up quickly and in order.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -451,6 +454,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A site doesn't need an operator to track a pass it's armed for, but it does need one to notice when the track goes wrong. GW-01 has been signed off for unattended passes since acceptance. SH-02 went live four days ago and hasn't been. The two windows overlap, so one site can't take both, and the plan has to respect that difference.",
+            reviewHint: 'Think about which site has been signed off to fly a pass with nobody at its console.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -503,6 +507,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Configuration is what the next three checks are for. An alarm is a threshold being crossed, and an AGC leveling out on noise with nothing in the beam is behaving normally. A modem on the wrong carrier, an analyzer on the wrong span or an antenna stowed the wrong way isn't an alarm, but any of them can lose a pass.",
+            reviewHint: 'Think about what raises an alarm, and what can be set wrong without raising one.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -590,6 +595,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Range wins: the shorter path costs 4.9 dB less, and a steep pass crosses less atmosphere. A site at 60 north also gets more passes of a sun-synchronous satellite than a site at 53. At 73 degrees the pedestal is still tracking, since it turns at up to 10 degrees a second. The keyhole, where the pedestal can't turn fast enough near the zenith, is the last few degrees, and that's a later shift.",
+            reviewHint: 'Compare the two slant ranges with 20 log, and check the elevation against the keyhole.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -720,6 +726,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A digital link is a cliff, not a slope: above the threshold the frames decode cleanly, and below it you get none. The 8 dB delivery standard sits nearly 4 dB over the 4.2 dB threshold to leave room for weather and pointing, not because 8 dB frames look different from 12 dB ones.',
+            reviewHint: 'Think about how a digital link behaves once it is above the demodulator threshold.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -770,6 +777,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The contact plan decides who flies what, but it doesn't configure the station. Program-track on current orbital elements, the satellite's predicted position, doesn't need an operator to acquire. What the pass needs is someone to look at the C/N afterwards and decide whether it counts.",
+            reviewHint: 'Think about what you must set before leaving, and what only a person can judge afterwards.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -894,6 +902,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Assigned is only a plan, while locked with a good C/N number is a pass. Galway's window closes at 06:41, so the check has to happen before then; be back by 06:39, while the signal is still strong, or the answer is only a guess.",
+            reviewHint: 'A plan is not a result. Think about what shows the signal was actually received, and when.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -963,6 +972,7 @@ export const natsEuScenario9Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Report what was captured, what's committed and what's best-effort, because that tells Erik what he can count on. He doesn't need the C/N numbers; they go in the report for the people who do. Best-effort means you'll try but won't promise, which is why the second orbit can't be called guaranteed.",
+            reviewHint: 'Erik needs to know what he can count on. Separate captured, committed and best-effort.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:

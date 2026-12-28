@@ -93,7 +93,7 @@ describe('LinkBudgetTab (M1)', () => {
   it('commits the C/N the operator was shown, not the frame under the click', () => {
     // The 1 s LEO position throttle drops one low frame into every second of a
     // pass. A click that sampled it would fail the commit on a reading nobody
-    // saw; Accept Link must commit the displayed value instead.
+    // saw; Commit Link must commit the displayed value instead.
     let liveSnrDb = 12;
     const station = {
       receivers: [

@@ -283,6 +283,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The plan comes first because it decides which site flies which pass. Galway comes before Shetland because the command window has a fixed time, while the Shetland contact is receive-only and never uses the BUC. Triage follows what each problem blocks, not how loud it is, and a hot BUC on a receive-only site blocks nothing today. You have about eighteen minutes until Galway acquires SAR-1.',
+            reviewHint: 'Ask which task decides the others, then which contact has a fixed time and which can wait.',
             pointPenalty: 0,
           },
           mustMaintain: false,
@@ -346,6 +347,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Galway can only track one satellite at a time, and the SAR-1 command contact needs the dish through the four-minute overlap. Shetland already covers the SAR-2 collect, at 28 degrees against Galway's 15, so the Galway window adds nothing the customer needs. Moving it to Shetland would double-book a site that's already tracking the same satellite. The slip removed one window from the network, and the plan records which one.",
+            reviewHint: 'Compare what each site can do at that time, and check what else covers the same satellite.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -521,6 +523,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The BUC makes heat in proportion to the drive it's given, so removing the carrier is what stops the climb, and without the fan it settles under the alarm. The HPA is off, so it can't be the source. The fix is on the transmit chain, not in the rack cabinet: take the carrier off, mute the BUC, keep it powered and let it come down.",
+            reviewHint: 'Look at the transmit chain state in the question and ask which unit is still doing work.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -602,6 +605,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Powering the BUC off does cool it, but it then reads off and never reads normal, and the fan is still dead when it comes back up with a carrier in it. Muting removes the heat source and keeps the thermometer working, while power-off takes the thermometer away too. Every equipment fault on this network has a right action and a louder wrong one, and the louder one is usually the power switch.',
+            reviewHint: 'Think about which readings you still need while the BUC cools, and what a power-off does to them.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -655,6 +659,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The BUC is part of the transmit chain and this contact only receives, so the alarm doesn't touch it. A station armed on program-track acquires without an operator, but someone still has to check the C/N before LOS. Assigning a contact only puts it in the plan, arming the station is what makes it happen, and a number read before LOS is what makes it a contact.",
+            reviewHint: 'Ask which parts of the station this contact actually uses, and how the antenna gets pointed.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -788,6 +793,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The oscillator keeps the reference accurate to microseconds while the GNSS signal is gone, and the uplink Doppler pre-compensation doesn't need more than that. Holdover is what the disciplined oscillator is for, so send the command and leave the switch alone. Cycling the switch can't bring back a satellite signal that isn't there, and a power cycle means a ten-minute warm-up that outlasts the window. Confirm the re-lock when the signal returns.",
+            reviewHint: 'Think about what holdover means for the oscillator and how accurate this command needs the time.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -921,6 +927,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The SAR-1 entry has to say that the second command went up on holdover, from 12:18 to {{at:cond:confirm-galway-reference-recovered.0|12:27}}, that nobody touched the switch, and that the reference re-locked on return. The SAR-2 entry has to say that Shetland acquired unattended, locked and decoded with margin, and was checked before LOS. A fault that cleared is still a fault, and a contact nobody watched is still a contact, so both go in with the numbers.',
+            reviewHint: 'Check that each contact entry states what really happened, including anything unusual and who watched.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -970,6 +977,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Shetland could take SAR-2 because a transmit-chain fault blocks nothing on a receive-only day. The alarm closes as a fan fault, with a ticket for the fan and a note for whoever left the carrier up. Knowing which faults block which work is what lets one operator run two sites.',
+            reviewHint: 'Match the failed part to what this contact used, then name what actually went wrong on site.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1007,6 +1015,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'No tasking was missed. The slip cost the network one redundant window, not the customer a collect. The impact line says so plainly, and the actions line says what it took.',
+            reviewHint: 'Ask what Erik expected to receive and what he did receive, not what the network went through.',
             pointPenalty: 5,
             documentSection: 'Impact',
             documentLine:
@@ -1043,6 +1052,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The original has two closed records and the copy holds only Galway's, so Shetland's is the one missing. The slipped Galway window was never worked, so it has no record to restore.",
+            reviewHint: 'Compare each contact in the original log with the one record in the restored copy.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1062,6 +1072,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A restore has to be on time and complete, and this one was only on time. The collect itself happened, so what is missing is the evidence of it and not the customer's service.",
+            reviewHint: 'Check the drill result against both things a restore must be: on time and complete.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1095,6 +1106,7 @@ export const natsEuScenario16Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The GNSS ticket carries the outage, from 12:18 to {{at:cond:confirm-galway-reference-recovered.0|12:27}} with the holdover flown. The slip is Rotterdam's to explain, because a 90 second slip removed a window from the plan. The carrier left driving the SH-02 BUC after the morning test is the station's to fix. That's three problems and three owners, and none of them is the customer. You're qualified for NATS Europe network operations, and both sites are yours to run.",
+            reviewHint: 'Sort each thing that went wrong today by who has to follow it up.',
             pointPenalty: 5,
             documentSection: 'Actions',
             documentLine:

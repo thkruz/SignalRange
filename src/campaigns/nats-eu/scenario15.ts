@@ -265,6 +265,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The spacecraft rejects whatever is sent on a key that’s mid-rotation, so rotation is a state that lasts from Begin to Complete, not a single moment. Begin it after the last command on the old key, complete it before the first command on the new one, and send nothing in between. SAR-1 rises in about sixteen minutes, and your shift clock has started.',
+            reviewHint: 'Think about what the spacecraft does with anything that depends on a key partway through rotation.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -360,6 +361,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Fiona takes the telemetry contact from her side, because the plan allocates receive windows. Commanding is a different capability, and only Galway’s TT&C console holds the key, so the 07:34 contact has to be Galway’s whatever the elevation.',
+            reviewHint: 'Check which station and console can actually originate a command with the key.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -412,6 +414,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The command key authenticates what goes up, and you rotate it yourself on the TT&C console. The traffic key decrypts what comes down, and Rotterdam rolls it on the fleet schedule, so you follow it by re-keying the payload crypto. That’s two keys with two owners on two schedules, and treating them as one is the tempting mistake.',
+            reviewHint: 'Think about which direction each key protects, and read the order to see who changes each one.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -540,6 +543,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The console still reads Valid, but that only tells you what the console holds, not what the spacecraft will accept. The order retires the key with this window, so a command on it breaks the order and may be rejected. This window is receive-only by order, not because the station can’t transmit.',
+            reviewHint: 'Read what the order says happens to this key once the current window is over.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -573,6 +577,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The record needs to show that no command went up, because the order says none may follow this window. The only evidence that you obeyed is a line saying so, written before the key moves. The C/N figure matters less here, because the record is about the key, not the signal.',
+            reviewHint: 'Think about what proof someone would need later that you followed the order after this pass.',
             pointPenalty: 5,
             documentSection: 'Retire',
             documentLine: '07:16Z MERIDIAN-SAR-1 GW-01: last contact on KEY-2027-Q1. Decoded at 27 deg, payload decrypting, zero commands sent. Q1 retired at LOS 07:24:20Z.',
@@ -632,6 +637,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Between Begin and Complete the console holds no valid command key, so the spacecraft rejects anything sent and the console history records why. That rejection is the failure this whole day is built to avoid. The old key still working is the tempting wrong answer, because the console only sends on a key it counts as valid.',
+            reviewHint: 'Ask whether the console holds any usable key partway through the change, and how the bird would react.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -669,6 +675,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Rotterdam rolled the traffic key on the fleet schedule, and the station follows it by re-keying the payload crypto. Your command rotation can’t be the cause, because the command key is a separate key and it already reads Valid on Q2. Waiting wouldn’t help either, because the mismatch stays until someone loads the new material.',
+            reviewHint: 'Compare which key you changed with which key now reads wrong, then think about who changes it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -877,6 +884,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The ACK shows that SAR-2 authenticated one command under Q2, so the command key is live on that spacecraft. It says nothing about the traffic key, which the decode proved separately, and nothing about the rest of the fleet, which Rotterdam verifies one spacecraft at a time. That’s why the record needs both proofs.',
+            reviewHint: 'Separate what one acknowledged command tests from the other key and the other spacecraft.',
             pointPenalty: 5,
             documentSection: 'Activate',
             documentLine:
@@ -949,6 +957,7 @@ export const natsEuScenario15Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The correct record is the whole chain: the order in the audit log, the last Q1 contact with zero commands, the command rotation, the traffic re-key with both directions Valid, a decode under Q2 and KEY-VERIFY acknowledged under Q2 inside the window. Any one of those alone is only part of the proof, and a missing link means nobody can vouch for the key.',
+            reviewHint: 'Look for the entry that lets Anneke check every step of the order, not just its end.',
             pointPenalty: 5,
             documentSection: 'Activate',
             documentLine:

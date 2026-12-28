@@ -267,6 +267,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Five closed records say that five things happened. The report says whether they\'re one thing: it can write "the same source, the same method, the same shopping list" if the evidence supports it, and it must say where the evidence stops. A name for the actor is a claim the station can\'t back up, and refusing to link the records throws the evidence away. There are thirty minutes to AOS.',
+            reviewHint: 'Reread the brief on what the report may say, and where the evidence stops.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -307,6 +308,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's an empty sky, not a fault. The carried-forward log entries are history, not alarms, and a sealed key is a record, not a warning. The station is quiet right now, and the report is about why it wasn't quiet in April.",
+            reviewHint: 'Check each Dashboard warning, and separate old log entries from alarms that are active now.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -347,6 +349,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The record holds five incidents, in the order of what the station receives (twice), what it transmits, what it keeps time by and what it commands with. The 12th covers the carrier and the spray together, and the hop-set retirement is a cost of the 16th, not a sixth incident. Each incident needed more access than the last, and each later one was possible with what was exported on the 12th.',
+            reviewHint: 'Count the incidents in the Campaign Record in date order, and note which input each one hit.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -394,6 +397,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A configuration export tells someone what to jam, what to spoof, when to command and on which carrier, and none of the later events guessed. That's the link that turns five records into one report, and it's why the export, not the carrier, is the origin.",
+            reviewHint: 'Think about what the exported configuration contains, and what each later attack needed to know.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -433,6 +437,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The carrier was the first thing done to the station, but the export was the first thing taken from it, and it's why the rest was possible. The January decommissioning is a finding, not an event, so it goes in the continuity section rather than the timeline.",
+            reviewHint: 'Find the earliest entry about this station in the Security console log, and check what it records.',
             pointPenalty: 5,
             documentSection: 'Timeline',
             documentLine:
@@ -482,6 +487,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The right line gives each event its date, its input and its parameter, and the full entry in the record adds what each one cost. "Defeated" is a mood, "state actor" is a claim, and "unrelated" is what the export line already disproved. The timeline carries the numbers, and the attribution section carries the argument.',
+            reviewHint: 'Check each line for dates and measured values, and remove any opinion or claim.',
             pointPenalty: 5,
             documentSection: 'Timeline',
             documentLine:
@@ -619,6 +625,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Ten days of pressure and the station hasn't missed a pass, and that's the sentence the board reads first. So you fly the pass, log it and go back to the desk.",
+            reviewHint: 'Think about what the report needs to show about the station today, not only in April.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -724,6 +731,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "One receiver gives a bearing and a signature. A fix needs two or more receivers, the time and frequency differences between them, and someone whose job that is. The report names the limit and makes the referral, and it doesn't claim a capability the station lacks.",
+            reviewHint: 'Think about how many receivers you need to find a transmitter, and what this station has.',
             pointPenalty: 5,
             documentSection: 'Referral',
             documentLine:
@@ -760,6 +768,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Each recommendation turns one of the ten days into a habit. None of them is new equipment, and none of them stops the station working. That's what continuity means: the same station, run differently.",
+            reviewHint: 'Look for changes that fix the gaps used in April and still let the station work.',
             pointPenalty: 5,
             documentSection: 'Continuity',
             documentLine:
@@ -796,6 +805,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A board paragraph says what happened, what it cost, what was delivered anyway, what's still open and what has changed. It contains nothing the board can't check against the timeline, and nothing that asks them to take a guess on trust.",
+            reviewHint: 'Look for a paragraph that gives impact, cost and changes using only facts from the timeline.',
             pointPenalty: 5,
             documentSection: 'Board',
             documentLine:
@@ -832,6 +842,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Each party gets what it needs and can act on. The regulator has an open interference report to extend, the customer has a service to be told about, Rotterdam runs the constellation, and CSIRT owns the case and the evidence, including the referral to the police. The station reports up and out, not sideways.',
+            reviewHint: 'Think about what each party needs in order to act, and who passes information outside the company.',
             pointPenalty: 5,
             documentSection: 'Notifications',
             documentLine:
@@ -868,6 +879,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The header says what the report is, what it covers, what it found and where it stopped. "State-level" is a claim, "resolved" is a wish, and "compromised" without the rest is a headline. Only the header with one actor, one method and no named party is a finding.',
+            reviewHint: 'Look for a header that states the finding and its limits without claiming more than the evidence.',
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
@@ -904,6 +916,7 @@ export const natsEuScenario22Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Each day's call was right and each day's record was good. What was missing was reading them together, and that's a habit, not a procedure. The record gets opened at every handover, and two anomalies in a week are one question until proven otherwise.",
+            reviewHint: 'Think about what was missed although each incident was handled well on its own day.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

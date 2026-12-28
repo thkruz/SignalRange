@@ -139,6 +139,7 @@ export const natsEuScenario27Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An escort and a ticket cover what the ticket says, and MNT-0430 says diagnostics and a fan, nothing more. The stick had no media ticket, so it broke the transfer rule. The image was unsigned and not in the ticket, so it broke change control. These are two separate breaches three minutes apart, and the second one hasn’t finished happening yet.',
+            reviewHint: 'Compare each log entry with the work that ticket MNT-0430 allows, one entry at a time.',
             pointPenalty: 5,
             documentLine: '07:41 USB mounted on GW-MC-01 (no media ticket); 07:44 unsigned ACU firmware acu-4.2.1-vendor.bin staged (not in MNT-0430).',
           },
@@ -238,6 +239,7 @@ export const natsEuScenario27Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Trust means you can say where the file came from and prove it’s what it claims to be. A signed release, a controlled path, a hash match and a ticket naming the version, the window and the rollback give you that proof. A badge and a scan don’t, because a scanner only catches what it already knows.',
+            reviewHint: 'Ask how the station could prove where the file came from and that nobody changed it.',
             pointPenalty: 5,
             documentLine:
               'Verification path required before any install: vendor-signed release, obtained via the segment transfer path, hash matched against the published one on the isolated host, change ticket naming version, window and rollback. Every link must hold before it installs.',
@@ -293,6 +295,7 @@ export const natsEuScenario27Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The rule exists so nobody has to answer “what is on this stick” on the machine that moves the dish. Every file is checked first on a kiosk that can’t reach the antenna, it crosses by the one-way path with two names in the log, and only site-owned media ever mounts on an M&C host. It’s slow by design.',
+            reviewHint: 'Recall the transfer rule: what has to happen to a file before it reaches the equipment network?',
             pointPenalty: 5,
             documentLine: 'Transfer rule: media ticket, isolated kiosk scan + hash, one-way path to site media, two-name log; no foreign media on M&C hosts.',
           },
@@ -325,6 +328,7 @@ export const natsEuScenario27Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An office laptop can be wiped tomorrow. A controller running a bad image points the dish wherever the image says, on the next pass, with nobody watching, and nothing on that segment can inspect the image after it installs. That’s why the control is the path the file took, not a scan at the end of it.',
+            reviewHint: 'Think about what this workstation controls, and what a virus scan can fail to detect.',
             pointPenalty: 5,
             documentLine: 'OT reasoning: M&C hosts control the antenna; controller firmware cannot be inspected after install; the control is the transfer path, not a scan.',
           },
@@ -357,6 +361,7 @@ export const natsEuScenario27Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A good closing entry has the times, the two entries, the hold and what the hold is waiting on. The service resumes when the image has a signature and a ticket, and not before.',
+            reviewHint: 'Look for an entry with times, the hold and what must arrive before work can continue.',
             pointPenalty: 5,
             documentLine:
               'Closed {{stationTime}}: stage hold ordered, GW-MC-01 isolation and media retention requested from Charlie, vend-tech suspension ordered; anything installed from the media rolled back to the last verified image; install only after a verified release; Group Security notification requested.',

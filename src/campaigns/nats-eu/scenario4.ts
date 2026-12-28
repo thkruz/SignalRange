@@ -169,6 +169,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A key that's mid-rotation can't authenticate anything, so the spacecraft rejects the command instead of holding it for later. Complete the rotation first, then send. You have about eighteen minutes before the window opens.",
+            reviewHint: 'Think about whether a key that is loaded but not active can authenticate a command.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -232,6 +233,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The command key signs each command so the spacecraft can verify it came from NATS, and that's what today's rotation controlled. The traffic key encrypts the payload data in both directions and follows Rotterdam's schedule, not yours. The two keys are separate material on separate schedules, and only the command key was yours to rotate before the pass.",
+            reviewHint: 'Separate the two keys: which one signs commands, which one encrypts data, and which you changed.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -279,6 +281,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Rotation is a handshake, not a swap, so both ends have to move to the new key together. A one-step swap could leave them on different keys, and that's a mismatch. The new material is already loaded, so the console isn't waiting to generate anything. Keep the idea of a mismatch in mind for after the pass.",
+            reviewHint: 'Think about the other end of the link, and what happens if only one side changes keys.',
             pointPenalty: 5,
             documentSection: 'Keys',
             documentLine:
@@ -348,6 +351,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'PLD-SAFE can only go in the command window, 14:03:40 to 14:10:00, which is narrower than the 14:03:10 to 14:10:18 the satellite is above the mask. The console also checks the key this time, so a command sent while it reads Pending Rotation gets a NAK, a refusal from the spacecraft.',
+            reviewHint: 'Read the command window, not the pass times, and check what state the key must be in.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -559,6 +563,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The HPA comes off first so it's never left switched on with nothing driving it, because then it's only amplifying noise. Muting the BUC or stopping the modem first leaves it in exactly that state, and you can't count on an interlock to stop you. It's the same order as last pass.",
+            reviewHint: 'Think about which stage must never be left switched on with nothing driving it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -598,6 +603,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The command key you rotated still reads Valid, so it isn't the cause. The traffic key moved at Rotterdam's end and the station didn't follow, which puts the two ends on different keys and stops the authentication tag from verifying. A drifting oscillator would show up first as a poor lock on the modem, not as a key reading Mismatch.",
+            reviewHint: 'Check which key shows the problem and which still reads Valid, then ask who changes that key.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -643,6 +649,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "AES-256-GCM is a symmetric cipher, which means the same key encrypts and decrypts. So one key load covers both directions, and the authentication tag verifies again as soon as both ends hold that key. The RX side doesn't copy the TX side; both simply read the same key.",
+            reviewHint: 'Think about what kind of cipher AES-256-GCM is, and what each end uses it for.',
             pointPenalty: 5,
             documentSection: 'Keys',
             documentLine:
@@ -717,6 +724,7 @@ export const natsEuScenario4Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Exposure grows with every message encrypted, every day in service and every person who has seen the key, and a scheduled rotation resets all three. It isn't that the cipher wears out, and it isn't a response to a known problem. Today also showed that both ends have to rotate together, or the link stops working until they match.",
+            reviewHint: 'Think about what grows the longer one key stays in service.',
             pointPenalty: 5,
             documentSection: 'Keys',
             documentLine:

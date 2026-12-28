@@ -368,6 +368,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The plan is what everything else depends on, and it's the one thing that can be wrong for the whole hour at once. The heater goes on before the sleet, not the rain. The hop set is saved for a called denial. The references are trusted until one lies. SAR-1 rises in about twenty minutes.",
+            reviewHint: 'Think about which decision every pass this hour depends on, before any single action.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -433,6 +434,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Two sites work as one network when the plan says which window belongs to which site. Galway has two contacts and the weather, and Shetland has one contact and clear sky. The adversary isn't part of the plan yet. The plan is geometry and weather, and it has to be right before anything else happens.",
+            reviewHint: 'Compare the elevation of SAR-2 from each site, and what each site already has to do.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -473,6 +475,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's an empty sky, not a fault. Thirty millimeters an hour shows on the ACU weather panel, and the rain ends before SAR-1 rises. Rain is weather, not a fault on the chain. The heater is for the sleet at 03:40, and the board doesn't nag about it.",
+            reviewHint: 'Check each Dashboard warning, and separate weather on the ACU panel from a fault on the chain.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -659,6 +662,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A known event gets its known answer and no more of the commander's attention than that. It's one of four things happening tonight, and it's the one the plan already answers. The collect is being delivered, the incident report gets a line, and the console is free for the problems that don't have an answer yet.",
+            reviewHint: "Compare the carrier's frequency, pattern and bearing with what you already did about it on the 14th.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -724,6 +728,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Two receivers have two skies, and one of them is being lied to. It's the same signature as the 19th with the sites swapped, and tonight the cross-check is read from Galway. Take Shetland to holdover and fly SAR-2 on the oscillator, and Galway keeps GNSS because Galway is honest.",
+            reviewHint: 'Compare the delta-T on both stations: what does a normal reading at one tell you about the other?',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -845,6 +850,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A log line gives times, sites, what happened, what was done and what was delivered. The first half hour is written before the half that matters most, because a commander who writes as they go is the one who can hand over.',
+            reviewHint: 'Look for a log line with times, sites, actions and what was delivered so far.',
             pointPenalty: 5,
             documentSection: 'Incident Log',
             documentLine:
@@ -894,6 +900,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Ice that has formed takes minutes to melt, and the pass won't wait, so the heater goes on before the sleet. The log now shows it on at {{at:cond:protect-the-feed.1|03:36}}, against sleet from 03:40. Switching it on at 03:00 would have been harmless, but the log wouldn't show that you knew when the sleet was coming.",
+            reviewHint: 'Check what kind of precipitation causes trouble on a feed, and when the brief expects it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1182,6 +1189,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A log line gives times, what came back, what was done and what was delivered, the same as every night since the 13th. "Defeated" is a mood, "no customer impact" hides the denial, and "delayed by interference" hides the NAK reason. "Three contacts delivered" is the sentence the board reads.',
+            reviewHint: 'Look for the line that states times, results and actions, without opinions or missing causes.',
             pointPenalty: 5,
             documentSection: 'Incident Log',
             documentLine:
@@ -1204,6 +1212,7 @@ export const natsEuScenario24Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A handover lists what's still true and what's staged for it. Two weeks ago every one of these would have been a first. Tonight they were all procedure, done in the order the network needed, with a storm on top. That's the campaign.",
+            reviewHint: 'Think about what the day shift needs: what is still unsettled and what has been used up.',
             pointPenalty: 5,
             documentSection: 'Handover',
             documentLine:

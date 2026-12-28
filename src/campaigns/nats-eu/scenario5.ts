@@ -176,6 +176,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The limit is the pedestal, not the spectrum: one antenna can only point at one satellite at a time. Overlapping windows therefore have to go to different sites.',
+            reviewHint: 'Think about what one pedestal can physically do when two passes happen together.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -220,6 +221,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The no-carrier warning means the antenna is looking at empty sky, not that anything broke, and it clears once a signal is acquired. A fully clear board would be wrong because that warning is showing. Shetland is next, and nobody has swept it from this console yet.',
+            reviewHint: 'Open the GW-01 dashboard and read each line, then ask whether it reports a hardware problem.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -329,6 +331,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Required means required: every contact at or above the threshold has to be given a site before the plan validates. Only a priority 3 contact could be dropped, and there are none today.',
+            reviewHint: "Compare the contact's priority with the lowest priority the plan requires.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -368,6 +371,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Each site has one antenna, so one site alone would have dropped one contact from each overlapping pair. With two sites all four get worked, which is capacity and not just redundancy. Each contact is still worked by one site on its own, so nothing combines and no pass gets longer. The plan is published, and since Fiona is at the pedestal, the first Shetland window is yours to fly from here.',
+            reviewHint: 'Count the contacts one antenna could work, then count what two antennas work.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -459,6 +463,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Where you stand decides the pass. The ground track runs south, west of Ireland, so Shetland, being further north, sees the bird cross its horizon first, and being further from the track, never sees it climb as high. The orbit is tilted 97 degrees to the equator, which takes the bird nearly pole to pole, so a site at 60 degrees north sees more of its orbits than one at 53. The SAR-2 pass at 14:19 goes 86 degrees overhead here and only 25 over Galway.',
+            reviewHint: 'Think about where each site sits relative to the ground track of this orbit.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -621,6 +626,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The hardware and the bird are the same, so only the geometry differs. Path loss grows with 20 log of the range, and 20 log(860 / 761) is 1.1 dB, which is about the gap you see. The remote console link carries the display and the controls, not the radio signal, so it can't change C/N. Any dB between two sites that range and elevation don't explain is a fault to chase.",
+            reviewHint: 'Hardware and satellite match. Ask what still differs between the sites, then put a number on it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -752,6 +758,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An overhead pass is the closest the bird ever gets, so path loss drops by 20 log(828 / 393), about 6.5 dB, and the signal crosses the least atmosphere. The 1 dB answers don't fit, because that figure belongs to the SAR-1 ranges, not these. The question ignores pointing because the pedestal struggles to keep up near 86 degrees, as Fiona warned.",
+            reviewHint: 'Compare the slant ranges for this SAR-2 pass with 20 log, and think about the air on each path.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -790,6 +797,7 @@ export const natsEuScenario5Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The log should say which site flew each contact, who flew it and what it measured. The first remote pass becomes the baseline that every later remote pass is compared against, which is why the number matters. The plan status and the satellite ids don't tell the next planner how a pass went, and a ranking would wrongly suggest Shetland wasn't needed, when the plan needed both sites.",
+            reviewHint: 'Think about what the next planner needs to compare a later remote pass with this one.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:

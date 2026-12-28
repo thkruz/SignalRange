@@ -147,6 +147,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's right. You can chase downlink Doppler with automatic frequency control, but the spacecraft can't pull your uplink back onto frequency, so you need to predict the uplink shift and pre-compensate for it. You've got about eighteen minutes before the window.",
+            reviewHint: 'Think about whether the spacecraft can correct an uplink the way your receiver corrects a downlink.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -217,6 +218,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "With a low-side BUC, RF = IF + LO, so the IF is 14005 minus 12600, which is 1405 MHz. The receive LNB is high-side and inverts the spectrum, but the transmit BUC is low-side and doesn't. If you're five megahertz off, the spacecraft never hears you.",
+            reviewHint: 'Check whether the BUC LO is low-side or high-side, then solve for IF.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -257,6 +259,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The window opens thirty seconds after AOS and closes at 14:10:00, which is T+18:40 to T+25:00 on the TT&C console. Outside it, the spacecraft receiver is off the beam or below the mask, and the console reports NAK, a negative acknowledgement, with the detail "out of window".',
+            reviewHint: 'Compare the command window on the TT&C console with the pass times on the Pass Schedule tab.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -334,6 +337,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "On the way up, drive comes before the amplifier, and on the way down the amplifier goes before the drive. An HPA enabled on an empty BUC amplifies its own noise floor into the feed. There's no interlock to stop you, so the order is your job.",
+            reviewHint: 'Think about what an amplifier does when it is switched on with no signal at its input.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -465,6 +469,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The command went out twenty seconds before the window opened, so the spacecraft rejected it as out of window. The console's Detail column tells you why a command was refused, which makes a NAK information rather than a failure. The right move is to wait for the window and send again.",
+            reviewHint: 'Compare the time the command went out with the time the command window opens.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -527,6 +532,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An ACK is the spacecraft talking back, which means it heard the right frequency in the right window and accepted the command. It doesn't prove the playback has finished, that the recorder is empty or that the HPA reached full power. What the recorder does afterwards is for Rotterdam to read in telemetry, not for you.",
+            reviewHint: 'An ACK is a reply from the spacecraft. Ask what it must have done to send one, and no more.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -569,6 +575,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's right, and it's the mirror of bringing the chain up: drive comes before the amplifier on the way up, and the amplifier goes before the drive on the way down. If you stop the carrier first, the HPA is left running on noise. That's why the amplifier always goes first.",
+            reviewHint: 'Think about the order you used to bring the chain up, and what each stage feeds.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -642,6 +649,7 @@ export const natsEuScenario3Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The entry has to say what went up, what came back, and that the amplifier is off, because the next operator reads this line before touching the chain. The other entries each get one of those wrong: they record a rejected command, leave the chain radiating, or put the shutdown order backwards.',
+            reviewHint: 'The next operator needs to know what went up, what came back and how the chain was left.',
             pointPenalty: 5,
             documentSection: 'Uplinks',
             documentLine:

@@ -210,6 +210,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Rain attenuation rises steeply with frequency: a tenth of a dB at 4 GHz becomes whole decibels at 12 GHz, and a low pass drags the beam through more of the rain. That's about 6 dB here, and the rain also warms the sky, which raises the noise by about 4 dB more. Together that takes 10 dB off a link that only peaks near 9 dB, when the demodulator needs about 4 dB to lock, so the collect can't close from Galway. The collect is twelve minutes away and the shift clock starts now.",
+            reviewHint: 'Think about how rain loss grows with frequency and low elevation, and what rain does to sky noise.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -254,6 +255,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The heater is the answer to the sleet behind the front, not to the rain in it. Rain is a loss along the whole slant path, so the only fixes are to reallocate the pass or ride it out on margin. Ice sits on the feed, so the heater fixes that, but only if you turn it on early. Telling which of the two you're looking at is most of this shift.",
+            reviewHint: 'Compare where the heater sits with where the rain takes signal away.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -339,6 +341,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "This one isn't a judgment call, because the rain has already decided the P1 collect. The 11:45 window is behind the front, on better geometry, so you can decide it later on measured margin. Reallocate what the weather has decided, and keep the decisions it has left you.",
+            reviewHint: 'Compare the elevation and weather at each site for each of the two windows.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -532,6 +535,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Erik bought a collect, not a dish, so he needs to hear that it's captured and where it came from, not the rain rate or the decibels. Those numbers go in the weather log for the people who read numbers.",
+            reviewHint: 'Think about what Erik actually asked for, and which details matter to him rather than to the log.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -593,6 +597,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The pointing is fine, because the pedestal is tracking cleanly, so the loss is rain. The clear-sky C/N for this geometry was only about 9 dB to begin with, and the demodulator needs about 4 dB to lock, and the slant path through the cell is 7.7 km. In ITU-R P.838, specific attenuation goes as k times the rain rate to the power alpha, and at 12 GHz k is a hundred times what it was at 4 GHz. A low pass makes it worse twice, with a longer path through the rain and less clear-sky margin to spend.',
+            reviewHint: 'The pedestal is tracking cleanly, so ask what else changed along the path to the satellite.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -630,6 +635,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The log has to show that the collect moved before AOS rather than after a failed attempt, and that Galway faded in 30 mm/h at 19 degrees. That Galway measurement is the evidence the reallocation rule stands on next time, because a decision without its number is only an opinion.',
+            reviewHint: 'Think about what a later operator needs to justify the same decision: timing, site and measurements.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -674,6 +680,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Ice builds with a 12 minute time constant and melts at 1 dB per minute. With the heater never on, the pass would carry about 8.6 dB of ice at culmination and have no lock. You need to decide on the heater before the loss, because by the time the fade shows, the pass is already gone.',
+            reviewHint: 'Think about what the heater does to sleet as it arrives, and what builds up if it stays off.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -721,6 +728,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'With the heater on, the feed carries no ice, so the pass keeps its clear-sky 12 dB, which is 4 dB over the delivery standard. Handing every window to Shetland would throw away capacity you still have, although if the heater had stayed off the answer would flip. The rain decided the P1 collect, but the P2 window is yours to decide, and the deciding number is the feed loss on the ACU, not the weather outside the window.',
+            reviewHint: 'Compare the clear-sky margin with the delivery standard, given the state of the feed.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -833,6 +841,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "With the heater off, this pass would have been lost to the ice, so the ride-out was the right call on the margin you measured, not on the forecast. Zero feed loss is the heater's result, not proof that it wasn't needed. A pass that went well is only evidence if the log records the decision and what it avoided.",
+            reviewHint: 'Record what you measured and what the pass would have faced without your earlier action.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -869,6 +878,7 @@ export const natsEuScenario14Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The rule has three parts for three different losses: ice, which you prevent by heating before the first fade; rain, which you route around by reallocating before AOS; and margin, which you measure instead of guessing from the forecast. Heating at the first fade is too late, and the forecast alone is only a guess.',
+            reviewHint: 'Think about the right timing for ice and for rain, and what margin decisions should rest on.',
             pointPenalty: 5,
             documentSection: 'Standing Rule',
             documentLine:

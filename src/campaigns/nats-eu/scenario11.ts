@@ -222,6 +222,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A LEO bird moves about 7.5 km every second, so 20 s along-track is about 150 km. At 700 km range that's many times the 0.45 degree beam, so program-track on the injection set would point at empty sky. Being inside the pass window doesn't help, because the antenna has to point at her, and step-track can only take over once she's already inside the beam. Either the elements get better before AOS or the search gets wider. The LEOP clock starts now.",
+            reviewHint: 'Turn the 20 s timing error into distance along the orbit, then compare that with how narrow the beam is.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -266,6 +267,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The AGC no-carrier warning is what an empty sky looks like before AOS, so it isn't a fault. On a new spacecraft every anomaly gets blamed on the bird first, and a board you read at the start is how you prove it wasn't the station.",
+            reviewHint: 'Think about what each receiver warning means before a satellite has even risen over the station.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -312,6 +314,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The reference has to be on record before the measurement counts, even on a receive-only pass, because every frequency you read depends on it. A beacon 20 kHz off frequency on a new bird is either her transmitter or your LNB's local oscillator. With the GPSDO locked and logged, it's her transmitter, and Rotterdam can act on that. Without the log line, nobody can say.",
+            reviewHint: 'Think about which part of the station every frequency reading depends on, even with nothing going up.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -352,6 +355,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "SAR-3 has her own frequency plan, and 11711 MHz and 1414 MHz belong to SAR-1. The uplink stays cold because no command goes up before the state of health is confirmed. The refined set hasn't been loaded yet, so the log has to call the injection set provisional, and the GPSDO has to be locked, not in holdover.",
+            reviewHint: "Check each item against this spacecraft's own frequency plan and the flight rules on the LEOP card.",
             pointPenalty: 5,
             documentSection: 'Readiness',
             documentLine:
@@ -401,6 +405,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Span decides what you can see, and the resolution bandwidth (RBW) decides how clearly you see it. A 60 MHz span centered on 1414 MHz runs from about 1384 to 1444 MHz, so 1315 isn't even on the screen. At 2 MHz across 1315 the whole Doppler walk fits, and the tone stands clear of the noise floor. A first acquisition is a search, so the span has to be wide enough for the uncertainty.",
+            reviewHint: 'Work out which frequencies a wide span around the current center actually puts on the screen.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -453,6 +458,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Cold is a defined state, not an absence: the modem is off air, the BUC is muted and the HPA output is disabled. Every element stays powered and on the reference, so nothing needs a warm-up later, but nothing can radiate if someone leans on a switch. Enabling the HPA would leave one switch between the chain and a transmission.',
+            reviewHint: 'Think about which state keeps the chain ready for later while nothing can radiate by accident today.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -501,6 +507,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An element set is only as good as the observations it was fitted to. The injection set is a fit to none: it's the launch provider's account of what the rocket did. Along-track error grows with age on both sets, which is why the refined set gets replaced again after this pass.",
+            reviewHint: 'Ask what each element set was actually fitted to before you compare how old they are.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -541,6 +548,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The refined pass starts about thirty seconds later and peaks over a degree higher than the injection estimate said. She rises in the south-east and sets in the north, so the azimuths can't be swapped. The 25.1 degree peak belongs to the 09:48 pass, which is SAR-1, and she isn't on the card.",
+            reviewHint: 'Check every number against the refined set on the Pass Schedule tab, not the estimate or a later pass.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -617,6 +625,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The LNB subtracts the received frequency from its local oscillator, so IF = LO - RF. An approaching bird raises the RF, which lowers the IF, so her tone starts below 1315. As she climbs, the shift shrinks and the tone rises through 1315 at culmination, then keeps rising as she recedes. A tone on the wrong side, sliding the wrong way, isn't your bird.",
+            reviewHint: 'Work out how the LNB local oscillator turns a rising downlink frequency into an IF on the analyzer.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -655,6 +664,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A tone on the analyzer alone could be a sidelobe, a weaker response off the edge of the beam. Lock means pointing, elements and transmitter all agree at once, and that's what \"acquired\" means. Rotterdam logs the lock time, because it's the first timestamp in the spacecraft's commercial life.",
+            reviewHint: 'Think about which receiver reports the lock and where the antenna has to point for it to happen.',
             pointPenalty: 5,
             documentSection: 'State of Health',
             documentLine: 'SOH 1: ACU beacon lock on 11785 MHz under program-track on the refined set; pointing, elements and transmitter agree.',
@@ -706,6 +716,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Rotterdam compares every later pass with today\'s number, so the first measurement on a new spacecraft is the one every trend starts from. A beacon 10 dB low in C/N with the right Doppler points to a sick transmitter on a good orbit, and "present" can\'t show that. Write the elevation next to the number, because the C/N changes with range; the AGC (automatic gain control) holds the analyzer level nearly steady.',
+            reviewHint: 'Think about what Rotterdam can compare on later passes and what a number can reveal about the spacecraft.',
             pointPenalty: 5,
             documentSection: 'State of Health',
             documentLine:
@@ -741,6 +752,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A CW beacon on frequency with the right Doppler curve shows that the transmitter, the reference and the orbit are all as expected, so the call is no anomaly. Commanding the payload now would break the flight rules, and the video isn't decoded because the payload stays unpowered until commissioning. If the elements had been loaded after AOS, the call would need a qualifier, because the first minute of track would have been on a set you knew was stale.",
+            reviewHint: 'Match the call to what the evidence proves so far and to what the flight rules allow today.',
             pointPenalty: 5,
             documentSection: 'State of Health',
             documentLine: 'SOH 3: beacon acquired, orbit matches refined set, Doppler profile nominal, no anomaly. Recommend command checkout on Wednesday.',
@@ -799,6 +811,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Rotterdam fits a new solution to every pass, so the panel will read STALE again when it arrives. Along-track error grows with age on every set, which is why the refined set can't stay good for the rest of the day. Load whatever Rotterdam sends before AOS, every time.",
+            reviewHint: 'Think about what Rotterdam does with each pass, and what happens to any element set as it ages.',
             pointPenalty: 5,
             documentSection: 'Close-out',
             documentLine:
@@ -835,6 +848,7 @@ export const natsEuScenario11Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'On a new spacecraft every first is evidence. If a command fails before tracking and the state of health are on record, nobody can say whether the bird, the link or the station was the cause. The muted BUC was the flight rule being followed, not a limit of the chain. Commissioning comes later, on Wednesday.',
+            reviewHint: 'Think about what nobody could prove if the first command failed before the spacecraft was checked.',
             pointPenalty: 5,
           },
           mustMaintain: false,

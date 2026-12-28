@@ -15,7 +15,12 @@ const field = frontlineScenarios.filter(
 it('covers the 14 field missions with questions', () => {
   expect(field).toHaveLength(14);
 });
-const finishedMissions = [...vermont, ...field];
+const galway = SCENARIOS.filter((mission) => /^nats-eu-scenario\d+$/u.test(mission.id));
+
+it('covers all 28 Galway and Shetland missions', () => {
+  expect(galway).toHaveLength(28);
+});
+const finishedMissions = [...vermont, ...galway, ...field];
 for (const mission of finishedMissions) {
   it(`gives a short, non-revealing hint for each question in ${mission.id}`, () => {
     const questions = mission.objectives.flatMap((objective) => objective.conditions).filter((row) => row.type === 'status-check' && row.params?.options);

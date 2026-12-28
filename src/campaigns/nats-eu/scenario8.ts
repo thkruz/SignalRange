@@ -233,6 +233,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'None of the three needs the spacecraft: the plan and the budget are worked out on the ground, and the key rotation is initiated and confirmed at your console. The command window is under seven minutes long, so none of it should go on preparation. You have about fifteen minutes to AOS, and the shift clock starts now.',
+            reviewHint: 'For each task, ask whether it needs anything sent from or heard by the spacecraft.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -284,6 +285,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The plan only requires contacts of priority 2 and above, so dropping a priority 3 contact keeps it valid. The Shetland overhead overlaps the Galway pass in time, and with Fiona off shift you're the only operator for both sites. Galway's 73 degree pass is priority 1, so that's the one to fly.",
+            reviewHint: 'Check the priority of the Shetland pass against what the plan requires.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -344,6 +346,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Free-space path loss depends only on range and frequency, and the frequency hasn't changed, so the whole 2.3 dB comes from the shorter range. A colder LNB or less absorption would change other lines of the budget, not the path loss. The card predicts 13.8 dB, and it's wrong if your measured C/N is more than a decibel away from that.",
+            reviewHint: 'The frequency has not changed. Think about what else free-space path loss depends on.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -564,6 +567,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The entry covers the four things the day shift inherits from this contact: the key state, the link result, the command result and the chain state. The day shift commands on the key you rotated and schedules against the link result you committed, so each one has to be recorded as it actually happened. The plan-and-budget entry is all true, but it records the prediction instead of the measured margin and says nothing about the key.',
+            reviewHint: 'Think about what the day shift inherits, and record what was measured, not what was planned.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -659,6 +663,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Holdover is what a GPSDO is for: GNSS disciplines the oscillator, and when GNSS goes away it coasts on the last correction, which keeps it within microseconds over the few minutes a pass takes. With the switch up and zero satellites, this is an outage rather than an operator error or a dead oscillator, and cycling the switch can't bring back a signal that isn't arriving. A few minutes of holdover costs a few hertz at Ku, so leave the switch alone, fly the pass, and confirm the re-lock when GNSS returns.",
+            reviewHint: 'Read each indicator on the GPS Timing panel, then ask what a GPSDO does when its input goes away.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -739,6 +744,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The number is what the geometry predicts: about 6.5 dB of the gap is extra range, and the low elevation adds a little more loss through the atmosphere. A few hertz of holdover drift is far too small to cost the demodulator several dB. A low pass is worth working for what it can give, which is a clean lock and state-of-health frames, and a site is underperforming only when its number is worse than its geometry predicts.',
+            reviewHint: 'Work out what this pass geometry predicts before you blame the station.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -785,6 +791,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The day shift needs to know that the outage was real and that the site recovered by itself. A fault that cleared is still a fault, and the day shift has to decide whether a GNSS outage in the Shetland wind is weather or a failing antenna. They can't make that decision without the record, and a log that said nothing happened would hide it.",
+            reviewHint: 'Think about what the day shift needs to decide about an event that has already cleared.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -838,6 +845,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "There are two keys on two schedules, and the one you didn't rotate is the one that moved on schedule. Your rotation was of the command key, which is a different key and still reads Valid, so it can't have caused this. A mismatch means the two ends of the link are using different traffic keys, and the fix is on the payload panel, not the TT&C console.",
+            reviewHint: 'Check which key reads Mismatch and which you rotated, then ask who else changes keys.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -963,6 +971,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A keyhole happens close to the zenith, where the azimuth rate climbs without limit as the elevation approaches 90 degrees. At 73 degrees the rate is still only a few degrees a second, well inside what the pedestal can do, so tracking continues. Passes that go almost straight overhead are a different problem, and a different shift.',
+            reviewHint: 'Compare this peak elevation with the zenith, and think about how fast the pedestal must turn.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1001,6 +1010,7 @@ export const natsEuScenario8Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The next operator inherits all of it, not only the pass results: the plan they work to, the state of both keys, the outage that might be a failing antenna, and the condition of both sites. That's the difference between a log and a handover. You're now qualified for NATS Europe LEO operations, and the network is yours to run.",
+            reviewHint: 'List what the next operator will rely on, not only what the passes produced.',
             pointPenalty: 5,
             documentSection: 'Handover',
             documentLine:

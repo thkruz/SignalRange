@@ -737,6 +737,11 @@
   text-decoration-color: #ff9f1a;
 }
 
+/* The dark title is for the orange block, which is gone here */
+.mc-minimal-hud .campaign-ham-sdr #draggable-html-box-checklist .objectives-checklist .objective-item.active strong {
+  color: #f4f6f8;
+}
+
 .mc-minimal-hud #draggable-html-box-checklist .objectives-checklist .objective-item.failed strong {
   text-decoration-color: #dc3545;
 }

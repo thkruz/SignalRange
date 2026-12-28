@@ -98,6 +98,7 @@ describe('S4 I Can Hear Them solve', () => {
     h.advance(10);
     const heard = h.m.heardOn('ht').map((x) => x.text);
     expect(heard.some((x) => x.includes('K0XQW'))).toBe(true);
+    expect(heard).not.toContain('(courtesy tone)');
     expect(heard.some((x) => x.includes('N0CLB') && x.includes('K0XQW'))).toBe(true);
     const again = harness(config());
     again.m.restoreState(JSON.parse(JSON.stringify(h.m.getState())));

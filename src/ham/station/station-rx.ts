@@ -242,7 +242,8 @@ export function evaluateReceivers(core: StationCore, dtS: number, lastLogged: Ma
       if (r.audible && r.intelligibility > 0) {
         core.ops.notePlayerHeard(em.id, r.intelligibility);
         const text = em.payload.text;
-        if (text && d.kind !== 'sdr') {
+        // A bare carrier says nothing: the courtesy tone after every relay would push the speech off the list
+        if (text && em.payload.kind !== 'carrier' && d.kind !== 'sdr') {
           core.noteHeard({
             deviceId: d.id,
             emissionId: em.id,

@@ -696,16 +696,16 @@ export const natsEuScenario11Data: ScenarioData = {
           description: 'Level Recorded',
           params: {
             character: Character.SYSTEM,
-            question: 'Rotterdam wants the beacon level as a number, not just "present". Why?',
+            question: 'Rotterdam wants the beacon level and C/N as numbers, not just "present". Why?',
             options: [
-              "A level against the prediction is the transmitter's health: 10 dB low with the right Doppler is a sick transmitter on a good orbit",
+              "A number against the prediction tests the transmitter's health: C/N 10 dB low with the right Doppler is a sick transmitter on a good orbit",
               'A level against the contract is the billing basis: the customer pays for a pass that met the committed margin, not one merely present',
               'A level against the noise floor sets the ACU search bandwidth: the next pass is searched only as wide as the tone needs to stand clear',
               'A level with a marker is what the analyzer can record: without a number the trace cannot be saved, and a saved trace is what the log needs',
             ],
             correctIndex: 0,
             explanation:
-              'Rotterdam compares every later pass with today\'s number, so the first measurement on a new spacecraft is the one every trend starts from. A level 10 dB low with the right Doppler points to a sick transmitter on a good orbit, and "present" can\'t show that. Write the elevation next to the number, because the level changes with range.',
+              'Rotterdam compares every later pass with today\'s number, so the first measurement on a new spacecraft is the one every trend starts from. A beacon 10 dB low in C/N with the right Doppler points to a sick transmitter on a good orbit, and "present" can\'t show that. Write the elevation next to the number, because the C/N changes with range; the AGC (automatic gain control) holds the analyzer level nearly steady.',
             pointPenalty: 5,
             documentSection: 'State of Health',
             documentLine:
@@ -733,7 +733,7 @@ export const natsEuScenario11Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The beacon is present and on level, the antenna is tracking, and the Doppler profile matches the refined set. What is the SOH call?',
             options: [
-              'Spacecraft transmitting on the expected frequency and orbit; no anomaly; recommend proceeding to command checkout next pass.',
+              'Spacecraft transmitting on the expected frequency and orbit; no anomaly; recommend proceeding to command checkout on Wednesday.',
               'Spacecraft transmitting on the expected frequency and orbit; healthy; recommend commanding the payload on now while the link is up.',
               'Spacecraft transmitting but the video not decoded; inconclusive; recommend holding commissioning until the imagery is seen.',
               'Spacecraft transmitting on the expected frequency and orbit; healthy; recommend Shetland repeat the acquisition before commissioning.',
@@ -743,7 +743,7 @@ export const natsEuScenario11Data: ScenarioData = {
               "A CW beacon on frequency with the right Doppler curve shows that the transmitter, the reference and the orbit are all as expected, so the call is no anomaly. Commanding the payload now would break the flight rules, and the video isn't decoded because the payload stays unpowered until commissioning. If the elements had been loaded after AOS, the call would need a qualifier, because the first minute of track would have been on a set you knew was stale.",
             pointPenalty: 5,
             documentSection: 'State of Health',
-            documentLine: 'SOH 3: beacon acquired, orbit matches refined set, Doppler profile nominal, no anomaly. Recommend command checkout next pass.',
+            documentLine: 'SOH 3: beacon acquired, orbit matches refined set, Doppler profile nominal, no anomaly. Recommend command checkout on Wednesday.',
           },
           mustMaintain: false,
         },
@@ -862,7 +862,7 @@ export const natsEuScenario11Data: ScenarioData = {
       'test-readiness': {
         text: `
         <p>
-          Readiness review noted, thank you, Galway. That was a satellite this station had never seen, and it's clean. The refined set from the first ranging arc is arriving on your console, and the injection numbers had her thirty seconds out, which is a lot on a 0.45 degree beam. You'll load the refined set a little later in the checklist, and it has to be in before AOS.
+          Readiness review noted, thank you, Galway. That was a satellite this station had never seen, and it's clean. The refined set from the first ranging arc is on your console, and the injection numbers had her thirty seconds out, which is a lot on a 0.45 degree beam. You'll load the refined set a little later in the checklist, and it has to be in before AOS.
         </p>
         `,
         character: Character.ANNEKE_VISSER,

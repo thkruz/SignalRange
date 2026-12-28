@@ -153,7 +153,7 @@ export const s07Station: HamStationConfig = {
     'verify-transmit-load': [
       'A repair is proved by the test that failed before. Transmit at the same power as when the radio reset.',
       'With PTT held, measure DCV at the radio end again. Compare it with your first reading there.',
-      'Then unplug the dummy load, connect the antenna feed line, and call Riley on 146.550 MHz.',
+      'Then switch the radio off, unplug the dummy load, connect the antenna feed line, switch it on, and call Riley on 146.550 MHz.',
     ],
     'estimate-endurance': [
       'Open the endurance worksheet in the Logbook, under Worksheets.',

@@ -92,7 +92,7 @@ export const hamTechS09Data: ScenarioData = {
         nice: ['K0812'],
         title: 'Compare the Digital Networks',
         description:
-          'Use the reference page to tell position reports, linked voice, Winlink email and mesh networks apart, and answer the two questions about acknowledgments and privileges.',
+          'Open the networks worksheet in the Logbook, under Worksheets. The Digital networks card in Reference cards describes each one. Tell the networks apart and answer the worksheet questions about acknowledgments and privileges.',
         points: 15,
         conditions: [worksheetCorrect('s09-networks', 'Networks compared'), quiz('S09-Q7'), quiz('S09-Q8')],
       },

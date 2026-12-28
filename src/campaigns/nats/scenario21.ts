@@ -332,7 +332,7 @@ export const scenario21Data: ScenarioData = {
       nice: ['K0926', 'S0648'],
       title: 'Characterize the Duty Cycle',
       description:
-        'Stay on the 40 MHz view and watch one full on/off cycle of the shelf on the top edge of the carrier. Time it (the HUD clock is enough), then interpret what you measured.',
+        'Stay on the 40 MHz view and watch one full on/off cycle of the shelf (the raised, flat patch of noise) on the top edge of the carrier. Time it (the HUD clock is enough), then interpret what you measured.',
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['open-spectrum'],
       // 150 s hold + time to answer (nats-r4-s21-F2: the hold must fit the countdown)
@@ -662,7 +662,7 @@ export const scenario21Data: ScenarioData = {
             reviewHint: 'Read lock and C/N during the noisy part of the cycle and compare with the earlier baseline.',
             correctIndex: 0,
             explanation:
-              'The notch takes most of the interferer out, so the lock margin goes from about 1.5 dB to about 5 dB during the bursts. The Degraded margin warning raises when Es/N0 is less than 1.0 dB over the lock threshold and clears again at 1.5 dB over it. The notched 8 MHz slice costs the carrier about a dB, which is why the off periods read about 12 dB instead of the clean 13. The customer stays up with margin to spare.',
+              'The notch takes most of the interferer out, so the lock margin goes from about 1.5 dB to about 5 dB during the bursts. The Degraded margin warning comes on when the signal quality (Es/N0) is less than 1.0 dB above the lock threshold and clears again at 1.5 dB above it. The notched 8 MHz slice costs the carrier about a dB, which is why the off periods read about 12 dB instead of the clean 13. The customer stays up with margin to spare.',
             pointPenalty: 5,
           },
           mustMaintain: false,

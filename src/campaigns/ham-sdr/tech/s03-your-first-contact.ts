@@ -50,7 +50,10 @@ export const contactPractice: ScenarioData = {
   description:
     '<p>Practice a longer exchange with Sam and correct distorted microphone audio. Riley has handed you a 5 W handheld. Confirm your privileges, check the battery and antenna, listen to the channel and then work a fictional club operator on simplex.</p><p>The call signs in this session are fictional training stations. Completing the session earns an in-game badge, not a license.</p>',
   equipment: ['5 W dual-band handheld', 'Battery pack', 'Supplied rubber-duck antenna', 'Privilege and contact reference cards'],
-  settings: techSettings(3, extendedStation),
+  settings: {
+    ...techSettings(3, extendedStation),
+    missionBriefUrl: 'https://docs.signalrange.space/campaign-3/followup-contact?content-only=true&dark=true',
+  },
   objectives: [
     briefObjective('Open the mission brief. It shows the privilege chart and the contact script.'),
     ...chain('review-mission-brief', [
@@ -101,7 +104,7 @@ export const contactPractice: ScenarioData = {
         nice: ['K0645', 'K0925'],
         title: 'Make the First Call',
         description:
-          'Once the channel is clear, key the radio, call W0SRC with your call sign, and release the key. Then listen for the answer. A call over another conversation is a collision and nobody will answer.',
+          'Once the channel is clear, key the radio (press its talk button), call W0SRC with your call sign, and release the key. Then listen for the answer. A call over another conversation is a collision and nobody will answer.',
         points: 15,
         conditions: [listenedBeforeFirstCall(10, 'Called on a clear channel after listening first'), heard('sam', 0.5, { deviceId: 'ht' }, 'W0SRC answers your call')],
       },
@@ -110,7 +113,7 @@ export const contactPractice: ScenarioData = {
         nice: ['T1567', 'S0610'],
         title: 'Exchange a Signal Report',
         description:
-          'Send your name, your location and a signal report one at a time, releasing the key between transmissions. Wait for Sam to answer each one. If Sam says your audio is distorted, lower the microphone gain to between 4 and 6 and send again until he says it is clean.',
+          'Send your name, your location and a signal report (how well you hear them) one at a time, releasing the key between transmissions. Wait for Sam to answer each one. If Sam says your audio is distorted, lower the microphone gain to between 4 and 6 and send again until he says it is clean.',
         points: 15,
         conditions: [
           contactItems('sam', ['name', 'location', 'report', 'mic-adjusted'], 'Name, location and report exchanged, audio clean'),

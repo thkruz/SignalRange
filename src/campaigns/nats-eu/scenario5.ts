@@ -632,10 +632,10 @@ export const natsEuScenario5Data: ScenarioData = {
       nice: ['S0421', 'K0773', 'T1567'],
       title: 'Hand Back and Retune Galway',
       description:
-        'Shetland sets at 14:08, and then Fiona takes her console back. Select GW-01, retune modem 1 to the 1370 MHz SAR-2 carrier, put the analyzer on its 1397 MHz beacon and point the tracker at azimuth 130, elevation 5 degrees, where SAR-2 comes up. SAR-2 clears the mask at 14:18.',
+        'Shetland sets at 14:08, and then Fiona takes her console back. Charlie has SAR-1 on Galway until 14:10, so leave the GW-01 receiver and antenna alone until then. Then select GW-01, retune modem 1 to the 1370 MHz SAR-2 carrier, put the analyzer on its 1397 MHz beacon and point the tracker at azimuth 130, elevation 5 degrees, where SAR-2 comes up. SAR-2 clears the mask at 14:18.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['read-shetland-peak'],
-      timeLimitSeconds: 4 * 60,
+      timeLimitSeconds: 10 * 60,
       timerStartTrigger: 'on-activate',
       conditions: [
         {

@@ -441,7 +441,7 @@ export const natsEuScenario9Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              "M-SAR2-SH opens at 06:30 and M-SAR2-GW at 06:32. Both are priority 1, and Fiona is outside from 06:29. You're one operator with two sites, so how does the plan get flown?",
+              "M-SAR2-SH opens at 06:30 and M-SAR2-GW at 06:32. Both are priority 1, and Fiona is outside from 06:28. You're one operator with two sites, so how does the plan get flown?",
             options: [
               'Galway is armed on program-track and flies unattended; Shetland has no unattended sign-off yet, so you fly it from here',
               "Drop the Galway SAR-2 contact from the plan, because one operator can't fly both sites and Shetland is the one Fiona can't cover",
@@ -893,7 +893,7 @@ export const natsEuScenario9Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Assigned is only a plan, while locked with a good C/N number is a pass. Galway's window closes at 06:41, so the check has to happen before then, or the answer is only a guess.",
+              "Assigned is only a plan, while locked with a good C/N number is a pass. Galway's window closes at 06:41, so the check has to happen before then; be back by 06:39, while the signal is still strong, or the answer is only a guess.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -911,7 +911,7 @@ export const natsEuScenario9Data: ScenarioData = {
       nice: ['T0153', 'T0431', 'K0740'],
       title: 'Check the Unattended Pass',
       description:
-        'SAR-2 sets at Shetland at 06:39. Select GW-01 while SAR-2 is still above Galway, until 06:41, and check that the pedestal is program-track locked on it and the modem is locked with C/N above 6 dB on the way down.',
+        'SAR-2 sets at Shetland at 06:39. Select GW-01 by 06:39, while SAR-2 is still well up over Galway (it sets at 06:41), and check that the pedestal is program-track locked on it and the modem is locked with C/N above 6 dB on the way down.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['decode-sar2-from-shetland'],
       conditions: [

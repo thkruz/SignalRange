@@ -277,7 +277,7 @@ export const hamSdrO06Data: ScenarioData = {
         id: 'read-the-start',
         nice: ['K0925'],
         title: 'Read the Start',
-        description: `Tune to 144.290 MHz in ${SIGNALBENCH_NAME} and note how far the beacon is above the noise. Then work out how long one arm should be.`,
+        description: `Tune to 144.290 MHz in ${SIGNALBENCH_NAME} and note how far the beacon is above the noise. Then work out how long one arm should be. The arm length worksheet in the Logbook gives the rule.`,
         points: 15,
         conditions: [
           locatedAt(
@@ -327,7 +327,7 @@ export const hamSdrO06Data: ScenarioData = {
         nice: ['K0773'],
         title: 'Listen to the Net',
         description:
-          'Tune the repeater on the club net schedule. Match its antenna, then set squelch and follow the live caption. Listen only. Catch missed turns on the next pass.',
+          'Tune the repeater on the club net schedule. Match its antenna, then set squelch and follow the live caption for all nine turns, one each time a station speaks. Listen only. Catch missed turns on the next pass.',
         points: 10,
         conditions: [
           locatedAt(squelchSetOn('sdr', NET_MHZ, 'Set squelch so the net comes through'), `laptop > ${SIGNALBENCH_OPEN_LABEL}`),

@@ -530,7 +530,7 @@ export const natsEuScenario10Data: ScenarioData = {
       nice: ['T1567', 'K0773', 'S0675'],
       title: 'Task the Collect',
       description:
-        'Put the transmit modem on air first, because an HPA with no drive amplifies only noise. Then enable the HPA and check that the TX chain shows at least 0.5 W into the feed at 4 dB back-off. Then send SAR-TASK-URGENT, the tasking command, early in the pass: the imaging block needs lead time to arm before the satellite is over the box, and the command window closes at 15:43:43.',
+        'Put the transmit modem on air first, because an HPA with no drive amplifies only noise. The BUC is already unmuted. Then enable the HPA and check that the TX chain shows at least 0.5 W into the feed at 4 dB back-off. Then send SAR-TASK-URGENT, the tasking command, early in the pass: the imaging block needs lead time to arm before the satellite is over the box, and the command window closes at 15:43:43.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['acquire-low'],
       conditions: [
@@ -567,7 +567,7 @@ export const natsEuScenario10Data: ScenarioData = {
       nice: ['T0153', 'K0740'],
       title: 'Pull the Imagery With the Margin You Have',
       description:
-        'Lock the receive modem on the 1414 MHz imagery downlink and hold C/N above 6 dB for 30 seconds. Then commit the link in Link Analysis at max elevation (15:39:31), with at least 3 dB of margin over the 4.2 dB threshold. Commit earlier and the margin will not be there.',
+        "Lock the receive modem on the 1414 MHz imagery downlink and hold C/N above 6 dB for 30 seconds. Then commit the link in Link Analysis at max elevation (15:39:31), with at least 3 dB of margin over the 4.2 dB threshold. Commit earlier and the margin will not be there. The uplink may stay up: the SAR video is the satellite's own signal, not your carrier coming back.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['task-the-collect'],
       conditions: [
@@ -595,16 +595,16 @@ export const natsEuScenario10Data: ScenarioData = {
           description: 'Short Window Read',
           params: {
             character: Character.SYSTEM,
-            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about forty seconds, centered on 15:39:31. Why is the window so short?',
+            question: 'On the 28 degree passes, 8 dB held for four minutes. Today it lasts only about two minutes, centered on 15:39:31. Why is the window so short?',
             options: [
               'On a low pass the bird never gets close: range falls from 2000 km to 1040 km and climbs straight back, so C/N is a spike',
               'The Doppler rate is highest on a low pass: the modem loses lock as the shift crosses zero, so the window is only the crossing',
-              'The imaging block is short: the bird transmits the collect for only forty seconds, so the carrier is only there for that long',
+              'The imaging block is short: the bird transmits the collect for only two minutes, so the carrier is only there for that long',
               'The HPA at 4 dB back-off desensitizes the receiver: the uplink leaks into the LNB everywhere except at closest approach',
             ],
             correctIndex: 0,
             explanation:
-              "Elevation is range. Near the zenith a pass spends minutes within a few percent of its closest range, but at 18 degrees it's close for only seconds. So the margin the commit needs exists at culmination, the moment of max elevation, and nowhere else on the curve.",
+              "Elevation is range. Near the zenith a pass spends minutes within a few percent of its closest range, but at 18 degrees it's close for only a minute or two. So the margin the commit needs exists at culmination, the moment of max elevation, and nowhere else on the curve.",
             pointPenalty: 5,
           },
           mustMaintain: false,

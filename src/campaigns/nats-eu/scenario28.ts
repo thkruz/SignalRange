@@ -376,10 +376,10 @@ export const natsEuScenario28Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which entry closes the event?',
             options: [
-              '21:12 session, 21:14 new flow, 21:15 read burst; {{at:account:svc-vendor:disabled|21:38}} account disabled, logs kept, Group Security told',
-              'Vendor session cut, and nothing else needs logging because the vendor is to be asked about it on Monday morning',
-              'Vendor support session completed with no action needed, and the ticket number is to follow from them on Monday',
-              'Internet uplink pulled and the site left offline until Monday, with no entries flagged and no logs preserved',
+              '21:12 session, 21:14 new flow, 21:15 read burst; {{at:account:svc-vendor:disabled|21:38}} account disabled, logs kept, Group Security told; M&C baseline check before 23:50',
+              'Vendor session cut, and nothing else needs logging because the vendor is to be asked about it on Monday morning, so nothing is due tonight',
+              'Vendor support session completed with no action needed, and the ticket number is to follow from them on Monday, so no check is due tonight',
+              'Internet uplink pulled and the site left offline until Monday, with no entries flagged, no logs preserved and nobody told',
             ],
             correctIndex: 0,
             explanation:

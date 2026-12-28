@@ -291,7 +291,8 @@ export const hamSdrO04Data: ScenarioData = {
         id: 'move-the-antenna',
         nice: ['T1567', 'K0925'],
         title: 'Move the Antenna',
-        description: 'Move the antenna lead from the USB SDR to the wideband receiver. Then set its two gains so that 146.550 MHz stands clear of the noise, without overload.',
+        description:
+          'Move the antenna lead from the USB SDR to the wideband receiver. Then set its two gains so that 146.550 MHz stands clear of the noise, without overload. LNA is the first amplifier and VGA the last, so raise LNA first.',
         points: 25,
         conditions: [
           eventHappened(`connect:${O04_ANTENNA_CONNECTION}`, {}, 'Antenna on the wideband receiver'),
@@ -324,7 +325,7 @@ export const hamSdrO04Data: ScenarioData = {
         nice: ['K0925'],
         points: 15,
         description:
-          'Use What is where and Riley’s note to find weather radio, the trail crew on FRS channel 1 and the club repeater. Listen to the weather first. Store and scan the other two channels, then fill in the Listening log.',
+          'Use What is where and Riley’s note, both in Reference cards, to find weather radio, the trail crew on FRS channel 1 and the club repeater. Listen to the weather first, with squelch at 2. Store the other two channels, step through them with Next or Scan, then fill in the Listening log.',
         conditions: [
           locatedAt(heardChannel('wide', 162550000, 15000, 'Hear weather radio'), 'Laptop > SignalBench'),
           locatedAt(heardChannel('wide', 145210000, 15000, 'Hear the saved club repeater'), 'Laptop > Channels'),

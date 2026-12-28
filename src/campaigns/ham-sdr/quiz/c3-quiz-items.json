@@ -34,7 +34,7 @@
         "300 MHz to 3000 MHz"
       ],
       "correctIndex": 1,
-      "explanation": "VHF spans 30 to 300 MHz, so the 146.550 MHz training signal is in VHF. The name of a band describes its frequency range, not the receiver's tuning step.",
+      "explanation": "VHF spans 30 to 300 MHz, so the 146.550 MHz training signal is in VHF.",
       "figure": null
     },
     {
@@ -142,7 +142,7 @@
         "Between 50 and 125 kHz"
       ],
       "correctIndex": 2,
-      "explanation": "A typical VHF repeater FM voice signal occupies about 10 to 15 kHz. A narrow CW filter would cut away much of that signal rather than make the voice clearer.",
+      "explanation": "A typical VHF repeater FM voice signal occupies about 10 to 15 kHz. A very narrow filter, such as one for Morse code (CW), would cut away much of that signal rather than make the voice clearer.",
       "figure": null
     },
     {
@@ -1348,7 +1348,7 @@
         "All these choices are correct"
       ],
       "correctIndex": 3,
-      "explanation": "Resolving a neighbor's interfering device calls for cooperation and appropriate technical help. Accusations or unauthorized changes to someone else's equipment aren't a troubleshooting method.",
+      "explanation": "Do all three: check your own station, work with your neighbor, and politely explain the FCC rule.",
       "figure": null
     },
     {
@@ -1554,7 +1554,7 @@
         "All these choices are correct"
       ],
       "correctIndex": 3,
-      "explanation": "Packet transmissions can contain addressing, error-detection information and control/header information. The displayed message text is only part of the transmitted frame.",
+      "explanation": "Packet transmissions can contain addressing, error-detection information and control/header information. A damaged frame can be sent again (ARQ, automatic repeat request). The displayed message text is only part of the transmitted frame.",
       "figure": null
     },
     {
@@ -1590,7 +1590,7 @@
         "All these choices are correct"
       ],
       "correctIndex": 3,
-      "explanation": "APRS can carry multiple types of information, including position, weather and messages. It isn't limited to voice or to a single location coordinate.",
+      "explanation": "APRS can carry multiple types of information, including position, weather and messages. It isn't limited to location.",
       "figure": null
     },
     {

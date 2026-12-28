@@ -13,7 +13,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * A deep low crosses Ireland. Real Ku rain fade (phase 16, E5) sits on Galway
  * for the customer's priority-1 MERIDIAN-SAR-2 collect at 11:12: 30 mm/h on
  * a 19 degree pass is about 6 dB of path attenuation at 11.7 GHz plus about
- * 5 dB of sky-noise rise, a 10 dB C/N drop against 4.5 dB of margin, so the
+ * 4 dB of sky-noise rise, a 10 dB C/N drop against 4.5 dB of margin, so the
  * collect cannot close from GW-01 and is reallocated to SH-02, which has sky,
  * and flown FROM the Shetland console. Galway is armed anyway so the operator
  * can watch the fade eat the same pass live. Behind the rain the front turns
@@ -209,7 +209,7 @@ export const natsEuScenario14Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Rain attenuation rises steeply with frequency: a tenth of a dB at 4 GHz becomes whole decibels at 12 GHz, and a low pass drags the beam through more of the rain. That's about 6 dB here, and the rain also warms the sky, which raises the noise by about 5 dB more. Together that takes 10 dB off a link that only peaks near 9 dB, when the demodulator needs about 4 dB to lock, so the collect can't close from Galway. The collect is twelve minutes away and the shift clock starts now.",
+              "Rain attenuation rises steeply with frequency: a tenth of a dB at 4 GHz becomes whole decibels at 12 GHz, and a low pass drags the beam through more of the rain. That's about 6 dB here, and the rain also warms the sky, which raises the noise by about 4 dB more. Together that takes 10 dB off a link that only peaks near 9 dB, when the demodulator needs about 4 dB to lock, so the collect can't close from Galway. The collect is twelve minutes away and the shift clock starts now.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -299,7 +299,7 @@ export const natsEuScenario14Data: ScenarioData = {
       nice: ['K0721', 'K0689'],
       title: 'Reallocate the Collect',
       description:
-        "The priority-1 SAR-2 collect can't be worked from Galway in this rain. Assign the Shetland window to SH-02, assign the remaining windows, and keep the contact plan DECONFLICTED.",
+        "The priority-1 SAR-2 collect can't be worked from Galway in this rain. Assign the Shetland window to SH-02, assign the remaining windows, and keep the contact plan DECONFLICTED. SAR-2 rises at 11:10.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['galway-cold-chain'],
       timeLimitSeconds: 3 * 60,
@@ -585,7 +585,7 @@ export const natsEuScenario14Data: ScenarioData = {
             question:
               'At Galway, 19 degrees, 30 mm/h, the satellite Shetland is decoding at about 12.5 dB reads about -1 dB at the peak of the fade, with no lock, even though the pedestal is tracking cleanly. Where did the rest of the signal go?',
             options: [
-              'Rain: about 6 dB of attenuation along the slant path through the cell, plus a warmer sky raising the noise by about 5 dB',
+              'Rain: about 6 dB of attenuation along the slant path through the cell, plus a warmer sky raising the noise by about 4 dB',
               'Pointing: rain on the reflector defocuses the beam, and at 19 degrees the pedestal is chasing a low, fast target',
               'The LNB: water in the feed has raised its noise figure, and with the heater off the horn has been filling since 11:01',
               'Doppler: the demodulator lost the carrier in the rain, and at 19 degrees the range rate is near its highest of the pass',
@@ -633,7 +633,7 @@ export const natsEuScenario14Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
-              '11:10Z MERIDIAN-SAR-2 (NMW P1 collect): reallocated to SH-02 before AOS, decoded at 34 deg with margin. GW-01 window flown unattended for the record: 30 mm/h rain, 19 deg, C/N faded to about -1 dB, no lock at the peak (about 6 dB of rain attenuation plus about 5 dB of sky-noise rise). Customer informed: collect captured.',
+              '11:10Z MERIDIAN-SAR-2 (NMW P1 collect): reallocated to SH-02 before AOS, decoded at 34 deg with margin. GW-01 window flown unattended for the record: 30 mm/h rain, 19 deg, C/N faded to about -1 dB, no lock at the peak (about 6 dB of rain attenuation plus about 4 dB of sky-noise rise). Customer informed: collect captured.',
           },
           mustMaintain: false,
         },
@@ -664,16 +664,16 @@ export const natsEuScenario14Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              'The heater went on at {{at:cond:protect-the-feed.0|11:24}}, the sleet starts at 11:26 and the pass is at 11:45. What does the feed carry at culmination? And what would it carry if the heater had waited for the first fade?',
+              'The heater went on at {{at:cond:protect-the-feed.0|11:24}}, the sleet starts at 11:26 and the pass is at 11:45. What does the feed carry at culmination? And what would it carry if the heater had never gone on?',
             options: [
-              'On before the sleet: nothing accumulates, the pass sees ~12 dB. Off until the fade: about 8.6 dB of ice, melting at 1 dB a minute',
-              'The same either way: the heater clears ice in seconds, so the pass sees ~12 dB. Off until the fade: a minute of warm-up, then lock',
-              'On early: the feed runs hot and adds noise, so the pass sees under 12 dB. Off until the fade: ice shows, heater on, no loss',
-              'It does not matter: sleet does not stick to a Ku feed, so the pass sees ~12 dB. Off until the fade: the same ~12 dB, nothing to melt',
+              'On before the sleet: nothing accumulates, the pass sees ~12 dB. Never on: about 8.6 dB of ice at culmination',
+              'The same either way: the heater clears ice in seconds, so the pass sees ~12 dB. Never on: about the same, since the front clears it',
+              'On early: the feed runs hot and adds noise, so the pass sees under 12 dB. Never on: a little ice, then no loss at all',
+              'It does not matter: sleet does not stick to a Ku feed, so the pass sees ~12 dB. Never on: the same ~12 dB, nothing to melt',
             ],
             correctIndex: 0,
             explanation:
-              'Ice builds with a 12 minute time constant and melts at 1 dB per minute. With the heater off until 11:45, the pass would carry about 8.6 dB of ice at culmination and have no lock until it melted. You need to decide on the heater before the loss, because by the time the fade shows, the pass is already gone.',
+              'Ice builds with a 12 minute time constant and melts at 1 dB per minute. With the heater never on, the pass would carry about 8.6 dB of ice at culmination and have no lock. You need to decide on the heater before the loss, because by the time the fade shows, the pass is already gone.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -713,9 +713,9 @@ export const natsEuScenario14Data: ScenarioData = {
             question:
               'The rain gives way to sleet at 11:26, and your heater is on. The 30 degree SAR-1 pass has about 12 dB of clear-sky C/N against a delivery standard of 8. What is your call on the 11:45 pass?',
             options: [
-              'Keep it at Galway: with the heater on the feed carries no ice, and 3 dB of margin covers what is left of the front',
+              'Keep it at Galway: with the heater on the feed carries no ice, and 4 dB of margin covers what is left of the front',
               'Hand it to Shetland: 75 degrees there beats 30 degrees anywhere, and the extra elevation is margin you never have to measure',
-              'Hand it to Shetland: a site that faded out earlier cannot be trusted, and 3 dB of margin is not enough to bet a window on',
+              'Hand it to Shetland: a site that faded out earlier cannot be trusted, and 4 dB of margin is not enough to bet a window on',
               'Drop it: a P2 window is not worth the risk in sleet, and Shetland has the 75 degree pass if the customer asks for it',
             ],
             correctIndex: 0,

@@ -232,7 +232,7 @@ export const natsEuScenario8Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'None of the three needs the spacecraft: the plan and the budget are worked out on the ground, and the key rotation is initiated and confirmed at your console. The pass is only seven and a half minutes long, so none of it should go on preparation. You have about fifteen minutes to AOS, and the shift clock starts now.',
+              'None of the three needs the spacecraft: the plan and the budget are worked out on the ground, and the key rotation is initiated and confirmed at your console. The command window is under seven minutes long, so none of it should go on preparation. You have about fifteen minutes to AOS, and the shift clock starts now.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -1044,7 +1044,7 @@ export const natsEuScenario8Data: ScenarioData = {
       'command-the-bird': {
         text: `
         <p>
-          "We have the ACK on REC-PLAYBACK, authenticated under the new key. Thank you, Galway. We need nothing more from you tonight, apart from the fleet traffic key, which rolls at 04:15, as it does every Tuesday."
+          "We have the ACK on REC-PLAYBACK, authenticated under the new key. Thank you, Galway. Nothing more on SAR-1 tonight. The fleet traffic key rolls at 04:15, as it does every Tuesday."
         </p>
         `,
         character: Character.ANNEKE_VISSER,
@@ -1070,7 +1070,7 @@ export const natsEuScenario8Data: ScenarioData = {
           <em>[Text message from Fiona MacLeod]</em>
         </p>
         <p>
-          "I'm signing off a bit early, since the rest of the night is yours anyway. SAR-1 was seventeen degrees and decoded, for the record. I see you've moved the modem off the 1414 I left it on, so the station's all yours. Goodnight, Galway."
+          "Still up, but turning in now, since the rest of the night is yours anyway. SAR-1 was seventeen degrees and decoded, for the record. I see you've moved the modem off the 1414 I left it on, so the station's all yours. Goodnight, Galway."
         </p>
         `,
         character: Character.FIONA_MACLEOD,

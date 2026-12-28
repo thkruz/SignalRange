@@ -619,7 +619,7 @@ export const natsEuScenario18Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'You receive on the frequency the satellite transmits on, so there’s nowhere to retune to. The notch is the surgical tool: it takes a megahertz of their signal out of your 36, costs you a fraction of a dB, and is reversible the moment they stop.',
+              'You receive on the frequency the satellite transmits on, so there’s nowhere to retune to. The notch is the surgical tool: it takes 2 MHz out of your 36, costs you a fraction of a dB, and is reversible the moment they stop.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -633,7 +633,7 @@ export const natsEuScenario18Data: ScenarioData = {
       nice: ['K0946', 'T1241'],
       title: 'Log Event 1',
       description:
-        'The SAR-2 pass ends at LOS, loss of signal, when it drops below the 5 degree mask at 10:26:24. Once it is below the mask, check whether the carrier is still cycling, then put the first event in the report as evidence: frequency, cadence, first seen, effect, mitigation, and Shetland’s confirmation.',
+        'The SAR-2 pass ends at LOS, loss of signal, when it drops below the 5 degree mask at 10:26:24 (LOS at the horizon is 10:27:34). Once it is below the mask, check whether the carrier is still cycling, then put the first event in the report as evidence: frequency, cadence, first seen, effect, mitigation, and Shetland’s confirmation.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['notch-the-carrier'],
       timeLimitSeconds: 2 * 60,
@@ -652,7 +652,7 @@ export const natsEuScenario18Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'The SAR-2 pass is over and the carrier outlived it. Which line goes in the report?',
             options: [
-              '{{at:event:gw-carrier-sar2:start:s|10:23:30}} carrier 11726 MHz RF / 1374 IF, ~1 MHz, 60 s on 30 s off, no Doppler, after LOS; C/N 1 dB when on, lock lost; SH-02 clean',
+              '{{at:event:gw-carrier-sar2:start:s|10:23:30}} carrier 11726 MHz RF / 1374 IF, ~1 MHz, 60 s on 30 s off, no Doppler, after LOS; C/N 1 dB when on, lock lost; SH-02 clean; Notch 1, 1374 MHz, 2 MHz, 30 dB',
               'Interference confirmed on SAR-2, same as Monday; the emitter is the one reported on 12 April and is still operating after the pass',
               'Carrier at 1374 MHz seen during the SAR-2 pass; the notch handled it and the decode completed; no further action needed at this station',
               'Deliberate jamming of SAR-2 from a ground site south-west of Galway, {{at:event:gw-carrier-sar2:start|10:23}} to {{at:event:gw-carrier-sar2:end|10:31}}; recommend the regulator locate the source as a priority',
@@ -731,7 +731,7 @@ export const natsEuScenario18Data: ScenarioData = {
       nice: ['K0737', 'T0153', 'T1260'],
       title: 'Decode SAR-1 Under It',
       description:
-        'From 10:41:30 the carrier is back at 1410 MHz, inside SAR-1’s band this time. It’s Monday night’s frequency, with the same cadence. Set Notch 2 on 1410 MHz, 2 MHz wide and 30 dB deep, and hold C/N above 7 dB through the high-elevation segment.',
+        'From 10:41:30 the carrier is back at 1410 MHz, inside SAR-1’s band this time. It’s Monday night’s frequency, with the same cadence. Set Notch 2 on 1410 MHz, 2 MHz wide and 30 dB deep, and hold C/N above 7 dB through the high-elevation segment (still well over the 4.2 dB threshold; the notch costs a little margin).',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['acquire-sar1'],
       conditions: [

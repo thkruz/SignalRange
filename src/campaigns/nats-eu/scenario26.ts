@@ -337,7 +337,7 @@ export const natsEuScenario26Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Access is requested and confirmed for a station, a satellite, a window and a set of frequencies, and the confirmation comes from whoever owns the satellite. The board shows what we plan to do, and the request is what we’re allowed to do. No confirmation means no transmit, and a copy of yesterday’s confirmation doesn’t count.',
+              'Access is requested and confirmed for a station, a satellite, a window and a set of frequencies, and the confirmation comes from whoever owns the satellite. The board shows what we plan to do, and the request is what we’re allowed to do. No confirmation means no transmit, and a confirmation for yesterday’s pass doesn’t count.',
             pointPenalty: 5,
             documentLine: 'Access: SAR-2027-0429-011 confirmed for GW-01 / SAR-1 / 06:08-06:17 by Rotterdam; frequencies per plan.',
           },

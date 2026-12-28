@@ -326,7 +326,7 @@ export const natsEuScenario17Data: ScenarioData = {
             question: 'What is the active alarm state on GW-01 at 02:00?',
             options: [
               'RX AGC on noise only: no carrier on an empty sky, and no hardware alarm',
-              'No active alarms: all systems nominal and the board clear for the night',
+              'No active alarms or warnings of any kind',
               'Security console alert: three failed logins have raised a station alarm',
               'LNB reference unlocked: a hardware alarm left by the evening shift',
             ],
@@ -841,7 +841,7 @@ export const natsEuScenario17Data: ScenarioData = {
       nice: ['S0421', 'K0773', 'T1567'],
       title: 'Retune for SAR-2',
       description:
-        'MERIDIAN-SAR-2 rises at 02:40:01 from azimuth 137. Retune modem 1 to its 1370 MHz carrier, set the analyzer to 1370 MHz with the 60 MHz span, and let the tracker follow the satellite up.',
+        'MERIDIAN-SAR-2 rises at 02:40:01 from azimuth 137. Retune modem 1 to its 1370 MHz carrier, set the analyzer to 1370 MHz with the 60 MHz span, and let the tracker follow the satellite up. Then switch program-track to SAR-2.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['harden-the-service-account'],
       timeLimitSeconds: 3 * 60,
@@ -925,7 +925,7 @@ export const natsEuScenario17Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The spray found an account that shouldn't have existed, and the export used it. Nothing at this console could have prevented the carrier or the spray, but the account could have been closed in January. That makes it the line that changes something.",
+              "The spray tried an account that shouldn't have existed, and the export was made with it. Nothing at this console could have prevented the carrier or the spray, but the account could have been closed in January. That makes it the line that changes something.",
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

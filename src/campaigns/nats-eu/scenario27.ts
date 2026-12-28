@@ -107,7 +107,7 @@ export const natsEuScenario27Data: ScenarioData = {
       id: 'review-mission-brief',
       nice: ['K0645'],
       title: 'Read the Service Plan',
-      description: 'Open the plan and read ticket MNT-0430 (diagnostics read, fan replacement, no firmware), the enclave transfer rule and the vendor’s signed-release process.',
+      description: 'Open the plan and read ticket MNT-0430 (diagnostics read, fan replacement, no firmware), the segment transfer rule and the vendor’s signed-release process.',
       groundStation: 'GW-01',
       freezesScenarioTimer: true,
       prerequisiteObjectiveIds: [],
@@ -240,7 +240,7 @@ export const natsEuScenario27Data: ScenarioData = {
               'Trust means you can say where the file came from and prove it’s what it claims to be. A signed release, a controlled path, a hash match and a ticket naming the version, the window and the rollback give you that proof. A badge and a scan don’t, because a scanner only catches what it already knows.',
             pointPenalty: 5,
             documentLine:
-              'Verification path required before any install: vendor-signed release, obtained via the enclave transfer path, hash matched against the published one on the isolated host, change ticket naming version, window and rollback. Every link must hold before it installs.',
+              'Verification path required before any install: vendor-signed release, obtained via the segment transfer path, hash matched against the published one on the isolated host, change ticket naming version, window and rollback. Every link must hold before it installs.',
           },
           mustMaintain: false,
         },
@@ -283,7 +283,7 @@ export const natsEuScenario27Data: ScenarioData = {
           description: 'Transfer Rule Stated',
           params: {
             character: Character.SYSTEM,
-            question: 'How does a file get into the M&C enclave?',
+            question: 'How does a file get into the M&C segment?',
             options: [
               'Through the transfer station: ticket first, scan and hash check on the isolated kiosk, one-way copy to site media',
               'On any stick, as long as the workstation’s antivirus scans it first and the result is logged',
@@ -349,8 +349,8 @@ export const natsEuScenario27Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which entry closes the event?',
             options: [
-              '07:41 USB mounted, 07:44 image staged; {{at:obj:flag-the-firmware|08:05}} hold ordered, account suspended, Group Security told',
-              'Vendor tried to install firmware and was told no, so there is nothing to record about the visit',
+              '07:41 USB mounted, 07:44 image staged; {{at:obj:flag-the-firmware|08:05}} hold ordered, account suspended, Group Security told; awaiting signed release, hash, ticket',
+              'Vendor tried to install firmware and was told no, so there is nothing to record about the visit and nothing left to wait for',
               'Firmware installed after the technician confirmed that it was the service release, and the fan replaced too, all within the ticket',
               'Event closed, with the workstation reimaged and the media destroyed before anyone could analyze what was on either one',
             ],

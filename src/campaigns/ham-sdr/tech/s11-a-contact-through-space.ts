@@ -87,7 +87,7 @@ export const hamTechS11Data: ScenarioData = {
         nice: ['T1092', 'K1032'],
         title: 'Send a Modest Uplink',
         description:
-          'Correct the uplink for Doppler, key a short CQ with your call sign, and keep the SDR on the downlink while you transmit, and hear your own signal come back. The satellite must accept it and the SDR must not be overloaded.',
+          'Correct the uplink for Doppler: while the satellite comes toward you, transmit a little below 435.900 MHz, and move up as the pass goes on. Key a short CQ (a call to any station) with your call sign, and keep the SDR on the downlink while you transmit, and hear your own signal come back. The satellite must accept it and the SDR must not be overloaded.',
         points: 20,
         conditions: [
           eventHappened('sat:relayed', {}, 'The satellite relayed your uplink'),
@@ -108,7 +108,7 @@ export const hamTechS11Data: ScenarioData = {
         nice: ['K1032', 'K0645'],
         title: 'Exchange Grid Squares',
         description:
-          'Call CQ through the satellite. When W0GRD answers with a grid square, reply with your grid and identify with K0XQW. Your own signal coming back is not the contact.',
+          'Call CQ through the satellite. When W0GRD answers with a grid square (a short location code), pick Reply with, then grid, and your radio sends yours. Identify with K0XQW. Your own signal coming back is not the contact.',
         points: 15,
         conditions: [satContact({ items: ['grid'], identified: true }, 'Grid exchange with W0GRD completed')],
       },

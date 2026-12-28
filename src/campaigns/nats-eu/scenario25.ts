@@ -83,7 +83,8 @@ export const natsEuScenario25Data: ScenarioData = {
       id: 'review-mission-brief',
       nice: ['K0645'],
       title: 'Read the Orientation Sheet',
-      description: 'Open the sheet. It holds the ten stops, the diagram of the segments, the flow baseline, and the list of incidents the questions come from.',
+      description:
+        'Open the sheet. It holds the ten stops, the diagram of the segments, the table of what may cross each boundary, and the list of incidents the questions come from.',
       groundStation: 'GW-01',
       freezesScenarioTimer: true,
       prerequisiteObjectiveIds: [],
@@ -146,7 +147,7 @@ export const natsEuScenario25Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The order follows the satellite’s life: the station is the first thing a new satellite talks to, spends most of its time on routine operations and anomaly response, and sends the disposal commands at the end. The middle two phases are what the fortnight was made of. The other lists skip a phase or put commissioning before launch.',
+              'The order follows the satellite’s life: the station is the first thing a new satellite talks to, spends most of its time on routine operations and anomaly response, and sends the disposal commands at the end. Routine operations and anomaly response are what the fortnight was made of. The other lists skip a phase or put commissioning before launch.',
             pointPenalty: 5,
             documentLine: 'Stop 2: lifetime - LEOP, commissioning, routine ops, anomaly response, end of life.',
           },
@@ -205,7 +206,7 @@ export const natsEuScenario25Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Stop 4. Why is the ground segment the target, and not the satellite?',
             options: [
-              'The ground is reachable: it has people, accounts, vendors, a network with an outside edge, and RF anyone can hear. The satellite has none of that',
+              'The ground is reachable: it has people, accounts, vendors and a network with an outside edge. The satellite has none of those',
               'Satellites are better built than ground stations, so the ground is where the cheap equipment is and where an attacker can do the easiest damage to it',
               'The satellite is out of range of any attacker, so only a nation with a launch capability can reach the space segment at all, and nobody else tries',
               'The ground is not the target. The fortnight was aimed at MERIDIAN, and Galway was collateral damage on the way to it',
@@ -292,8 +293,7 @@ export const natsEuScenario25Data: ScenarioData = {
       // T0274: the signed-off log review is auditable evidence of a security measure
       nice: ['K0915', 'K0689', 'T0274'],
       title: 'Stop 7 - The Monitor-and-Control Path',
-      description:
-        'Open the Security console, sign off the log as reviewed, and follow the path from the workstation you’re sitting at to the dish. Everything the fortnight did to the station went along it.',
+      description: 'Open the Security console, sign off the log as reviewed, and follow the path from the workstation you’re sitting at to the dish.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['the-consequence'],
       conditions: [

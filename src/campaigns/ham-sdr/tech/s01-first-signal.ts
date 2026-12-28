@@ -38,7 +38,7 @@ export const hamTechS01Data: ScenarioData = {
   difficulty: 'beginner',
   missionType: 'Station Session',
   description:
-    '<p>Riley has put a USB receiver, a laptop and a short antenna cable on the bench. Follow the signal from the antenna to the laptop, fix what is loose, then tune in a fictional club training transmission and write down its message.</p><p>This session is receive-only. Nothing here lets you transmit.</p>',
+    '<p>Riley has put a USB receiver, a laptop and a short antenna cable on the bench. Follow the signal from the antenna to the laptop, fix what is loose, then tune in a fictional club training transmission and pick out its message.</p><p>This session is receive-only. Nothing here lets you transmit.</p>',
   equipment: ['USB SDR receiver', 'Laptop', 'Short coax jumper and SMA adapter', 'Simple vertical antenna'],
   settings: {
     ...techSettings(1, {

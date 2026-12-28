@@ -539,7 +539,7 @@ export const natsEuScenario15Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'The console still reads Valid, but that only tells you what the console holds, not what the spacecraft will accept. If the rotation has already begun on the spacecraft side, the command is rejected and logged against you. This window is receive-only by order, not because the station can’t transmit.',
+              'The console still reads Valid, but that only tells you what the console holds, not what the spacecraft will accept. The order retires the key with this window, so a command on it breaks the order and may be rejected. This window is receive-only by order, not because the station can’t transmit.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -552,8 +552,7 @@ export const natsEuScenario15Data: ScenarioData = {
       id: 'log-the-receive-pass',
       nice: ['K0645', 'S0575'],
       title: 'Log the Receive Pass',
-      description:
-        'SAR-1 drops below the 5 degree mask at 07:24:20. Add one line to the rotation record saying this was the last pass on Q1, that it decoded, and that you sent no commands.',
+      description: 'Add one line to the rotation record now: this was the last pass on Q1, it decoded, and you sent no commands. SAR-1 drops below the 5 degree mask at 07:24:20.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['receive-on-the-retiring-key'],
       timeLimitSeconds: 2 * 60,
@@ -942,7 +941,7 @@ export const natsEuScenario15Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What is the rotation evidence?',
             options: [
-              'The order acknowledged, the last Q1 contact with zero commands, the rotation, the re-key and the ACK under Q2',
+              'The order read, the last Q1 pass with no commands, rotation, re-key, decode and ACK under Q2',
               'KEY-VERIFY acknowledged under Q2 inside the window, with the command history line beside it, as the one proof',
               'The console reading Valid on both keys, on the TX chain and on RX analysis, with the time each one turned Valid',
               'Anneke’s confirmation that the fleet is on Q2, countersigned in the audit log, with the 07:27 fleet notice attached',
@@ -1023,7 +1022,7 @@ export const natsEuScenario15Data: ScenarioData = {
       'close-the-comsec-record': {
         text: `
         <p>
-          That's the whole evidence chain: the order, the last pass on Q1, the rotation, the re-key and the proof, each with a time. It's countersigned, and I'll see you at the next quarterly rotation.
+          That's the whole evidence chain: the order, the last pass on Q1, the rotation, the re-key, the decode and the proof, each with a time. It's countersigned, and I'll see you at the next quarterly rotation.
         </p>
         `,
         character: Character.ANNEKE_VISSER,

@@ -163,7 +163,7 @@ export const hamTechS12Data: ScenarioData = {
         nice: ['S0610', 'K0645'],
         title: 'Relay the Exact Message',
         description:
-          'Send the assigned message to N0RCV on the fallback channel exactly as written. Use phonetics for the unusual words, one word is lost in the first delivery, so ask for a fill with a reply, and listen to the readback.',
+          'Send the assigned message to N0RCV on the fallback channel exactly as written. Use phonetics for the unusual words. When net control first gives you the message, one word is lost: pick Reply with, then fill, to have the missing part repeated. Then listen to the readback.',
         points: 25,
         conditions: [netMessageExact('Message relayed word for word on the fallback channel', { onFallback: true })],
       },
@@ -171,7 +171,7 @@ export const hamTechS12Data: ScenarioData = {
         id: 'check-radiogram',
         nice: ['K0645'],
         title: 'Check the Radiogram Header',
-        description: 'Fill in the check for the message you relayed and the precedence of the request.',
+        description: 'Fill in the check for the message you relayed (its word count) and the precedence of the request (how urgent it is).',
         points: 10,
         conditions: [worksheetCorrect('s12-radiogram', 'Radiogram header checked'), quiz('S12-Q5'), quiz('S12-Q6'), quiz('S12-A2')],
       },

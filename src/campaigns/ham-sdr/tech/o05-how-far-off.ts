@@ -232,7 +232,8 @@ export const hamSdrO05Data: ScenarioData = {
         id: 'check-it-higher-up',
         nice: ['T0431', 'K0773'],
         title: 'Check It Higher Up',
-        description: 'Tune to the second reference on 1296.000 MHz with the correction still set. Then work out what the error would have been there.',
+        description:
+          'Tune to the second reference on 1296.000 MHz with the correction still set. Then work out what the error would have been there, on the worksheet The same error, higher up.',
         points: 20,
         conditions: [
           seen(O05_HIGH_HZ, 'Reference seen on 1296.000 MHz'),
@@ -247,7 +248,8 @@ export const hamSdrO05Data: ScenarioData = {
         id: 'pick-a-reference',
         nice: ['K0773'],
         title: 'Pick a Reference',
-        description: 'The club reference is not always on the air. Work out what else is good enough, and what is not.',
+        description:
+          'The club reference is not always on the air. In the Pick a reference worksheet, choose what else is good enough. A reference must be more accurate than the thing you are checking.',
         points: 15,
         conditions: [locatedAt(worksheetCorrect('o05-reference', 'Reference chosen'), 'Logbook > Worksheets', 'kit:logbook'), openingQuiz('O05-Q10')],
       },

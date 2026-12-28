@@ -811,7 +811,7 @@ export const natsEuScenario16Data: ScenarioData = {
       nice: ['T0153', 'T0431', 'K0740'],
       title: 'Check the Shetland Pass',
       description:
-        'Select SH-02 while SAR-2 is still up, until 12:30:51. The antenna should be locked on it in program-track, and the RX modem should be locked with C/N above 8 dB around culmination, the highest point of the pass, at 12:26.',
+        'Select SH-02 before 12:28, while SAR-2 is still well up (it sets at 12:30:51). The antenna should be locked on it in program-track, and the RX modem should be locked with C/N above 8 dB around culmination, the highest point of the pass, at 12:26.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['command-on-holdover'],
       conditions: [
@@ -1164,7 +1164,7 @@ export const natsEuScenario16Data: ScenarioData = {
           <em>[Text message from Fiona MacLeod at {{stationTime}}]</em>
         </p>
         <p>
-          "I watched the dish take SAR-2 from the roof with the BUC muted. Nobody was at the console and it flew itself, which is the network doing its job. And since I was up here anyway, the feed heater cable is finished at last, so the torch can go back in the shed. You've still got Galway's chain up, so go and take that down properly."
+          "I watched the dish take SAR-2 from the roof with the BUC muted. Nobody was at the console and it flew itself, which is the network doing its job. And since I was up here anyway, I'm fitting the spare fan now, and the feed heater cable is finished at last, so the torch can go back in the shed. You've still got Galway's chain up, so go and take that down properly."
         </p>
         `,
         character: Character.FIONA_MACLEOD,

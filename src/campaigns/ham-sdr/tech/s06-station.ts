@@ -121,7 +121,7 @@ export const s06Station: HamStationConfig = {
   hints: {
     'fault-baseline': [
       'Leave every cable where it is. You want a reading of the fault before you move anything.',
-      'Click the mobile radio, choose Operate, and hold PTT for a few seconds. Then click the SWR meter and choose Read.',
+      'Click the mobile radio, choose Operate, pick Identify on the mic card, and hold PTT for a few seconds. Then click the SWR meter and choose Read.',
       'Compare forward and reflected power. A lot of power coming back means trouble after the meter. It does not say yet which part is at fault.',
     ],
     'test-radio-locally': [
@@ -146,7 +146,7 @@ export const s06Station: HamStationConfig = {
     ],
     'repeat-tests': [
       'Repeat the tests in the same order as before: the dummy load first, then the antenna. That way you can compare each reading with the old one.',
-      'Plug the dummy load in at the meter output, switch the radio on, hold PTT and Read the SWR meter. Then connect the new cable and the antenna and do it again.',
+      'Plug the dummy load in at the meter output, switch the radio on, hold PTT and Read the SWR meter. Then connect the new cable and the antenna, pick Identify on the mic card and do it again.',
       'With a good reading on the antenna, call Riley on 146.550 MHz: pick Call a station on the mic card, press PTT, and give your call sign.',
     ],
   },

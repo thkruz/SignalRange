@@ -4209,7 +4209,7 @@
         "subtitle": "Acceptance Testing & Link Budgets",
         "duration": "30-35 min",
         "missionType": "Commissioning",
-        "description": "GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>Charlie has left the site survey numbers on the console. Read the ones you can verify on the console first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.",
+        "description": "GW-01 isn't accepted yet. Its first MERIDIAN contact worked, but now it has to prove it performs to the number on the contract, and you'll sign a test card saying so.<br><br>The acceptance test is simple to state and hard to fake. First predict the carrier-to-noise ratio (C/N) for the next MERIDIAN-SAR-1 pass from the link budget. Then measure it on the rising leg, at culmination and on the setting leg, and show the two agree with margin over the demodulator threshold.<br><br>The site survey numbers are in the brief. Read the ones you can verify on the console first, and do the arithmetic before the pass starts, because the pass is about seven minutes long and the useful part is shorter than that.",
         "equipment": [
           "4m Ku-Band LEO Tracking Antenna",
           "Ku-Band RF Front End (13100 MHz LNB LO)",
@@ -4353,7 +4353,7 @@
         "subtitle": "First Commanding Window",
         "duration": "30-35 min",
         "missionType": "Commanding",
-        "description": "GW-01 is accepted for receive. Today it earns the other half of its license, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules say the command has to come from a station that has demonstrated a clean uplink, and that's you, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometers a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.",
+        "description": "GW-01 is accepted for receive. Today it earns the other half of its license, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules put a station on the commanding roster only after a clean uplink, and this pass is your chance to show one, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometers a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.",
         "equipment": [
           "4m Ku-Band LEO Tracking Antenna",
           "Ku-Band BUC (12600 MHz LO) + HPA",
@@ -8247,7 +8247,7 @@
         "duration": "20-25 min",
         "difficulty": "beginner",
         "missionType": "Station Session",
-        "description": "<p>Riley has put a USB receiver, a laptop and a short antenna cable on the bench. Follow the signal from the antenna to the laptop, fix what is loose, then tune in a fictional club training transmission and write down its message.</p><p>This session is receive-only. Nothing here lets you transmit.</p>",
+        "description": "<p>Riley has put a USB receiver, a laptop and a short antenna cable on the bench. Follow the signal from the antenna to the laptop, fix what is loose, then tune in a fictional club training transmission and pick out its message.</p><p>This session is receive-only. Nothing here lets you transmit.</p>",
         "equipment": [
           "USB SDR receiver",
           "Laptop",
@@ -8745,7 +8745,7 @@
         "duration": "30-40 min",
         "difficulty": "beginner",
         "missionType": "Station Session",
-        "description": "<p>Before you open a radio, practice on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch is dead.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>",
+        "description": "<p>Before you open a radio, practice on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch carries no current.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>",
         "equipment": [
           "Covered 12 V practice board",
           "Digital multimeter",

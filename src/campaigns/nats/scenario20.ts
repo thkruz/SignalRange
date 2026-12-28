@@ -252,7 +252,7 @@ export const scenario20Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "Two sites are degrading at once and Dana is 40 minutes out. What's your first move?",
             options: [
-              'Read both boards before fixing either, because the order depends on the whole picture',
+              'Read both fault summaries in the brief before fixing either, because the order depends on the whole picture',
               'Fix the board in front of you first, because a live fault beats a plan and the second site can wait',
               'Call Dana before touching either site, because a dual outage is beyond solo authority and the order is hers to set',
               'Hand all traffic to the healthier site first, because customers see one clean trunk and the diagnosis can wait',
@@ -260,7 +260,7 @@ export const scenario20Data: ScenarioData = {
             reviewHint: 'Review immediate risks at both sites and what can be started while you work elsewhere.',
             correctIndex: 0,
             explanation:
-              'This is the cascade rule scaled up to two sites: triage before you act. Thirty seconds spent reading both boards gives you the order that costs the customers least, while fixing the first board you see could leave the worse fault waiting.',
+              'This is the cascade rule scaled up to two sites: triage before you act. Thirty seconds spent reading both fault summaries gives you the order that costs the customers least, while fixing the first board you see could leave the worse fault waiting.',
             pointPenalty: 10,
           },
           mustMaintain: false,

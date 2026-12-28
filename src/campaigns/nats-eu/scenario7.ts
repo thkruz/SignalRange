@@ -521,7 +521,7 @@ export const natsEuScenario7Data: ScenarioData = {
       nice: ['K0740', 'T0153', 'T0237'],
       title: 'Attempt SAR-2 on the Old Elements',
       description:
-        'Switch to program-track on SAR-2 with the old element set. The pedestal will report LOCKED. Watch RX Analysis as the bird rises: the carrier is there but weak, and it gets weaker as the elevation climbs. Work out what that means before you fix it.',
+        'Switch to program-track on SAR-2 with the old element set. The pedestal will report LOCKED. Watch RX Analysis as the bird rises: the carrier is there but weak, and it gets weaker as the elevation climbs. Stay on it past culmination at 14:22, and work out what that means before you fix it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['preposition-for-sar2'],
       conditions: [
@@ -598,7 +598,7 @@ export const natsEuScenario7Data: ScenarioData = {
               "The epoch: the new set is timed after 14:12, and an older set can't know about a burn made after it was fitted",
               'The NORAD number: the catalog issues a new number for each orbit change, so the higher one is the current orbit',
               'The load order: the set the panel loaded most recently is always the current one, whatever its epoch says',
-              'Neither: they describe the same orbit, and the burn only shifted the pass timing by under ten seconds',
+              'Neither: they describe the same orbit, and the burn only shifted the pass timing by under a second',
             ],
             correctIndex: 0,
             explanation: `An element set is a snapshot of the orbit at its epoch, so anything the spacecraft does after that instant is invisible to it. The NORAD number stays the same through a burn, and the two sets aren't equivalent, because they put the bird about 7.5 km apart along track. That's why the epoch decides it: only the set fitted after the burn knows about it.`,
@@ -737,7 +737,7 @@ export const natsEuScenario7Data: ScenarioData = {
           <em>[Text message from Anneke Visser, MERIDIAN Ops, at {{stationTime}}]</em>
         </p>
         <p>
-          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometers along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment and load the post-burn elements before your 14:18 window. The pass timing shifts by under ten seconds, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
+          "Galway, conjunction MER-OPS-CAM-2027-014 on SAR-2 is go / no-go at 14:00, with the burn at 14:12 if it's go. The burn is a small along-track adjustment. That means the satellite moves a few kilometers along its orbit, so the payload schedule is unaffected. If we burn, treat your SAR-2 set as stale from that moment. Still start your 14:18 pass on it so we see the miss, then load the post-burn elements. The pass timing shifts by under a second, but your 4 m dish has a beam only 0.45 degrees wide, so the pointing error matters far more."
         </p>
         `,
         character: Character.ANNEKE_VISSER,
@@ -780,7 +780,7 @@ export const natsEuScenario7Data: ScenarioData = {
           <em>[Text message from Anneke Visser at {{stationTime}}]</em>
         </p>
         <p>
-          "The burn is go for 14:12:00, and your SAR-2 set is stale from that moment. The post-burn elements will reach your ephemeris inbox within two minutes, and the panel will flag them. Please load them before 14:18 if you can. If you can't, I'd still like to hear what you saw."
+          "The burn is go for 14:12:00, and your SAR-2 set is stale from that moment. The post-burn elements will reach your ephemeris inbox within two minutes, and the panel will flag them. Please don't load them yet. Start the 14:18 pass on your old set and see what it does, then load the new one."
         </p>
         `,
         character: Character.ANNEKE_VISSER,

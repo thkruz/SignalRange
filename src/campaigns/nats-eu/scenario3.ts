@@ -69,7 +69,7 @@ export const natsEuScenario3Data: ScenarioData = {
   subtitle: 'First Commanding Window',
   duration: '30-35 min',
   missionType: 'Commanding',
-  description: `GW-01 is accepted for receive. Today it earns the other half of its license, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules say the command has to come from a station that has demonstrated a clean uplink, and that's you, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometers a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.`,
+  description: `GW-01 is accepted for receive. Today it earns the other half of its license, which is transmit.<br><br>Anneke Visser at MERIDIAN constellation operations needs a recorder playback command sent to the satellite on this pass. The constellation's flight rules put a station on the commanding roster only after a clean uplink, and this pass is your chance to show one, in about eighteen minutes.<br><br>Two things GEO never made you think about. The satellite is closing at seven kilometers a second, so your 14 GHz carrier arrives at the spacecraft hundreds of kilohertz off frequency unless you compensate for it. And the transmit chain has an order: carrier first, then the BUC, then the amplifier, and the reverse on the way down. An HPA with nothing driving it amplifies its own noise into the feed, and that ends the shift.`,
   equipment: ['4m Ku-Band LEO Tracking Antenna', 'Ku-Band BUC (12600 MHz LO) + HPA', 'TT&C Commanding Console', 'QPSK 3/4 Transmit Modem'],
   settings: {
     isSync: true,
@@ -146,7 +146,7 @@ export const natsEuScenario3Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "That's right. You can chase downlink Doppler with automatic frequency control, but the spacecraft can't tell you it's hearing you off frequency, so you need to predict the uplink shift and pre-compensate for it. You've got about eighteen minutes before the window.",
+              "That's right. You can chase downlink Doppler with automatic frequency control, but the spacecraft can't pull your uplink back onto frequency, so you need to predict the uplink shift and pre-compensate for it. You've got about eighteen minutes before the window.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -346,7 +346,8 @@ export const natsEuScenario3Data: ScenarioData = {
       id: 'unmute-buc',
       nice: ['S0421', 'K0645'],
       title: 'Unmute the BUC',
-      description: 'Step two of three: now that the carrier is present, unmute the BUC. Leave the HPA disabled until this is done.',
+      description:
+        'Step two of three: now that the carrier is present, unmute the BUC. Leave the HPA disabled until this is done; check the HPA switch itself, not the status badge.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['carrier-into-muted-buc'],
       timeLimitSeconds: 2 * 60,
@@ -477,7 +478,7 @@ export const natsEuScenario3Data: ScenarioData = {
       nice: ['K0773', 'K1032'],
       title: 'Send the Playback Command',
       description:
-        'In the TT&C console, send REC-PLAYBACK and wait for the acknowledgement. The window closes at 14:10:00; after that the spacecraft is over the horizon and the command is rejected.',
+        'In the TT&C console, send REC-PLAYBACK and wait for the acknowledgement. The window closes at 14:10:00; after that the spacecraft is about to set and the command is rejected.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['confirm-window-open'],
       conditions: [
@@ -660,7 +661,7 @@ export const natsEuScenario3Data: ScenarioData = {
         <em>[Text message from Charlie Brooks at 13:44]</em>
       </p>
       <p>
-        "GW-01 was accepted for receive on the card you signed. Today the station earns the other half of its license, which is transmit. Rotterdam has a command for SAR-1 on the 14:03 pass, and Rotterdam's flight rules, the constellation's operating rules, say it has to come from a station with a demonstrated clean uplink. That's us, or it's nobody until the next window. One thing to remember: the HPA never goes live without drive behind it, and drive is just the input signal feeding it. I've watched a site cook an amplifier that way and I'd rather not watch it twice. I'm in the RF room if you need me."
+        "GW-01 was accepted for receive on the card you signed. Today the station earns the other half of its license, which is transmit. Rotterdam has a command for SAR-1 on the 14:03 pass, and Rotterdam's flight rules, the constellation's operating rules, only put a station on the commanding roster after a clean uplink, and this pass is where we show one. That's us, or it's nobody until the next window. One thing to remember: the HPA never goes live without drive behind it, and drive is just the input signal feeding it. I've watched a site cook an amplifier that way and I'd rather not watch it twice. I'm in the RF room if you need me."
       </p>
       `,
       character: Character.CHARLIE_BROOKS,
@@ -681,7 +682,7 @@ export const natsEuScenario3Data: ScenarioData = {
       'enable-doppler-comp': {
         text: `
         <p>
-          That's uplink Doppler compensation engaged. Doppler cuts both ways, since the satellite hears us shifted too, so the modem has to pre-compensate on the way up, or the command arrives on the wrong frequency and the spacecraft receiver never sees it. It was one toggle on the TT&amp;C console, the telemetry, tracking and command screen, and it's also the whole lesson. Now we bring the chain up in three steps, in order, each on its own. The carrier goes first, into a muted BUC.
+          That's uplink Doppler compensation engaged. Doppler cuts both ways, since the satellite hears us shifted too, so the modem has to pre-compensate on the way up, or the command arrives on the wrong frequency and comes back NAK, which means refused. It was one toggle on the TT&amp;C console, the telemetry, tracking and command screen, and it's also the whole lesson. Now we bring the chain up in three steps, in order, each on its own. The carrier goes first, into a muted BUC.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

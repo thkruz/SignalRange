@@ -33,7 +33,7 @@ export const hamTechS02Data: ScenarioData = {
   difficulty: 'beginner',
   missionType: 'Station Session',
   description:
-    '<p>Before you open a radio, practice on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch is dead.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>',
+    '<p>Before you open a radio, practice on a covered low-voltage training board. Match the drawing to the parts, measure the supply, predict a current and find out why one branch carries no current.</p><p>The supply is isolated and current-limited. There is no mains wiring in this session.</p>',
   equipment: ['Covered 12 V practice board', 'Digital multimeter', 'Official circuit figure cards'],
   settings: techSettings(2, s02Station, '14:00:00'),
   objectives: [
@@ -74,7 +74,7 @@ export const hamTechS02Data: ScenarioData = {
         nice: ['T0431', 'S0842'],
         title: 'Predict the Branch Current',
         description:
-          'Calculate the current and power in the R1 branch. Then leave the board powered, close SW1 and measure that branch current with the meter in series at the R1 branch break point.',
+          'Calculate the current and power in the R1 branch: current (amps) is volts divided by ohms, and power (watts) is volts times amps. Then leave the board powered, close SW1 and measure that branch current with the meter in series at the R1 branch break point.',
         points: 20,
         conditions: [
           worksheetCorrect('s02-predict', 'Current and power calculated'),
@@ -92,7 +92,7 @@ export const hamTechS02Data: ScenarioData = {
         nice: ['T1588', 'S0672'],
         title: 'Find the Open Branch',
         description:
-          'Switch the board off and prove with the meter that its supply reads zero. Leave SW1 on, then use continuity across the SW1 contact to find where the R1 branch is broken. Nothing can be repaired until the meter has shown where.',
+          'Switch the board off and prove with the meter that its supply reads zero. Leave SW1 on, then use continuity (the meter setting that beeps on an unbroken path) across the SW1 contact to find where the R1 branch is broken. Nothing can be repaired until the meter has shown where.',
         points: 20,
         conditions: [
           measured(
@@ -150,7 +150,8 @@ export const hamTechS02Data: ScenarioData = {
         id: 'compare-circuit-families',
         nice: ['K0773'],
         title: 'Compare the Circuit Families',
-        description: 'Use the board diagram to tell series from parallel, electric from magnetic energy storage, and rectification from regulation.',
+        description:
+          'Use the board diagram to tell series from parallel, electric from magnetic energy storage, and rectification (turning AC into DC) from regulation (holding a voltage steady).',
         points: 15,
         conditions: [worksheetCorrect('s02-families', 'Circuit families compared'), quiz('S02-Q7'), quiz('S02-Q8')],
       },

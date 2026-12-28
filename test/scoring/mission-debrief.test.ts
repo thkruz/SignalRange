@@ -34,6 +34,13 @@ describe('mission debrief', () => {
     expect(replay.achievements.map((award) => award.id)).not.toContain('service-1');
     expect(replay.personalBest).toBe(true);
   });
+  it('calls the campaign finished only when every main mission is done, and says it once', () => {
+    const last = { ...result(150), scenarioId: 'second' };
+    expect(buildMissionDebrief(campaigns, 'test', [], last, null).campaignFinished).toBe(false);
+    expect(buildMissionDebrief(campaigns, 'test', [result(100)], last, null).campaignFinished).toBe(true);
+    expect(buildMissionDebrief(campaigns, 'test', [last], result(100), null).campaignFinished).toBe(true);
+    expect(buildMissionDebrief(campaigns, 'test', [result(100), last], last, null).campaignFinished).toBe(false);
+  });
   it('keeps records account-scoped and preserves a higher best after a lower replay', () => {
     rememberMissionResult('one', result(200));
     rememberMissionResult('one', { ...result(100), completedAt: '2026-11-07T11:00:00Z' });

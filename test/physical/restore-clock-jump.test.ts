@@ -29,10 +29,11 @@ afterEach(() => {
 const charge = (svc: Service): number => svc.plant.getPowerReadings().socWh['power-station'];
 
 /** The order of base-page: new page, clock at zero, managers restored, then the clock jumps to the saved time */
-function continueMission(): { before: number; svc: Service } {
+function continueMission(prepare?: (first: Service) => void): { before: number; svc: Service } {
   const first = bootScenario(frontlineScenario16Data);
   first.plant.setPartMode('vsat-modem', 'standby');
   tick(1080);
+  prepare?.(first);
   const before = charge(first);
   const saved = JSON.parse(JSON.stringify(collectManagerStates()));
   const savedMs = SimClock.nowMs();
@@ -58,5 +59,34 @@ describe('plant after the clock jump of a continued mission', () => {
     tick(361);
     // 115 W for six minutes
     expect(before - charge(svc)).toBeCloseTo(11.5, 1);
+  });
+
+  it.each([
+    ['at the next tick', () => undefined],
+    ['when the page settles the clock first', () => Service.clockRestored()],
+  ])('does not restart a dish that finished its boot before the save (%s)', (_name, settle) => {
+    const { svc } = continueMission((first) => {
+      first.plant.injectFault({ id: 'loose', target: 'ps:ac-out', kind: 'partial-seat' });
+      first.plant.reseat('ps:ac-out');
+      tick(400);
+      expect(first.plant.getPartState('skylink-dish')?.powered).toBe(true);
+    });
+    settle();
+    const entries = svc.services!.getState().history.length;
+    for (let i = 0; i < 5; i++) {
+      tick(1);
+      expect(svc.plant.getPartState('skylink-dish')).toMatchObject({ powered: true, rebooting: false });
+    }
+    expect(svc.services!.getState().history).toHaveLength(entries);
+  });
+
+  it('keeps a boot that was still running at the save', () => {
+    const { svc } = continueMission((first) => {
+      first.plant.reseat('ps:ac-out');
+    });
+    tick(1);
+    expect(svc.plant.getPartState('skylink-dish')?.rebooting).toBe(true);
+    tick(400);
+    expect(svc.plant.getPartState('skylink-dish')).toMatchObject({ powered: true, rebooting: false });
   });
 });

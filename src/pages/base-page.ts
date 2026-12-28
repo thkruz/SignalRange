@@ -338,6 +338,7 @@ export abstract class BasePage extends MenuPage {
       } catch (error) {
         Logger.error('Failed to restore ops log from checkpoint:', error);
       }
+      PhysicalPlantService.clockRestored();
 
       // (3) Objectives
       try {

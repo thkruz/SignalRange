@@ -105,7 +105,7 @@ export class LevelCompleteModal extends DraggableModal {
           <div><h1 class="complete-modal__title">Mission Complete!</h1>
             ${mission ? `<p class="complete-modal__mission">${selectionText(`${String(mission.number).padStart(2, '0')} · ${mission.title}`)}</p>` : ''}</div>
         </div>
-        ${this.isCampaignFinale_() ? `<div class="complete-modal__finale">${this.renderFinaleText_()}</div>` : ''}
+        ${this.options_.debrief?.campaignFinished ? `<div class="complete-modal__finale">${this.renderFinaleText_()}</div>` : ''}
 
         <div class="complete-modal__score-section">
           <div class="complete-modal__total">
@@ -284,7 +284,7 @@ export class LevelCompleteModal extends DraggableModal {
     `;
   }
 
-  /** The last non-sandbox scenario of its campaign: the modal says so instead of pointing at a next scenario */
+  /** The last non-sandbox scenario of its campaign: no next scenario stays locked behind it */
   private isCampaignFinale_(): boolean {
     const { campaignId, scenarioId } = this.options_;
     if (!campaignId || !scenarioId) return false;
@@ -296,7 +296,8 @@ export class LevelCompleteModal extends DraggableModal {
 
   private renderFinaleText_(): string {
     const campaign = CampaignManager.getInstance().getCampaign(this.options_.campaignId);
-    return `<strong>Campaign complete.</strong> You've finished every scenario in ${campaign?.title ?? 'this campaign'}.`;
+    const missions = campaign?.scenarios.some((mission) => mission.optionalPractice) ? 'main mission' : 'mission';
+    return `<strong>Campaign complete.</strong> You've finished every ${missions} in ${campaign?.title ?? 'this campaign'}.`;
   }
 
   /** Swap the sign-up prompt for a confirmation once the player signs in */

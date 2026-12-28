@@ -69,6 +69,7 @@ import {
   TimeSkipOffer,
   UNIT_READ_DWELL_SECONDS,
 } from './objective-types';
+import { isReadingOnScreen, observedReading } from './observed-reading';
 import { escapeWhereText, whereSuffix } from './where-locator';
 import './objectives-manager.css';
 
@@ -1478,11 +1479,12 @@ export class ObjectivesManager {
         // say which, or it looks stuck (nats-s18-F5)
         if (!whereText && !conditionCompleted && condition.params?.requiresObservation && condition.params?.observationTab && !conditionState.observed) {
           const tabName = ObjectivesManager.tabLabel_(condition.params.observationTab);
+          const panel = observedReading(condition.type, condition.params.observationTab)?.panel;
           if (conditionState.offTabNudged) {
             // Phase 35 D3: it reads true right now and nobody is looking
-            html += `<span class="condition-observe-alert" role="alert">Reads true now. Open ${tabName} to log it.</span>`;
+            html += `<span class="condition-observe-alert" role="alert">Reads true now. ${panel ? `Scroll to ${panel} on` : 'Open'} ${tabName} to log it.</span>`;
           } else {
-            html += `<span class="condition-observe-hint">(check it on the ${tabName} tab)</span>`;
+            html += `<span class="condition-observe-hint">(check ${panel ? `${panel} on` : 'it on'} the ${tabName} tab)</span>`;
           }
         }
 
@@ -2302,7 +2304,9 @@ export class ObjectivesManager {
     // Phase 35 D11: the tab must be the objective's station's, not another station's
     const selected = TabbedCanvas.getSelectedAssetId();
     if (objective?.groundStation && selected !== null && selected !== objective.groundStation) return false;
-    return activeTab === targetTab || activeTab.startsWith(`${targetTab}-`);
+    if (activeTab !== targetTab && !activeTab.startsWith(`${targetTab}-`)) return false;
+    const reading = observedReading(condition.type, targetTab);
+    return reading === null || isReadingOnScreen(reading.elementId);
   }
 
   /**

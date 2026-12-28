@@ -749,6 +749,7 @@ export class TimeSkipController {
     const passSkip = this.passSkip_;
     this.passSkip_ = null;
     const warmupWait = this.equipmentWait_ ?? this.warmupWait_;
+    const interruption = isCompleted ? null : (this.equipmentWait_?.interruption ?? null);
     if (this.equipmentWait_) {
       SimClock.setEquipmentWait(false);
       this.equipmentWait_.dispose();
@@ -758,7 +759,11 @@ export class TimeSkipController {
     if (warmupWait && OpsLogManager.isInitialized()) {
       const seconds = Math.round(this.skippedMs_ / 1000);
       const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-      OpsLogManager.getInstance().log(`${isCompleted ? 'Waited out' : 'Stopped waiting for'} the ${warmupWait.label}: clock advanced ${time}`, 'system', 'Time skip');
+      OpsLogManager.getInstance().log(
+        `${isCompleted ? 'Waited out' : 'Stopped waiting for'} the ${warmupWait.label}${interruption ? `, ${interruption}` : ''}: clock advanced ${time}`,
+        'system',
+        'Time skip'
+      );
     }
     if (passSkip && OpsLogManager.isInitialized()) {
       this.logPassSkip_(passSkip, isCompleted);

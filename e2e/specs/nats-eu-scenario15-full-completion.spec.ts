@@ -235,7 +235,7 @@ test.describe('nats-eu Scenario 15 Full Completion', () => {
 
   test('[close-the-comsec-record] writes the evidence chain and completes', async () => {
     await closeWorkingDocumentIfOpen(page);
-    await answerSystemQuiz(page, 'The order acknowledged, the last Q1');
+    await answerSystemQuiz(page, 'The order read, the last Q1');
     await dismissDialogIfPresent(page);
 
     // The FINAL objective is asserted through the Mission Complete modal, not

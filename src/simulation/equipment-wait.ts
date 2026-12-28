@@ -27,14 +27,15 @@ export function antennaRemainingMs(antenna: AntennaCore): number {
 
 export const LONG_MOVE_MS = 20_000;
 
+/** What ends a wait early, in the words of the operations log */
 const interruptions = [
-  Events.SCENARIO_TIME_EXPIRED,
-  Events.DIALOG_HISTORY_CHANGED,
-  Events.QUIZ_SHOW,
-  Events.WEATHER_EVENT_STARTED,
-  Events.WEATHER_EVENT_ENDED,
-  Events.FAULT_CHANGED,
-  Events.OBJECTIVE_ACTIVATED,
+  [Events.SCENARIO_TIME_EXPIRED, 'time is up'],
+  [Events.DIALOG_HISTORY_CHANGED, 'a message came in'],
+  [Events.QUIZ_SHOW, 'a question is waiting'],
+  [Events.WEATHER_EVENT_STARTED, 'the weather changed'],
+  [Events.WEATHER_EVENT_ENDED, 'the weather changed'],
+  [Events.FAULT_CHANGED, 'the equipment status changed'],
+  [Events.OBJECTIVE_ACTIVATED, 'a new task started'],
 ] as const;
 
 /** Stop at the next scheduled boundary even if the corresponding panel isn't open. */
@@ -75,10 +76,13 @@ export function equipmentBlocked(): boolean {
 
 export class EquipmentWait {
   private readonly boundary_: number;
-  private interrupted_ = false;
-  private readonly stop_ = () => {
-    this.interrupted_ = true;
-  };
+  private reason_: string | null = null;
+  private readonly stops_ = interruptions.map(([event, words]) => ({
+    event,
+    stop: () => {
+      this.reason_ ??= words;
+    },
+  }));
 
   constructor(
     settings: SimulationSettings,
@@ -87,14 +91,22 @@ export class EquipmentWait {
     readonly running: () => boolean
   ) {
     this.boundary_ = nextBoundary(settings);
-    for (const event of interruptions) EventBus.getInstance().on(event, this.stop_);
+    for (const { event, stop } of this.stops_) EventBus.getInstance().on(event, stop);
   }
 
   get interrupted(): boolean {
-    return this.interrupted_ || equipmentBlocked() || SimClock.scenarioElapsedMs() >= this.boundary_;
+    return this.interruption !== null;
+  }
+
+  /** Why the wait has to stop now, for the operations log; null while it may go on */
+  get interruption(): string | null {
+    if (this.reason_) return this.reason_;
+    if (equipmentBlocked()) return 'a message came in';
+
+    return SimClock.scenarioElapsedMs() >= this.boundary_ ? 'a scheduled event is due' : null;
   }
 
   dispose(): void {
-    for (const event of interruptions) EventBus.getInstance().off(event, this.stop_);
+    for (const { event, stop } of this.stops_) EventBus.getInstance().off(event, stop);
   }
 }

@@ -557,7 +557,7 @@ export const scenario23Data: ScenarioData = {
             reviewHint: 'Compare the initial and final readings from both instruments over the observation interval.',
             correctIndex: 0,
             explanation:
-              "A well-kept GEO bird moves a few hundredths of a degree in hours, which is a tiny fraction of a 0.6 degree beam, so 30 s of manual hold shows no change at all. That's why manual is a sustainable bypass here, and it wouldn't be on an inclined bird.",
+              "A well-kept GEO bird moves a few hundredths of a degree in hours, which is a tiny fraction of a 0.5 degree beam, so 30 s of manual hold shows no change at all. That's why manual is a sustainable bypass here, and it wouldn't be on an inclined bird.",
             pointPenalty: 5,
           },
           mustMaintain: false,

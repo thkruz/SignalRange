@@ -96,6 +96,7 @@ const SCENARIO_21_OBJECTIVES: Scenario21Objective[] = [
     id: 'verify-data-layer',
     title: 'Verify the Data Layer',
     type: 'auto',
+    tabId: 'rx-analysis',
     // Crypto/key reads latch after a 5 s observation dwell on RX Analysis
     autoWaitSeconds: 7,
   },
@@ -261,6 +262,8 @@ async function executeObjective(page: import('@playwright/test').Page, missionCo
       break;
 
     case 'auto':
+      // The key panel is far under the spectrum: go back to it first
+      if (objective.tabId) await missionControlPage.selectTab(objective.tabId);
       // Wait for the objective itself (observation dwells latch on the tab)
       await advanceUntil(
         page,

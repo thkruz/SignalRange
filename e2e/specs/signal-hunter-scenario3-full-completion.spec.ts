@@ -129,7 +129,7 @@ test.describe('Signal Hunter Scenario 3 Full Completion', () => {
   });
 
   test('[brief-the-team] hands the team an ellipse, a cadence, and a standing instruction', async () => {
-    await answerStatusCheck(page, 'A 95% ellipse and its centre');
+    await answerStatusCheck(page, 'A 95% ellipse and its center');
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
     await waitForObjectiveComplete(missionControl, 'Brief the Team');

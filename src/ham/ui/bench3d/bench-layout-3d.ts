@@ -8,7 +8,7 @@ import type { AntennaPlace, HamDeviceKind, PortDef } from '@app/ham/ham-types';
 import type { PortRef } from '@app/ham/station/station-physical';
 import { plugFor } from '@app/site3d/cables/connectors';
 import { layPlaced, type PlacedInput, placedInput } from '@app/site3d/cables/placed-input';
-import { arc, bend, feedLine, follow } from '@app/site3d/cables/quick-form';
+import { arc, behind, bend, feedLine, follow, type Tip } from '@app/site3d/cables/quick-form';
 import { type CableEnd, type CablePlan, CableRouter, type CableRun } from '@app/site3d/cables/route-cables';
 import type { Body } from '@app/site3d/cables/space';
 import { add, type Pose, turned, turnOf, unit } from '@app/site3d/layout/pose';
@@ -17,7 +17,7 @@ import type { Point, SeatLink } from '../bench/bench-model';
 import { modelFor, type PartModel, type PartPort, ROUTED_AS, stood } from './bench-models';
 import { mateOf } from './mates';
 import { type BenchPlace, EQUIPMENT } from './places';
-import { ANTENNA_KIT, type AntennaSet, type DipolePose, dipoleAxis, dipoleHead } from './sdr-parts';
+import { ANTENNA_KIT, type AntennaSet, bootEnd, type DipolePose, dipoleAxis, dipoleHead } from './sdr-parts';
 
 export interface BenchPartInput extends AntennaSet {
   id: string;
@@ -404,7 +404,8 @@ export class BenchSpace {
     const mate = ends[far]?.mate;
     const way = mate && this.wayTo_(mate);
     if (!way || plugs.length !== 2) return undefined;
-    const points = feedLine(plugs[far], way, plugs[1 - far]);
+    const [antenna, other] = [plugs[far], plugs[1 - far]];
+    const points = [antenna.at, ...feedLine(outOf(antenna), way, outOf(other)), other.at];
 
     return { runs: [{ points: far === 0 ? points : points.reverse(), ends: cableEnds(plugs) }], radius: FEED_RADIUS };
   }
@@ -737,7 +738,7 @@ export class BenchSpace {
       room: isOnBench ? { ...this.place.layout, routes: [] } : this.place.layout,
       cables: cables.map(({ id }) => ({ id, from: `${id}:0`, to: `${id}:1`, kind: 'rx', carries: 'Receive signal' })),
       ports: cables.flatMap(({ id, plugs }) =>
-        plugs.map(({ at, out, family }, i) => [`${id}:${i}`, { at, out, connector: ROUTED_AS[family] ?? 'sma', gender: 'socket' }] as const)
+        plugs.map((p, i) => [`${id}:${i}`, { at: p.at, out: p.out, connector: ROUTED_AS[p.family] ?? 'sma', gender: 'socket', reach: stiffOf(p) }] as const)
       ),
       bodies: [this.wood_(), ...this.bodies_, ...[...this.placed_.values()].filter((p) => p.at[1] < this.top_[1] + OFF_BENCH).map(bodyOf)],
     };
@@ -775,6 +776,15 @@ interface End {
   model?: string;
 }
 
+/** A cable keeps the way it comes out of the boot for this much, mm: the drawn points of a cable are 12 mm apart */
+const PAST_BOOT = 12;
+/** Of a plug and the cable in it, what does not bend, mm from the mating face */
+const stiffOf = (plug: PlacedPlug): number => (bootEnd(plug) ?? plugFor(ROUTED_AS[plug.family] ?? 'sma', 'socket', plug.pick).reach) + PAST_BOOT;
+/** Where the cable of a plug can bend */
+const outOf = (plug: PlacedPlug): Tip => behind(plug, stiffOf(plug) / 1000);
+/** How far the arc between two plugs keeps the way of each, meters */
+const ARC_LEAVES = 0.05;
+
 /** The plugs as the router would put them on */
 const cableEnds = (plugs: readonly PlacedPlug[]): CableEnd[] =>
   plugs.map(({ at, out, family }, i) => ({ at, out, plug: plugFor(ROUTED_AS[family] ?? 'sma', 'socket', String(i)) }));
@@ -783,7 +793,7 @@ const cableEnds = (plugs: readonly PlacedPlug[]): CableEnd[] =>
 function straight(plugs: readonly PlacedPlug[], ends = cableEnds(plugs)): { runs: CableRun[]; radius: number } {
   const [a, b] = plugs;
 
-  return { runs: [{ points: arc(a, b, 13), ends }], radius: 0.0025 };
+  return { runs: [{ points: [a.at, ...arc(outOf(a), outOf(b), 13, ARC_LEAVES), b.at], ends }], radius: 0.0025 };
 }
 
 /** A cable that hangs down to the bench lies on it */

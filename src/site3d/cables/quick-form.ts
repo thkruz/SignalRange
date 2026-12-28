@@ -48,6 +48,9 @@ export function follow<T extends Tip>(thing: T, from: Tip, to: Tip): T {
   return { ...thing, at: [x + to.at[0], y + to.at[1], z + to.at[2]], out: turn(thing.out) };
 }
 
+/** The same tip, `stiff` meters further out: where the cable behind a plug can bend */
+export const behind = ({ at, out }: Tip, stiff: number): Tip => ({ at: [at[0] + out[0] * stiff, at[1] + out[1] * stiff, at[2] + out[2] * stiff], out });
+
 /** How far an arc keeps going the way it leaves a plug, meters */
 export const LEAVES_M = 0.09;
 
@@ -99,7 +102,7 @@ export function feedLine(antenna: Tip, way: readonly Vec3[], other: Tip): Vec3[]
 }
 
 /** Straight piece of a line behind each plug, meters */
-const TAIL_M = 0.05;
+const TAIL_M = 0.075;
 /** Points of a bent line */
 const BENT_POINTS = 48;
 

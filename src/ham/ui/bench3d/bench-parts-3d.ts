@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { MAST_PIGTAIL, OUTSIDE_PIGTAIL, type PlacedCable, type PlacedPlug } from './bench-layout-3d';
 import { OUTSIDE_LEAD, type PartModel } from './bench-models';
 import { join, KIT, mateOf } from './mates';
-import { ANTENNA_LEAD, ANTENNA_PLUG, type DipolePose, dipoleAxis, dipoleHead, MAST_BRACKET, plugModel } from './sdr-parts';
+import { ANTENNA_LEAD, ANTENNA_PLUG, type DipolePose, dipoleAxis, dipoleHead, MAST_BRACKET, plugModel, UHF_BOOT_END } from './sdr-parts';
 
 /** Surfaces of the cables and of the parts that are made here */
 const LOOKS: Readonly<Record<string, readonly [string, number, number]>> = {
@@ -155,7 +155,7 @@ export class PartsLibrary {
       group.add(plug);
     }
     const back: Vec3 = [x, y, z - 0.02];
-    const path: Vec3[] = seat ? [[0, 0, -MAST_PIGTAIL], back] : [ANTENNA_LEAD, [0.012, 0.09, 0.012], [0.02, 0.02, 0.03], [x, 0.002, z - 0.055], back];
+    const path: Vec3[] = seat ? [[0, 0, -MAST_PIGTAIL], back] : [ANTENNA_LEAD, [0.012, 0.09, 0.008], [0.022, 0.024, 0.012], [x, 0.004, z - 0.07], [x, y, z - 0.045], back];
     group.add(this.lead_(path));
 
     return group;
@@ -417,7 +417,7 @@ function uhfPlug({ at, out }: PlacedPlug, isLoose: boolean, cable: number, of: (
   of('Nickel').round(f, 9, 9, 0, 17, 24);
   for (const z of [2, 5, 8, 11, 14]) of('Steel').round(f, 9.3, 9.3, z, z + 1.4, 24);
   of('Nickel').round(f, 6.2, 5.4, 17, 32, 20);
-  of('Rubber').round(f, 4.6, cable * 1.1, 32, 52, 14);
+  of('Rubber').round(f, 4.6, cable * 1.1, 32, UHF_BOOT_END, 14);
   if (isLoose) {
     of('PTFE').round(f, 6, 6, -0.4, 0, 20);
     of('Gold').round(f, 1.9, 1.3, -9, -0.4, 12);

@@ -130,19 +130,19 @@ export const s06Station: HamStationConfig = {
       'Hold PTT, then Read the SWR meter. If the reading is low now, the radio, the short lead and the meter are good.',
     ],
     'test-feed-line': [
-      'Now put the long cable back in the test, with the dummy load at its far end in place of the antenna.',
-      'Both ends have plugs that do not fit each other. The barrel adapter joins the feed line to the dummy load.',
+      'Put the long cable back in the test. Its far end is at the wall plate by the window, where the lead to the outdoor antenna starts. You can do this whole test indoors.',
+      'Unplug the long feed line from the wall plate and join it to the dummy load with the barrel adapter. Plug its other end into the meter output.',
       'Read the SWR meter with PTT held. The dummy load was good a moment ago, so a bad reading now has only one new part behind it.',
     ],
     'inspect-route': [
       'Click the long feed line and choose Look closely. Follow it along the run to the window.',
       'Then prove it with the DC test. The Coax DC test card says how: switch the radio off and unplug both ends of that cable first.',
-      'Click the feed line and choose Continuity test. Center and shield must not be joined inside a good coax.',
+      'Click the feed line and choose Continuity test. With both ends unplugged, a good cable reads OL (open), because nothing joins its center to its shield. A low number of ohms means the two touch somewhere inside.',
     ],
     'replace-cable': [
       'A crushed cable is replaced, not repaired. Keep the radio switched off while you work on it.',
       'Click the long feed line and choose Swap in: Spare 15 m coax. Then open the cable worksheet in the Logbook, under Worksheets.',
-      'For the worksheet, think about rain. Water must not get into the connector, and it must not run along the cable into the room.',
+      'For the worksheet, think about rain. Self-amalgamating tape is stretchy rubber tape that bonds to itself and keeps water out. A drip loop is a low bend in the cable, so that water drips off before it reaches the connector or the room.',
     ],
     'repeat-tests': [
       'Repeat the tests in the same order as before: the dummy load first, then the antenna. That way you can compare each reading with the old one.',

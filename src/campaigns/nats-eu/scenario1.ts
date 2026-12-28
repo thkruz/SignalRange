@@ -260,7 +260,7 @@ export const natsEuScenario1Data: ScenarioData = {
             options: ['1414 MHz', '24786 MHz', '11686 MHz', '1370 MHz'],
             correctIndex: 0,
             explanation:
-              "This is a high-side LO, so IF = LO - RF, which gives 13100 - 11686 = 1414 MHz. Vermont was low-side, where IF = RF - LO, so it's the same arithmetic with the opposite sign. The 24786 MHz option adds the two frequencies instead of subtracting them. You'll see the main consequence in about ten minutes: the spectrum is inverted, so Doppler walks the wrong way on the analyzer.",
+              "This is a high-side LO, so IF = LO - RF, which gives 13100 - 11686 = 1414 MHz. Vermont's receiver was high-side too, so the arithmetic is the one you know, with new numbers. The 24786 MHz option adds the two frequencies instead of subtracting them. You'll see the main consequence in about ten minutes: the spectrum is inverted, so Doppler walks the wrong way on the analyzer. Vermont's satellites hardly moved, so you never saw it there.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -358,7 +358,7 @@ export const natsEuScenario1Data: ScenarioData = {
       nice: ['K1032', 'S0421'],
       title: 'Review the Contact Schedule',
       description:
-        'Open the Pass Schedule tab and read the AOS (acquisition of signal) time and the rise azimuth for MERIDIAN-SAR-1. The tab uses the 5 degree mask, not the geometric horizon.',
+        'Open the Pass Schedule tab and find MERIDIAN-SAR-1. AOS (acquisition of signal) is when the signal first appears at the horizon. The Above 5° columns show when and where the satellite clears the 5 degree mask, which is what the pass plan uses. Read those.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['analyzer-on-beacon'],
       timeLimitSeconds: 2 * 60,
@@ -379,7 +379,7 @@ export const natsEuScenario1Data: ScenarioData = {
             options: ['14:03, azimuth 000', '14:07, azimuth 294', '14:10, azimuth 224', '14:18, azimuth 130'],
             correctIndex: 0,
             explanation:
-              "SAR-1 rises due north at 14:03, culminates at 28 degrees in the west-north-west at 14:06:45, and sets south-west at 14:10. That's about seven minutes above the mask. The 14:18 entry on azimuth 130 is SAR-2, which is the next pass rather than this one.",
+              "SAR-1 clears the mask due north at 14:03, a minute after its signal appears at the horizon. It culminates at 28 degrees in the west-north-west at 14:06:45, and drops below the mask in the south-west at 14:10. That's about seven minutes above the mask. The 14:18 time at azimuth 130 is SAR-2, which is the next pass rather than this one.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -703,7 +703,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'downconversion-plan': {
         text: `
         <p>
-          That's the arithmetic. This LNB uses a high-side LO, which means its oscillator sits above the signal frequency, so IF is LO minus RF and the whole spectrum comes out upside down compared with Vermont. Keep that in mind, because in about ten minutes the beacon is going to drift the opposite way from what you'd expect. Now tune the receiver to the imagery carrier.
+          That's the arithmetic. This LNB uses a high-side LO, which means its oscillator sits above the signal frequency, so IF is LO minus RF and the whole spectrum comes out upside down. Vermont was the same, but those satellites hardly moved, so it never showed. Keep that in mind, because in about ten minutes the beacon is going to drift the opposite way from what you'd expect. Now tune the receiver to the imagery carrier.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

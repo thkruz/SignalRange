@@ -40,6 +40,19 @@ describe('PassPlannerService', () => {
     expect(planner.getPasses(SAT_A, SCENARIO_START_MS, { horizonHours: 1, aosElevation: 'receivable', minPeakElevation: 89.5 as Degrees })).toHaveLength(0);
   });
 
+  it('gives the part of a pass above the mask, the same as a search at the mask', () => {
+    const mask = 5 as Degrees;
+    const horizon = planner.getPasses(SAT_A, SCENARIO_START_MS, { horizonHours: 1, aosElevation: 'receivable', minPeakElevation: mask })[0];
+    const masked = planner.getPasses(SAT_A, SCENARIO_START_MS, { horizonHours: 1, minElevation: mask })[0];
+    const above = planner.maskWindow(SAT_A, horizon, mask);
+
+    expect(above).not.toBeNull();
+    expect(Math.abs(above!.upMs - masked.aosMs)).toBeLessThanOrEqual(1000);
+    expect(Math.abs(above!.downMs - masked.losMs)).toBeLessThanOrEqual(1000);
+    expect(above!.upAz).toBeCloseTo(masked.aosAz, 0);
+    expect(planner.maskWindow(SAT_A, horizon, 89.5 as Degrees)).toBeNull();
+  });
+
   it('finds the authored pass with accurate AOS/LOS/max elevation', () => {
     const passes = planner.getPasses(SAT_A, SCENARIO_START_MS, { horizonHours: 1 });
 

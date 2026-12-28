@@ -82,6 +82,9 @@ describe('a worksheet after the page is loaded again', () => {
     m.act({ type: 'worksheet.answer', id: 'mixed', values: { mode: 'AM', mhz: 1, where: {} } });
     reload(m);
     expect(el<HTMLSelectElement>('ham-ws-mixed-mode').value).toBe('FM');
+    expect(el('ham-ws-mixed-feedback').hidden).toBe(false);
+    expect(el('ham-ws-mixed-feedback').textContent).toBe('Correct. Right.');
+    expect(el('ham-ws-s01-trace-feedback').hidden).toBe(true);
     expect(el<HTMLInputElement>('ham-ws-mixed-mhz').value).toBe('146.555');
     expect(el<HTMLSelectElement>('ham-ws-mixed-where-Under-the-power-line').value).toBe('High');
   });
@@ -96,6 +99,7 @@ describe('a worksheet after the page is loaded again', () => {
     });
     for (const [part, job] of Object.entries(CHAIN)) expect(row(part)).toBe(job);
     expect(el<HTMLInputElement>('ham-ws-mixed-mhz').value).toBe('146.55');
+    expect(el('ham-ws-mixed-feedback').textContent).toBe('Correct. Right.');
   });
 
   it('starts empty when the mission is started again', () => {

@@ -21,8 +21,8 @@ export class WorksheetPanel implements StationPanel {
   private ctx_!: PanelContext;
   private root_: HTMLElement | null = null;
   private readonly status_ = new Map<string, HTMLElement>();
-  /** By sheet: puts the accepted values in its fields */
-  private readonly shows_ = new Map<string, Map<string, () => void>>();
+  /** By sheet: puts the accepted values in its fields, and the explanation under them */
+  private readonly shows_ = new Map<string, Array<() => void>>();
   /** The station can be restored after this page was made */
   private shown_: Record<string, string | undefined> = {};
 
@@ -46,7 +46,7 @@ export class WorksheetPanel implements StationPanel {
       const values = rec?.values && JSON.stringify(rec.values);
       if (values === this.shown_[id]) continue;
       this.shown_[id] = values;
-      for (const show of this.shows_.get(id)?.values() ?? []) show();
+      for (const show of this.shows_.get(id) ?? []) show();
     }
   }
 
@@ -61,7 +61,6 @@ export class WorksheetPanel implements StationPanel {
   private section_(ws: Worksheet): HTMLElement {
     const reads = new Map<string, () => Answer>();
     const shows = new Map<string, () => void>();
-    this.shows_.set(ws.id, shows);
     const sec = h('div', { class: 'hl-worksheet', 'data-testid': tid('ham-ws', ws.id) });
     const status = h('span', { 'data-testid': tid('ham-ws', ws.id, 'status') });
     this.status_.set(ws.id, status);
@@ -70,17 +69,24 @@ export class WorksheetPanel implements StationPanel {
     for (const f of ws.fields) sec.append(this.field_(ws, f, reads, shows));
     const feedback = pencil(tid('ham-ws', ws.id, 'feedback'));
     feedback.hidden = true;
+    const say = (correct: boolean, text: string): void => {
+      feedback.hidden = false;
+      feedback.className = `hl-pencil is-${correct ? 'good' : 'warn'}`;
+      feedback.textContent = (correct ? 'Correct. ' : '') + text;
+    };
+    const explain = (): void => {
+      if (this.ctx_.manager.worksheet(ws.id)?.correct) say(true, ws.explanation);
+      else feedback.hidden = true;
+    };
+    this.shows_.set(ws.id, [...shows.values(), explain]);
     const submit = button(
       tid('ham-ws', ws.id, 'submit'),
       'Submit',
       () => {
-        const values: Record<string, Answer> = {};
+        const values: WorksheetValues = {};
         for (const [k, read] of reads) values[k] = read();
         const r = this.ctx_.act({ type: 'worksheet.answer', id: ws.id, values });
-        const correct = r.ok && r.data?.correct === true;
-        feedback.hidden = false;
-        feedback.className = `hl-pencil is-${correct ? 'good' : 'warn'}`;
-        feedback.textContent = (correct ? 'Correct. ' : '') + r.message;
+        say(r.ok && r.data?.correct === true, r.message);
       },
       'hl-btn hl-btn-sign',
       `Submit ${ws.title}`

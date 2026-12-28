@@ -336,6 +336,7 @@ export class RxAnalysisTab extends BaseElement {
                       <span class="metric-label">Thermal:</span>
                       <span id="lnb-thermal-status" class="metric-value">--</span>
                     </div>
+                    <button id="lnb-warmup-wait" type="button" class="btn btn-sm btn-outline-secondary w-100 d-none">Wait Until Ready</button>
                     <div class="metric-row">
                       <span class="metric-label">LO Error:</span>
                       <span id="lnb-lo-error-display" class="metric-value">--</span>

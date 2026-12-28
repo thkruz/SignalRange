@@ -1,4 +1,5 @@
 import { manualClockEnabled } from '@app/testing/manual-clock';
+
 /**
  * @file TimeSkipController - Operator-driven fast-forward to the next contact
  * @description LEO scenarios spend most of their wall-clock time waiting for a
@@ -39,7 +40,9 @@ import { manualClockEnabled } from '@app/testing/manual-clock';
  * the operator waits or skips.
  */
 
+import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
 import { CryptoModule } from '@app/equipment/crypto';
+import type { LNBModuleCore } from '@app/equipment/rf-front-end/lnb-module/lnb-module-core';
 import { type OrbitalObserver, OrbitalSatellite, observerFromLocation } from '@app/equipment/satellite/orbital-satellite';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
@@ -50,12 +53,13 @@ import { assetSelectionState } from '@app/pages/mission-control/asset-selection-
 import { ScenarioManager } from '@app/scenario-manager';
 import { PassPlannerService, type SatellitePass, scenarioMinElevation } from '@app/services/pass-planner-service';
 import { predictSatellitePasses, usesWorkerSearch } from '@app/services/pass-prediction';
-import { SimClock } from '@app/simulation/sim-clock';
+import { FIXED_STEP_MS, SimClock } from '@app/simulation/sim-clock';
 import { trackedOrbitalSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { WeatherManager } from '@app/weather/weather-manager';
-import type { Degrees } from 'ootk';
+import type { Degrees, Milliseconds } from 'ootk';
+import { antennaRemainingMs, EquipmentWait, equipmentBlocked, LONG_MOVE_MS, lnbRemainingMs } from './equipment-wait';
 
 /** settings.timeSkip */
 export interface TimeSkipConfig {
@@ -123,6 +127,7 @@ export class TimeSkipController {
   private animationFrameId_: number | null = null;
   private objectiveSkip_: TimeSkipOffer | null = null;
   private passSkip_: SkipTarget | null = null;
+  private equipmentWait_: EquipmentWait | null = null;
   private warmupWait_: { source: WarmupSource; label: string } | null = null;
   /**
    * Worker-found passes of pinned constellation members (cached async result).
@@ -280,14 +285,54 @@ export class TimeSkipController {
     if (totalMs <= 0 || this.getWarmupWaitBlockedReason() !== null) return false;
 
     this.warmupWait_ = { source, label };
+    this.beginWait_(totalMs, label);
+    return true;
+  }
+
+  private beginWait_(totalMs: number, label: string): void {
     this.isSkipping_ = true;
     this.totalMs_ = totalMs;
     this.skippedMs_ = 0;
     this.startedAtRealMs_ = Date.now();
     if (OpsLogManager.isInitialized()) OpsLogManager.getInstance().log(`Waiting for the ${label}`, 'system', 'Time skip');
-    EventBus.getInstance().emit(Events.TIME_SKIP_STARTED, { satelliteName: '', label, isCancelable: true, targetMs: getSimulatedNowMs() + totalMs, totalMs });
-    this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+    EventBus.getInstance().emit(Events.TIME_SKIP_STARTED, {
+      satelliteName: '',
+      label,
+      isCancelable: true,
+      targetMs: getSimulatedNowMs() + totalMs,
+      totalMs,
+      runsFixedSteps: !!this.equipmentWait_,
+    });
+    if (!this.equipmentWait_ || !manualClockEnabled()) this.animationFrameId_ = requestAnimationFrame(this.frame_.bind(this));
+  }
 
+  startLnbWait(lnb: LNBModuleCore): boolean {
+    return this.startEquipment_(
+      lnbRemainingMs(lnb),
+      'LNB warm-up',
+      () => lnb.isLivePowered && lnb.isThermallyStable(),
+      () => lnb.isLivePowered
+    );
+  }
+
+  startAntennaWait(antenna: AntennaCore): boolean {
+    const duration = antennaRemainingMs(antenna);
+    if (duration <= LONG_MOVE_MS) return false;
+    const target = antenna.state.targetSatelliteId;
+    const tracking = () =>
+      antenna.isLivePowered &&
+      antenna.state.isOperational &&
+      !antenna.state.isAcuAutomationFaulted &&
+      antenna.state.trackingMode === 'program-track' &&
+      antenna.state.targetSatelliteId === target;
+    return this.startEquipment_(duration, 'antenna move', () => tracking() && !antenna.state.isSlewing, tracking);
+  }
+
+  private startEquipment_(totalMs: number, label: string, ready: () => boolean, running: () => boolean): boolean {
+    if (!Number.isFinite(totalMs) || totalMs <= 0 || this.getWarmupWaitBlockedReason() || equipmentBlocked()) return false;
+    this.equipmentWait_ = new EquipmentWait(ScenarioManager.getInstance().settings, label, ready, running);
+    SimClock.setEquipmentWait(true);
+    this.beginWait_(totalMs, label);
     return true;
   }
 
@@ -567,6 +612,8 @@ export class TimeSkipController {
       return false;
     }
 
+    if (this.equipmentWait_) return this.stepEquipment_(this.equipmentWait_);
+
     // The wait is over: the objective completed (its holds also earn the
     // frames that run during the animation, so it can finish a moment
     // early). Stop here; running on would spend the next step's time
@@ -635,6 +682,42 @@ export class TimeSkipController {
     return true;
   }
 
+  /** Process the same fixed ticks as the main loop. Yield for rendering, cancellation and propagation workers. */
+  private stepEquipment_(wait: EquipmentWait): boolean {
+    if (SimClock.isPaused('loading') || SimClock.isPaused('hidden')) return true;
+    const start = performance.now();
+    const manual = manualClockEnabled();
+    const sim = SimulationManager.hasInstance() ? SimulationManager.getInstance() : null;
+    // Allow for acceleration and a moving target, but don't keep waiting on a stalled drive.
+    const timeout = this.totalMs_ * 2 + 5000;
+    for (let count = 0; count < 240; count++) {
+      if (
+        wait.ready() ||
+        !wait.running() ||
+        wait.interrupted ||
+        SimClock.isPaused('menu') ||
+        (OpsLogManager.isInitialized() && OpsLogManager.getInstance().isPaused()) ||
+        this.skippedMs_ > timeout
+      ) {
+        this.finish_(wait.ready());
+        return false;
+      }
+      if (count > 0 && !manual && performance.now() - start >= 16) break;
+      if (sim && !sim.canStep()) break;
+      SimClock.step();
+      this.skippedMs_ += FIXED_STEP_MS;
+      EventBus.getInstance().emit(Events.UPDATE, FIXED_STEP_MS as Milliseconds);
+      if (!this.isSkipping_) return false;
+    }
+    EventBus.getInstance().emit(Events.TIME_SKIP_PROGRESS, {
+      progress: Math.min(1, this.skippedMs_ / this.totalMs_),
+      simNowMs: getSimulatedNowMs(),
+      skippedMs: this.skippedMs_,
+      totalMs: this.totalMs_,
+    });
+    return true;
+  }
+
   /** Stop a running skip where it stands. */
   cancel(): void {
     if (this.isSkipping_) {
@@ -665,7 +748,12 @@ export class TimeSkipController {
     this.objectiveSkip_ = null;
     const passSkip = this.passSkip_;
     this.passSkip_ = null;
-    const warmupWait = this.warmupWait_;
+    const warmupWait = this.equipmentWait_ ?? this.warmupWait_;
+    if (this.equipmentWait_) {
+      SimClock.setEquipmentWait(false);
+      this.equipmentWait_.dispose();
+    }
+    this.equipmentWait_ = null;
     this.warmupWait_ = null;
     if (warmupWait && OpsLogManager.isInitialized()) {
       const seconds = Math.round(this.skippedMs_ / 1000);

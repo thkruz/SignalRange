@@ -14,8 +14,10 @@ import { Events } from '@app/events/events';
 import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForAntennaState } from '@app/ops-log/station-tag';
 import { AlarmService } from '@app/services/alarm-service';
+import { antennaRemainingMs, LONG_MOVE_MS } from '@app/simulation/equipment-wait';
 import { SimClock } from '@app/simulation/sim-clock';
 import { SimulationManager } from '@app/simulation/simulation-manager';
+import { TimeSkipController } from '@app/simulation/time-skip-controller';
 import { paintWhenReady } from '@app/testing/manual-clock';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 import { WeatherManager } from '@app/weather/weather-manager';
@@ -256,6 +258,10 @@ export class ACUControlTab extends BaseElement {
                 <div id="${p}target-staged-hint" class="form-text text-warning mb-2" style="display: none;"></div>
                 <button id="${p}move-to-target-btn" class="btn btn-primary w-100" disabled>
                   Move to Target
+                </button>
+
+                <button id="${p}antenna-target-wait" type="button" class="btn btn-outline-secondary w-100 mt-2 d-none">
+                  Wait Until on Target
                 </button>
 
                 <!-- Step-Track Optimization Toggle -->
@@ -747,6 +753,8 @@ export class ACUControlTab extends BaseElement {
       }
     };
     this.addHandler_('move-to-target', moveBtn, 'click', moveHandler);
+    const wait = this.qs_('antenna-target-wait');
+    if (wait) this.addHandler_('antenna-wait', wait, 'click', () => TimeSkipController.getInstance().startAntennaWait(antenna));
   }
 
   private initBeaconControls_(antenna: (typeof this.groundStation.antennas)[0]): void {
@@ -1081,6 +1089,7 @@ export class ACUControlTab extends BaseElement {
     }
     const pick = this.stagedTargetId_ !== undefined ? this.stagedTargetId_ : state.targetSatelliteId;
 
+    this.qs_('antenna-target-wait')?.classList.toggle('d-none', this.stagedTargetId_ !== undefined || !(antennaRemainingMs(antenna) > LONG_MOVE_MS));
     const moveToTargetBtn = this.qs_<HTMLButtonElement>('move-to-target-btn');
     if (moveToTargetBtn) {
       moveToTargetBtn.disabled = state.isAcuAutomationFaulted === true || state.trackingMode !== 'program-track' || pick === null;

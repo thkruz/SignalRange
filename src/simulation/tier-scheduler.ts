@@ -1,6 +1,6 @@
 import type { Satellite } from '@app/equipment/satellite/satellite';
 import { EventBus } from '@app/events/event-bus';
-import { Events } from '@app/events/events';
+import { Events, type TimeSkipStartedData } from '@app/events/events';
 import type { PropagationSample, PropagationService, PropagationStation } from '@app/simulation/propagation/propagation-service';
 import type { SatelliteRegistry } from '@app/simulation/satellite-registry';
 import { FIXED_STEP_MS } from '@app/simulation/sim-clock';
@@ -99,8 +99,8 @@ export class TierScheduler {
   private holdStartedAt_: number | null = null;
   private holdGaveUp_ = false;
   private readonly primeTimeoutMs_: number;
-  private readonly boundSkipStart_ = () => {
-    this.inSkip_ = true;
+  private readonly boundSkipStart_ = (data: TimeSkipStartedData) => {
+    this.inSkip_ = !data.runsFixedSteps;
   };
   private readonly boundSkipEnd_ = () => {
     this.inSkip_ = false;

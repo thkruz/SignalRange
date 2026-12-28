@@ -4,7 +4,7 @@ import { captureCheckpoint, checkpointName } from '../utils/checkpoints';
 import { waitUntilHpaReady } from '../utils/hpa-warmup';
 import { pressControl, readUnit, sitDown, standUp } from '../utils/room-helpers';
 import { answerQuizByText, closeOpsLog, dismissDialogIfPresent, waitForQuizToAppear, waitForSimulationReady } from '../utils/simulation-helpers';
-import { advanceUntil, simAdvance } from '../utils/test-clock';
+import { advanceUntil, playSkip, simAdvance } from '../utils/test-clock';
 
 /**
  * Scenario 12 - "Planned Maintenance: Return to Service".
@@ -343,7 +343,13 @@ async function selectSatelliteAndMove(page: import('@playwright/test').Page, sat
   const moveBtn = page.locator('button[id$="move-to-target-btn"]');
   await expect(moveBtn).toBeEnabled({ timeout: 5000 });
   await moveBtn.click();
-  await simAdvance(page, 300);
+  await simAdvance(page, 1500);
+  const wait = page.locator('button[id$="antenna-target-wait"]');
+  await expect(wait).toBeVisible();
+  await wait.click();
+  await playSkip(page);
+  await simAdvance(page, 1500);
+  await expect(wait).toBeHidden();
 }
 
 /**
@@ -425,8 +431,13 @@ async function configureLnb(page: import('@playwright/test').Page, config: { loF
   await expect(applyBtn).toBeVisible();
   await applyBtn.click();
 
-  // LNB thermal stabilization ~3 s
-  await simAdvance(page, 4000);
+  const wait = page.locator('#lnb-warmup-wait');
+  await expect(wait).toBeVisible();
+  await wait.click();
+  await playSkip(page);
+  await simAdvance(page, 1500);
+  await expect(wait).toBeHidden();
+  await expect(page.locator('#lnb-thermal-status')).toContainText('Stable');
 }
 
 /**

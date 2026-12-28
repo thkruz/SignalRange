@@ -7,6 +7,8 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { EventAutoLogger } from '@app/ops-log/event-auto-logger';
 import { stationTagForRfModule } from '@app/ops-log/station-tag';
+import { lnbRemainingMs } from '@app/simulation/equipment-wait';
+import { TimeSkipController } from '@app/simulation/time-skip-controller';
 import { parseLocalizedNumber } from '@app/utils/parse-number';
 
 /**
@@ -28,6 +30,8 @@ export class LNBAdapter {
   private readonly domCache_: Map<string, HTMLElement> = new Map();
   private readonly boundHandlers: Map<string, EventListener> = new Map();
   private readonly stateChangeHandler: (state: Partial<LNBState>) => void;
+  private readonly waitButton_: HTMLButtonElement | null;
+  private readonly wait_ = () => TimeSkipController.getInstance().startLnbWait(this.lnbModule);
   private readonly boundUpdateHandler_: () => void;
   private readonly alarmBadge_: CardAlarmBadge;
 
@@ -45,6 +49,8 @@ export class LNBAdapter {
   constructor(lnbModule: LNBModuleCore, containerEl: HTMLElement) {
     this.lnbModule = lnbModule;
     this.containerEl = containerEl;
+    this.waitButton_ = containerEl.querySelector<HTMLButtonElement>('#lnb-warmup-wait');
+    this.waitButton_?.addEventListener('click', this.wait_);
 
     // Create alarm badge
     this.alarmBadge_ = CardAlarmBadge.create('lnb-alarm-badge-led');
@@ -436,6 +442,7 @@ export class LNBAdapter {
   private syncThermalAndLoError_(): void {
     const lnb = this.lnbModule;
     const state = lnb.state;
+    this.waitButton_?.classList.toggle('d-none', !(lnbRemainingMs(lnb) > 0));
     const thermal = this.domCache_.get('thermalStatus');
     if (thermal) {
       if (!state.isPowered) {
@@ -468,6 +475,7 @@ export class LNBAdapter {
   }
 
   dispose(): void {
+    this.waitButton_?.removeEventListener('click', this.wait_);
     // Dispose alarm badge
     this.alarmBadge_.dispose();
     // Remove EventBus listeners

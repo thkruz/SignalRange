@@ -170,6 +170,14 @@
 .ham-console .ham-sdr-slider { display: grid; gap: 4px; margin: 0; }
 .ham-console .ham-sdr-slider-head { display: flex; justify-content: space-between; }
 .ham-console .ham-sdr-slider-val { font-size: 13px; white-space: nowrap; }
+
+/* Overload: beside the RF gain slider and on the spectrum. Its place at the slider is kept, so nothing moves */
+.ham-console .sdr-overload { display: flex; align-items: center; gap: 6px; visibility: hidden; font: 600 13px/18px var(--font); color: var(--warn); pointer-events: none; }
+.ham-console .sdr-overload.is-on { visibility: visible; }
+.ham-console .sdr-overload-sign { flex: none; display: flex; }
+.ham-console .sdr-overload-gain { min-height: 18px; }
+.ham-console .sdr-main { position: relative; }
+.ham-console .sdr-overload-spectrum { position: absolute; z-index: 2; top: 28px; right: 12px; padding: 5px 10px; background: var(--panel-2); border: 1px solid var(--warn); border-radius: var(--radius); }
 .ham-console .sdr-display-controls { display: grid; gap: 10px; }
 .ham-console .sdr-btn-row { display: flex; gap: 4px; }
 .ham-console .sdr-btn-row .sdr-presets { flex: 1; min-width: 0; }

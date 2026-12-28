@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { hamTechS07Data } from '../../../src/campaigns/ham-sdr/tech/s07-it-only-fails-on-transmit';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
+import { LogPanel } from '../../../src/ham/ui/panels/log-panel';
 import { type Harness, harness } from '../../ham/manager/harness';
 import { expectedQuizIds, failing, quizLocalIds } from './solve-utils-b';
 
@@ -36,6 +37,30 @@ describe('S7 solve (K0XQW)', () => {
     read('psu+', 'radio-');
     read('radio+', 'psu-');
     expect(failing(data, 'compare-probe-points', h.m).length).toBe(before);
+  });
+
+  it('the station log shows the voltages and the current of the reset without any reading taken', () => {
+    h = harness(data.settings.hamStation!);
+    h.advance(12);
+    const host = document.createElement('div');
+    const log = new LogPanel();
+    log.mount(host, { manager: h.m, act: (a) => h.m.act(a), feedback: () => undefined, journal: [] });
+    expect(host.querySelector('[data-testid="ham-log-reset"]')).toBeNull();
+
+    h.actOk({ type: 'ptt', deviceId: 'mobile', intent: { kind: 'test' }, holdS: 3 });
+    h.advance(4, 0.25);
+    log.update(h.m);
+    const line = /Radio reset\. Just before it: supply 13\.\d V, radio 1\d\.\d V, current \d+\.\d A\./u;
+    expect(host.querySelector('[data-testid="ham-log-measurements-list"]')?.textContent).toMatch(line);
+    expect(host.querySelector('[data-testid="ham-log-note-rows"]')?.textContent).toMatch(line);
+
+    h.advance(3);
+    read('radio+', 'radio-');
+    log.update(h.m);
+    const rows = host.querySelector('[data-testid="ham-log-measurements-list"]')?.textContent;
+    expect(rows).toContain('not transmitting');
+    expect(rows).not.toContain('no load');
+    log.dispose();
   });
 
   it('can be solved step by step with the manager', () => {

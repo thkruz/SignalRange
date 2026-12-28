@@ -7,6 +7,7 @@
  */
 
 import type { HamStationManager } from '../../ham-station-manager';
+import type { HamMeasurement } from '../../ham-types';
 import type { PanelContext, StationPanel } from '../station-panel';
 import { button, emitterLabel, fmt, h, Rebuilder, textInput, tid, transcriptList } from '../ui-kit';
 import { emptyLine, sheet, stamp } from './paper';
@@ -18,6 +19,23 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'contacts', label: 'Contacts' },
   { id: 'notes', label: 'Events & notes' },
 ];
+
+/** What the station caught when a radio lost its voltage: too short to read off a meter, so the log keeps it */
+function resetLines(m: HamStationManager): { tS: number; text: string }[] {
+  return m.events('brownout').flatMap((e) => {
+    const { vSource, vRadio, currentA } = e.data ?? {};
+    if (typeof vSource !== 'number' || typeof vRadio !== 'number' || typeof currentA !== 'number') return [];
+
+    return [{ tS: e.tS, text: `Radio reset. Just before it: supply ${fmt(vSource, 1)} V, radio ${fmt(vRadio, 1)} V, current ${fmt(currentA, 1)} A.` }];
+  });
+}
+
+/** A radio that only receives still draws current, and one that restarts draws none, so its readings only say whether it transmitted */
+function loadText(m: HamStationManager, x: HamMeasurement): string {
+  if (m.config.devices.some((d) => d.id === x.placement.target && d.dcSystem)) return x.underLoad ? 'transmitting' : 'not transmitting';
+
+  return x.underLoad ? 'under load' : 'no load';
+}
 
 export class LogPanel implements StationPanel {
   readonly id = 'log';
@@ -72,7 +90,11 @@ export class LogPanel implements StationPanel {
     this.rebuilders_.receptions.run(this.lists_.receptions.lastElementChild as HTMLElement, `${m.stateVersion}`, () => this.receptions_(m));
     this.rebuilders_.measurements.run(this.lists_.measurements, `${m.stateVersion}|${m.revision}`, () => this.measurements_(m));
     this.rebuilders_.contacts.run(this.lists_.contacts, `${m.stateVersion}`, () => this.contacts_(m));
-    this.rebuilders_.notes.run(this.lists_.notes.lastElementChild as HTMLElement, `${m.notes().length}|${m.qsoNotes().length}|${this.ctx_.journal.length}`, () => this.notes_(m));
+    this.rebuilders_.notes.run(
+      this.lists_.notes.lastElementChild as HTMLElement,
+      `${m.notes().length}|${m.qsoNotes().length}|${this.ctx_.journal.length}|${m.events('brownout').length}`,
+      () => this.notes_(m)
+    );
   }
 
   dispose(): void {
@@ -120,6 +142,11 @@ export class LogPanel implements StationPanel {
   private measurements_(m: HamStationManager): void {
     const host = this.lists_.measurements;
     const rows = m.measurements().slice(-40).reverse();
+    const resets = resetLines(m);
+    if (resets.length > 0) {
+      host.append(h('div', { class: 'hl-entry', 'data-testid': 'ham-log-reset', text: resets[resets.length - 1].text }));
+      if (rows.length === 0) return;
+    }
     if (rows.length === 0) return this.empty_(host, 'No measurements yet. Use the meters.');
     const table = h(
       'table',
@@ -142,7 +169,7 @@ export class LogPanel implements StationPanel {
                 .map(([k, v]) => `${k}: ${v}`)
                 .join(', ') || '-',
           }),
-          h('td', { text: x.underLoad ? 'under load' : 'no load' }),
+          h('td', { text: loadText(m, x) }),
           h('td', {}, stamp(cur ? 'current' : 'stale', cur ? 'good' : 'warn'))
         )
       );
@@ -176,6 +203,7 @@ export class LogPanel implements StationPanel {
     const said = [...this.ctx_.journal].reverse().map((j) => ({ tS: j.tS, text: j.text }));
     const all = [
       ...said,
+      ...resetLines(m),
       ...m.notes().map((n) => ({ tS: n.tS, text: n.text })),
       ...m.qsoNotes().map((n: { tS?: number; text?: string }) => ({ tS: n.tS ?? 0, text: n.text ?? String(n) })),
     ];

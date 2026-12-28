@@ -99,11 +99,11 @@ export class PassScheduleTab extends BaseElement {
                       <th>SATELLITE</th>
                       <th>AOS</th>
                       <th>LOS</th>
+                      ${this.mask_ > 0 ? html`<th>ABOVE ${this.mask_}&deg;</th><th>AZ AT ${this.mask_}&deg;</th>` : ''}
                       <th>DURATION</th>
                       <th>MAX EL</th>
                       <th>MAX EL AT</th>
                       <th>AOS AZ</th>
-                      ${this.mask_ > 0 ? html`<th>ABOVE ${this.mask_}&deg;</th><th>AZ AT ${this.mask_}&deg;</th>` : ''}
                       <th>STATUS</th>
                     </tr>
                   </thead>
@@ -331,11 +331,11 @@ export class PassScheduleTab extends BaseElement {
         <td class="fw-bold">${pass.satelliteName}</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.aosMs)}</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.losMs)}</td>
+        ${this.mask_ > 0 ? this.maskCells_(above) : ''}
         <td class="font-monospace">${PassScheduleTab.formatCountdown_(pass.durationS * 1000)}</td>
         <td class="font-monospace">${pass.maxEl.toFixed(1)}&deg;</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.maxElMs)}</td>
         <td class="font-monospace">${PassPlannerService.formatAzimuth(pass.aosAz)}&deg;</td>
-        ${this.mask_ > 0 ? this.maskCells_(above) : ''}
         <td><span class="${statusClass} font-monospace">${status}</span></td>
       </tr>
     `;

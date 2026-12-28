@@ -93,7 +93,8 @@ export const s07Station: HamStationConfig = {
       id: S07_FAULT_ID,
       target: 'psu',
       kind: 'high-resistance-lead',
-      inspectClue: 'The DC lead is thin, its insulation is warm to the touch, and one crimp has gone dull and green. The fuse holder is fine.',
+      inspectClue:
+        'The DC lead is thin, its insulation has gone dark near one end, and the crimp there (the metal sleeve pressed onto the wire) is dull and green. The fuse holder is fine.',
       clearedBy: { action: 'repair' },
       deenergizeToRepair: true,
     },
@@ -133,12 +134,12 @@ export const s07Station: HamStationConfig = {
     'reproduce-reset': [
       'Click the mobile radio and choose Operate. Set it to high power and leave the dummy load connected.',
       'Set Talk for to a few seconds and press PTT. Watch the radio display while it transmits.',
-      'Open the Logbook at Station log, then Events & notes. The entry tells you what the supply voltage did at the moment of the reset.',
+      'Open the Logbook at Station log, then Measurements. The line at the top gives the supply voltage, the radio voltage and the current just before the reset.',
     ],
     'compare-probe-points': [
       'The Measure under load card in the Reference cards explains the method. A voltage reading without load hides this kind of fault.',
       'Click the power supply and choose Pick up the multimeter. Set the dial to DCV and press READ. Then do the same with the DC lead at the radio end.',
-      'You need three readings: the supply while you transmit, the radio end while you receive, and the radio end while you transmit. Compare the two that you took under load.',
+      'You need two readings while the radio receives: one at the supply and one at the radio end. The readings for transmitting are already in the Station log, in the line about the reset.',
     ],
     'explain-missing-voltage': [
       'Open the voltage worksheet in the Logbook, under Worksheets. Your readings are at Station log, then Measurements.',
@@ -147,7 +148,7 @@ export const s07Station: HamStationConfig = {
     ],
     'repair-lead': [
       'Switch the power supply off before you touch the lead. The Repairing a power lead card gives the order of the work.',
-      'Click the DC lead and choose Check. Inspect lead and connectors first, then Replace lead (keep fuse).',
+      'Click the supply and choose Check to look at its lead. Then choose Repair to replace the lead.',
       'The fuse protects the wire from fire, so it stays in the new lead. Afterward, switch the supply on, then the radio.',
     ],
     'verify-transmit-load': [

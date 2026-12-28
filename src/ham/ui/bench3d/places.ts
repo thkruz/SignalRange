@@ -67,7 +67,7 @@ export interface FurnishedRoom {
 const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'shack', eye: [0.27, 1.3, -0.28], look: [0.27, 0.8, -0.86] };
 
 /** The shelf under the bench, where the supplies and the battery stand */
-const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.86, 0.12], look: [0.5, 0.46, -0.9] };
+const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.66, 0.12], look: [0.5, 0.44, -0.9] };
 
 /** Where the leads of the antennas in the yard come in, right of the bench */
 const WALL_PLATE: Spot = { id: 'wall-plate', name: 'Wall plate', room: 'shack', eye: [0.72, 1.42, -0.55], look: [1.08, 1.14, -1.28] };

@@ -610,6 +610,7 @@ export const ALLOWED_LITERAL_TIMES: Record<string, string[]> = {
     '03:25',
     '03:25',
     '03:25',
+    '03:25',
     '03:27',
     '03:29',
     '03:31',

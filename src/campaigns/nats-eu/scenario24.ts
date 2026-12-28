@@ -181,8 +181,8 @@ export const natsEuScenario24Data: ScenarioData = {
     ],
 
     // M3 - three contacts, two sites. Every P1 must be assigned for the plan
-    // to validate; SAR-1 and SAR-3 can only be flown from Galway tonight,
-    // SAR-2 only from Shetland.
+    // to validate; SAR-1 and SAR-3 are booked at Galway tonight,
+    // SAR-2 at Shetland (Shetland also sees SAR-1 and SAR-3).
     contactSchedule: {
       stationIds: ['GW-01', 'SH-02'],
       requiredPriorityAtOrAbove: 1,
@@ -329,7 +329,7 @@ export const natsEuScenario24Data: ScenarioData = {
           timeS: 1620,
           timestampLabel: '03:27 UTC',
           actor: 'svc-monitor',
-          action: 'SH-02 frame timestamps +240 us ahead of Rotterdam reference and increasing; GW-01 in line',
+          action: 'SH-02 frame timestamps ahead of Rotterdam reference since 03:25; GW-01 in line',
           category: 'config',
           severity: 'warning',
           isAnomaly: true,
@@ -382,7 +382,7 @@ export const natsEuScenario24Data: ScenarioData = {
       nice: ['K0689', 'S0807'],
       title: 'Plan the Network',
       description:
-        "Open the Contact Plan and assign SAR-1 and SAR-3 to Galway and SAR-2 to Shetland. That's three P1 contacts with no overlaps, and the plan should read DECONFLICTED.",
+        "Open the Contact Plan and assign SAR-1 and SAR-3 to Galway and SAR-2 to Shetland. That's three P1 contacts with no overlaps, and the plan should read DECONFLICTED. Shetland can see SAR-1 and SAR-3 too, but Meridian has booked those two at Galway.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['take-command'],
       timeLimitSeconds: 4 * 60,
@@ -756,7 +756,7 @@ export const natsEuScenario24Data: ScenarioData = {
         },
         {
           type: 'gpsdo-reference-mode-set',
-          description: 'SH-02 Reference in Holdover',
+          description: 'SH-02 Reference in Holdover for 20 Seconds',
           params: { referenceMode: 'holdover' },
           mustMaintain: true,
           maintainDuration: 20,
@@ -854,7 +854,7 @@ export const natsEuScenario24Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Incident Log',
             documentLine:
-              '03:01-03:16Z rain band GW-01 (30 mm/h). 03:15Z SAR-2 conjunction-avoidance burn; post-burn set loaded {{at:obj:load-the-ephemeris|03:25}}Z. 03:20-03:29Z SAR-1 NMW collect GW-01 under terrestrial carrier 11690 MHz (1410 IF), notch 1410/2/30, C/N > 7 dB - delivered. 03:25Z GNSS spoof on SH-02 reference (+2 us/s), GW-01 clean; SH-02 to holdover {{at:obj:shetland-holdover|03:27}}Z. 03:31Z SAR-2 NMW collect SH-02 on the oscillator, collecting to LOS 03:41Z.',
+              '03:01-03:16Z rain band GW-01 (30 mm/h). 03:15Z SAR-2 conjunction-avoidance burn; post-burn set loaded {{at:obj:load-the-ephemeris|03:25}}Z. 03:20-03:29Z SAR-1 NMW collect GW-01 under terrestrial carrier 11690 MHz (1410 IF), notch 1410/2/30, C/N > 7 dB - delivered. 03:25Z GNSS spoof on SH-02 reference (+2 us/s), GW-01 clean; SH-02 to holdover {{at:event:gnss-holdover|03:26}}Z, offset frozen at +{{val:gnss-holdover-offset:1|120}} us. 03:31Z SAR-2 NMW collect SH-02 on the oscillator, collecting to LOS 03:41Z.',
           },
           mustMaintain: false,
         },

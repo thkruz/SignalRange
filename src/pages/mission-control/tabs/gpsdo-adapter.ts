@@ -151,7 +151,8 @@ export class GPSDOAdapter {
     // Keep the GPSDO's physical switch and GnssThreatManager's reference mode
     // coherent (same coupling as the SDR console's REF toggle): switch down is
     // holdover and clears spoof exposure; switch up is trusting GNSS again.
-    if (GnssThreatManager.isInitialized()) {
+    // Only at a station inside the spoof: the switch at the honest site says nothing about the other one.
+    if (GnssThreatManager.isInitialized() && GnssThreatManager.getInstance().affectsStation(this.groundStationId_)) {
       GnssThreatManager.getInstance().setReferenceMode(isChecked ? 'gnss' : 'holdover');
     }
   }

@@ -7,13 +7,17 @@ import '../helpers/all-campaigns';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { natsEuCampaignData } from '@app/campaigns/nats-eu/campaign-data';
+import { galwayGroundStation } from '@app/campaigns/nats-eu/ground-stations';
 import { natsEuScenario25Data } from '@app/campaigns/nats-eu/scenario25';
 import { natsEuScenario26Data } from '@app/campaigns/nats-eu/scenario26';
 import { natsEuScenario27Data } from '@app/campaigns/nats-eu/scenario27';
 import { natsEuScenario28Data } from '@app/campaigns/nats-eu/scenario28';
+import { observerFromLocation } from '@app/equipment/satellite/orbital-satellite';
 import type { EvidenceFactId, Objective } from '@app/objectives/objective-types';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SCENARIOS } from '@app/scenario-manager';
+import { PassPlannerService } from '@app/services/pass-planner-service';
+import type { Degrees } from 'ootk';
 import { describe, expect, it } from 'vitest';
 
 const DRILLS: ScenarioData[] = [natsEuScenario25Data, natsEuScenario26Data, natsEuScenario27Data, natsEuScenario28Data];
@@ -199,5 +203,29 @@ describe('S28 Vendor Session', () => {
     expect(objectiveOf(scenario, 'cut-the-session').conditions[0].params).toMatchObject({ accountId: 'svc-vendor', accountStatus: 'disabled' });
     expect(objectiveOf(scenario, 'flag-the-flows').conditions.map((c) => c.params!.eventId)).toEqual(['evt-flow', 'evt-acu-burst']);
     expect(objectiveOf(scenario, 'flag-the-flows').prerequisiteObjectiveIds).toEqual(['cut-the-session']);
+  });
+});
+
+/** The pass that a drill names must be the first one on the Pass Schedule, which lists passes from the horizon up (#572, #573). */
+describe('nats-eu drills: the next pass', () => {
+  const passes = (scenario: ScenarioData) => {
+    const start = Date.parse(`${scenario.settings.scenarioStartDate}T${scenario.settings.scenarioStartWallTime}Z`);
+    const options = { aosElevation: 'receivable' as const, minPeakElevation: 0 as Degrees, observer: observerFromLocation(galwayGroundStation.location) };
+    const planner = new PassPlannerService();
+
+    return scenario.settings.satellites!.flatMap((sat) => planner.getPasses(sat as never, start, options)).sort((a, b) => a.aosMs - b.aosMs);
+  };
+  const clock = (ms: number): string => new Date(ms).toISOString().slice(11, 19);
+
+  it('S26: SAR-1 flies inside the window of the access request', () => {
+    const [next] = passes(natsEuScenario26Data);
+    expect(next.noradId).toBe(61701);
+    expect(clock(next.aosMs) >= '06:08:00' && clock(next.losMs) <= '06:17:00', `${clock(next.aosMs)} to ${clock(next.losMs)}`).toBe(true);
+  });
+
+  it('S28: SAR-2 rises at 23:50', () => {
+    const [next] = passes(natsEuScenario28Data);
+    expect(next.noradId).toBe(61702);
+    expect(clock(next.aosMs).slice(0, 5)).toBe('23:50');
   });
 });

@@ -21,6 +21,8 @@ afterEach(() => {
   HamStationManager.destroy();
 });
 
+/** The models of the plugs are not in git */
+const hasModels = existsSync('public/cctv/ham/bench');
 const START_MM = 1;
 const ASKEW_DEG = 10;
 /** How far past the plug its first direction is read, mm */
@@ -107,7 +109,7 @@ function leaving(points: readonly Vec3[], { at, out }: PlacedPlug, rearMm: numbe
 describe('a cable on the 3D bench leaves the rear end of its plug, along the plug', () => {
   it('is looked at in every mission with a station', () => expect(missions.length).toBeGreaterThan(8));
 
-  it.each(missions)('%s', async (_id, station) => {
+  it.skipIf(!hasModels).each(missions)('%s', async (_id, station) => {
     const { m } = harness(structuredClone(station));
     const room = await openPlace(station.bench3d ?? 'shack');
     const models = m.devices().map((d) => modelFor({ kind: d.kind, profileId: d.profileId, antennaKind: d.antenna?.kind, ports: m.ports(d.id) } as never, room.catalog).model);
@@ -127,7 +129,6 @@ describe('a cable on the 3D bench leaves the rear end of its plug, along the plu
         })
       )
     );
-    if (process.env.SHOW) console.log(found.map((f) => `${_id} ${f.form} ${f.plug} rear ${f.rear.toFixed(1)} off ${f.offMm.toFixed(1)} askew ${f.askewDeg.toFixed(0)}`).join('\n'));
     expect(found.length).toBe(forms.full.cables.length * 4);
     expect(found.filter((f) => f.offMm > START_MM || f.askewDeg > ASKEW_DEG).map((f) => `${f.form} ${f.plug}: ${f.offMm.toFixed(1)} mm, ${f.askewDeg.toFixed(0)} degrees`)).toEqual(
       []

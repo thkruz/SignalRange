@@ -169,7 +169,7 @@ test.describe('nats-eu Scenario 1 Full Completion', () => {
     await advanceMissionClockToUtc(page, '2027-03-15T14:10:30Z');
     await setRxModemFrequency(page, missionControl, 1370);
     await fillAndChange(page, '#sa-center-freq', '1397');
-    await answerSystemQuiz(page, 'Imagery 1370 MHz, beacon 1397 MHz; AOS 14:18');
+    await answerSystemQuiz(page, 'Imagery 1370 MHz, beacon 1397 MHz; above 5° at 14:18');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Retune for SAR-2');
   });

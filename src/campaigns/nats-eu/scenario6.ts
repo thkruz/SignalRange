@@ -894,7 +894,7 @@ export const natsEuScenario6Data: ScenarioData = {
       'acquire-sar1': {
         text: `
         <p>
-          You've got SAR-1, so the pass comes first. The log has been sitting there since this morning and it'll keep until the pass is over, and the satellite won't wait for you.
+          You've got SAR-1, so the pass comes first. The log has been sitting there since this morning and it'll keep until you have a decode, and the satellite won't wait for you.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

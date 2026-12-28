@@ -79,7 +79,7 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     id: 'baseline-dashboard',
     title: 'Pre-Transit Baseline',
     type: 'quiz',
-    correctAnswer: 'Anything odd after the window opens gets blamed on the Sun, so a hidden fault only shows if the board was clean first',
+    correctAnswer: 'Anything odd after the window opens gets blamed on the Sun, and a clean board first helps you tell a new fault from an old one',
   },
   {
     id: 'transit-geometry-quiz',

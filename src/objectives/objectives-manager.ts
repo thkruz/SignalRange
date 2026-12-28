@@ -3816,6 +3816,9 @@ export class ObjectivesManager {
         // threshold. Pair with requiresObservation on gps-timing so the read counts.
         if (!GnssThreatManager.isInitialized()) return false;
         const minUs = condition.params?.minOffsetUs ?? 20;
+        // A probe reads the offset with the receiver listening: name the mode it needs
+        const neededMode = condition.params?.referenceMode;
+        if (neededMode && !GnssThreatManager.getInstance().isReferenceModeSet(neededMode)) return false;
         const offsetUs = GnssThreatManager.getInstance().timeOffsetUsFor(gs.state.id);
         this.observe_({ timeOffsetUs: Number(offsetUs.toFixed(1)) });
         return Math.abs(offsetUs) >= minUs;

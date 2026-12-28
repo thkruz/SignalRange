@@ -4,8 +4,9 @@ import { qs } from '@app/engine/utils/query-selector';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { fillDialogTokens } from '@app/modal/dialog-tokens';
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
 import { ScenarioManager } from '@app/scenario-manager';
-import { type AccountStatus, type AuditSeverity, SecurityConsoleCore } from '@app/security-console/security-console-core';
+import { type AccountStatus, type AuditEventConfig, type AuditSeverity, hasDateLabel, SecurityConsoleCore } from '@app/security-console/security-console-core';
 import { TransecManager, type TransecMode } from '@app/transec/transec-manager';
 import './security-console-tab.css';
 
@@ -40,7 +41,7 @@ export class SecurityConsoleTab extends BaseElement {
   private readonly boundUpdateHandler_: () => void;
   private readonly domCache_ = new Map<string, HTMLElement>();
   private lastSyncTime_ = 0;
-  private lastVisibleLogCount_ = -1;
+  private lastLogKey_ = '';
 
   constructor(containerId: string) {
     super();
@@ -95,6 +96,7 @@ export class SecurityConsoleTab extends BaseElement {
               </thead>
               <tbody id="sec-audit-body"></tbody>
             </table>
+            <p id="sec-audit-note" class="sec-audit-note" hidden>Times without a date are from this shift's day.</p>
           </div>
         </div>
       </div>
@@ -238,11 +240,34 @@ export class SecurityConsoleTab extends BaseElement {
     this.lastSyncTime_ = now;
 
     // Time-scheduled audit entries can surface mid-mission; only rebuild the
-    // rows when a new one appears so flag buttons aren't churned under a click.
-    if (this.hasSecurity_ && SecurityConsoleCore.getInstance().getVisibleLog().length !== this.lastVisibleLogCount_) {
+    // rows when a new one appears or an answer settles one, so flag buttons aren't churned under a click.
+    if (this.hasSecurity_ && this.logKey_(SecurityConsoleCore.getInstance().getVisibleLog()) !== this.lastLogKey_) {
       this.renderAuditLog_();
     }
     this.syncDomWithState_();
+  }
+
+  /** The answer given for a flagged entry, once its step is complete */
+  private dispositionOf_(entry: AuditEventConfig): 'benign' | 'finding' | null {
+    if (!entry.disposition || !SecurityConsoleCore.getInstance().isEventAcknowledged(entry.id)) return null;
+
+    return ObjectivesManager.getInstance().getObjectiveState(entry.disposition.objectiveId)?.isCompleted ? entry.disposition.result : null;
+  }
+
+  /** Changes when a row appears or an answer settles one */
+  private logKey_(visible: readonly AuditEventConfig[]): string {
+    return `${visible.length}|${visible.map((e) => this.dispositionOf_(e) ?? '').join('')}`;
+  }
+
+  private flagBadgeHtml_(entry: AuditEventConfig): string {
+    switch (this.dispositionOf_(entry)) {
+      case 'benign':
+        return '<span class="sec-badge sec-badge-good">BENIGN</span>';
+      case 'finding':
+        return '<span class="sec-badge sec-badge-bad">FINDING</span>';
+      default:
+        return '<span class="sec-badge sec-badge-warn">FLAGGED</span>';
+    }
   }
 
   private renderAuditLog_(): void {
@@ -256,7 +281,9 @@ export class SecurityConsoleTab extends BaseElement {
 
     const core = SecurityConsoleCore.getInstance();
     const visible = core.getVisibleLog();
-    this.lastVisibleLogCount_ = visible.length;
+    this.lastLogKey_ = this.logKey_(visible);
+    const dateNote = this.cache_('sec-audit-note');
+    if (dateNote) dateNote.hidden = !visible.some(hasDateLabel);
 
     if (visible.length === 0) {
       body.innerHTML = html`<tr><td colspan="6" class="text-muted">No audit entries yet.</td></tr>`;
@@ -267,15 +294,13 @@ export class SecurityConsoleTab extends BaseElement {
     body.innerHTML = visible
       .map((entry) => {
         const flagged = core.isEventAcknowledged(entry.id);
-        const flagCell = flagged
-          ? '<span class="sec-badge sec-badge-bad">FLAGGED</span>'
-          : `<button class="btn btn-sm btn-outline-secondary" data-event-id="${entry.id}">Flag</button>`;
+        const flagCell = flagged ? this.flagBadgeHtml_(entry) : `<button class="btn btn-sm btn-outline-secondary" data-event-id="${entry.id}">Flag</button>`;
 
         return html`
         <tr>
           <td class="font-monospace small">${entry.timestampLabel === undefined ? '—' : fillDialogTokens(entry.timestampLabel)}</td>
           <td class="font-monospace small">${entry.actor}</td>
-          <td>${entry.action}</td>
+          <td>${fillDialogTokens(entry.action)}</td>
           <td class="small">${entry.category}</td>
           <td><span class="sec-badge ${SEVERITY_BADGE_CLASS[entry.severity]}">${entry.severity.toUpperCase()}</span></td>
           <td class="text-end">${flagCell}</td>

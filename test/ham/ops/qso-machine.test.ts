@@ -27,7 +27,7 @@ describe('QsoMachine', () => {
   it('completes a full contact only after reply heard, exchange and identify', () => {
     const q = mk();
     q.onPlayerEmission(call(), { kind: 'cq' }, 0);
-    const em = q.tick(2);
+    const em = q.tick(6);
     expect(em).toHaveLength(1);
     expect(em[0].payload.text).toContain('K0TST this is N0ABC');
     q.notePlayerHeard(em[0].id, 0.9);
@@ -42,10 +42,18 @@ describe('QsoMachine', () => {
     expect(q.isValidContact(c.id)).toBe(true);
   });
 
+  it('answers after the real end when the player lets go early', () => {
+    const q = mk();
+    q.onPlayerEmission(playerEmission({ freqHz: F, endS: 60 }), { kind: 'cq' }, 0);
+    q.playerReleased(1);
+    expect(q.tick(2.9)).toHaveLength(0);
+    expect(q.tick(3)).toHaveLength(1);
+  });
+
   it('low intelligibility does not set playerHeardRemote', () => {
     const q = mk();
     q.onPlayerEmission(call(), { kind: 'cq' }, 0);
-    const em = q.tick(2);
+    const em = q.tick(6);
     q.notePlayerHeard(em[0].id, 0.4);
     expect(q.getContacts()[0].playerHeardRemote).toBe(false);
   });
@@ -103,7 +111,7 @@ describe('QsoMachine', () => {
   it('remote complains about an overdriven mic, then accepts a corrected drive', () => {
     const q = mk();
     q.onPlayerEmission(playerEmission({ freqHz: F, audioDrive: 9 }), { kind: 'cq' }, 0);
-    expect(q.tick(2)[0].payload.text).toContain('Back off from the microphone');
+    expect(q.tick(6)[0].payload.text).toContain('Back off from the microphone');
     q.onPlayerEmission(playerEmission({ freqHz: F, audioDrive: 5 }), { kind: 'reply', item: 'report' }, 10);
     expect(q.getContacts()[0].exchanged).toContain('mic-adjusted');
   });
@@ -114,6 +122,6 @@ describe('QsoMachine', () => {
     const s = q.getState();
     const q2 = mk();
     q2.restoreState(JSON.parse(JSON.stringify(s)));
-    expect(q2.tick(2)).toHaveLength(1);
+    expect(q2.tick(6)).toHaveLength(1);
   });
 });

@@ -25,6 +25,8 @@ export interface Outgoing {
   viaSatellite?: string;
   payload?: EmissionPayload;
   bandwidthHz?: number;
+  /** End of the player's transmission this one answers. Letting go early moves the answer forward by the same time */
+  afterS?: number;
   /** Free tag so the owning module can map the emission back to a contact */
   tag?: string;
 }
@@ -43,6 +45,16 @@ export class Outbox {
 
   push(o: Outgoing): void {
     this.items_.push(o);
+    this.items_.sort((a, b) => a.dueS - b.dueS);
+  }
+
+  /** The player let go of the key at `nowS`: answers that waited for a later planned end move forward */
+  playerReleased(nowS: number): void {
+    for (const o of this.items_) {
+      if (o.afterS === undefined || o.afterS <= nowS) continue;
+      o.dueS -= o.afterS - nowS;
+      o.afterS = nowS;
+    }
     this.items_.sort((a, b) => a.dueS - b.dueS);
   }
 

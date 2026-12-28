@@ -408,7 +408,7 @@ export const frontlineScenario16Data: FrontlineScenarioData = withPlaces(
         conditions: [
           eventFired(S16_EVENT_NOTICE, 'Provider notice delivered'),
           eventFired(S16_EVENT_OUTAGE, 'SkyLink service has stopped'),
-          samplesCurrent(SKY, ['local', 'provider', 'application'], 'Current local, provider and application readings taken'),
+          samplesCurrent(SKY, ['local', 'provider', 'application'], 'Current local, provider and application readings taken', S16_EVENT_OUTAGE),
           layerObserved(SKY, 'provider', { status: 'down' }, 'Provider outage observed'),
           layerObserved(SKY, 'local', { status: 'up' }, 'Local network observed up'),
           handoverValid('external', 'Separate external limitation recorded'),

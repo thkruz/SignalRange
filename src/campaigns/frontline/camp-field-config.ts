@@ -24,7 +24,7 @@ export function campServiceConfig(): ServiceModelConfig {
         accountId: 'camp-skylink',
         providerId: 'skylink-net',
         linkTargetIds: ['skylink-cable', 'skylink-cable:dish', 'skylink-cable:router'],
-        profile: { downMbps: 120, upMbps: 15, rttMs: 45, lossPct: 0.5 },
+        profile: { downMbps: 120, upMbps: 15, rttMs: 45, lossPct: 0.5, rttSpreadMs: 6 },
       },
       {
         id: CAMP_VSAT_SERVICE,
@@ -34,7 +34,7 @@ export function campServiceConfig(): ServiceModelConfig {
         accountId: 'camp-eurosat',
         providerId: 'eurosat-net',
         linkTargetIds: ['vsat-feed', 'vsat-ifl', 'vsat-ifl:lnb', 'vsat-ifl:modem'],
-        profile: { downMbps: 20, upMbps: 4, rttMs: 620, lossPct: 0.5 },
+        profile: { downMbps: 20, upMbps: 4, rttMs: 620, lossPct: 0.5, rttSpreadMs: 60 },
       },
     ],
     accounts: [

@@ -7,17 +7,22 @@
  * proves the condition will latch satisfied in-scenario.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { natsEuSandboxData } from '../../src/campaigns/nats-eu/sandbox';
 import { CommandingManager } from '../../src/commanding/commanding-manager';
 import { ContactScheduleManager } from '../../src/contact-schedule/contact-schedule-manager';
 import { EventBus } from '../../src/events/event-bus';
+import { Events } from '../../src/events/events';
 import { GnssThreatManager } from '../../src/gnss-threat/gnss-threat-manager';
 import { LinkBudgetManager } from '../../src/link-budget/link-budget-manager';
+import { fillDialogTokens } from '../../src/modal/dialog-tokens';
 import { ScenarioManager } from '../../src/scenario-manager';
+import { EventTimeLedger } from '../../src/scenarios/event-time-ledger';
 import { SecurityConsoleCore } from '../../src/security-console/security-console-core';
+import { SimulationManager } from '../../src/simulation/simulation-manager';
 import { SpaceEventManager } from '../../src/space-events/space-event-manager';
 import { TransecManager } from '../../src/transec/transec-manager';
+import type { Milliseconds } from '../../src/types';
 
 beforeEach(() => {
   // Load the sandbox settings so every manager reads its real opt-in block.
@@ -278,6 +283,38 @@ describe('nats-eu M8 - GNSS spoofing / timing attack', () => {
     const frozen = mgr.state.timeOffsetUs;
     mgr.advance(60);
     expect(mgr.state.timeOffsetUs).toBe(frozen);
+  });
+
+  it('records the first frozen offset, and sets the time right only after the named objective, with the spoof over and GNSS selected', () => {
+    let sar2Live = false;
+    vi.spyOn(SimulationManager, 'getInstance').mockReturnValue({
+      objectivesManager: { getObjectiveState: () => ({ isActive: sar2Live, isCompleted: false }), getObjectiveStates: () => [] },
+    } as unknown as SimulationManager);
+    ScenarioManager.getInstance().settings = {
+      ...natsEuSandboxData.settings,
+      gnssThreat: { groundStationIds: ['GW-01'], spoofStartS: 0, spoofEndS: 0, offsetDriftUsPerS: 2, realignAfterObjectiveId: 'acquire-sar2' },
+    };
+    EventTimeLedger.begin();
+    const mgr = GnssThreatManager.getInstance();
+    const tick = () => EventBus.getInstance().emit(Events.UPDATE, 16 as Milliseconds);
+    mgr.setSpoofActive(true);
+    mgr.advance(190);
+    mgr.setReferenceMode('holdover');
+    expect(EventTimeLedger.getValue('gnss-holdover-offset')).toBeCloseTo(380, 5);
+    expect(EventTimeLedger.getTime('event:gnss-holdover')).toBeDefined();
+    expect(fillDialogTokens('{{val:gnss-holdover-offset:1|?}} {{at:event:gnss-holdover:s|?}}')).toMatch(/^380\.0 \d\d:\d\d:\d\d$/u);
+    mgr.setSpoofActive(false);
+
+    tick();
+    expect(mgr.timeOffsetUsFor('GW-01')).toBeCloseTo(380, 5);
+    sar2Live = true;
+    tick();
+    expect(mgr.timeOffsetUsFor('GW-01')).toBeCloseTo(380, 5); // still in holdover
+    mgr.setReferenceMode('gnss');
+    tick();
+    expect(mgr.timeOffsetUsFor('GW-01')).toBe(0);
+    EventTimeLedger.end();
+    vi.restoreAllMocks();
   });
 
   it('gpsdo-time-offset-exceeds reads the walked offset only inside the spoofer footprint; -stable counts mission seconds since it last moved', () => {

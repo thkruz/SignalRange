@@ -184,7 +184,7 @@ export const natsEuScenario22Data: ScenarioData = {
         {
           id: 'evt-s17-export',
           timeS: 0,
-          timestampLabel: '12 Apr 02:33 UTC',
+          timestampLabel: '12 Apr {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}} UTC',
           actor: 'svc-legacy',
           action: 'Configuration read: full station configuration exported (antenna, LNB LO, modem plan, contact schedule) - no change ticket',
           category: 'config',
@@ -215,7 +215,8 @@ export const natsEuScenario22Data: ScenarioData = {
           timeS: 0,
           timestampLabel: '19 Apr 05:10 UTC',
           actor: 'svc-monitor',
-          action: 'GW-01 frame timestamps +240 us ahead of Rotterdam reference and increasing; GNSS spoof local to Galway 05:08-05:36, SH-02 clean',
+          action:
+            'GW-01 frame timestamps +240 us ahead of Rotterdam reference and increasing; GNSS spoof local to Galway 05:08-{{rec:nats-eu-scenario20/all-clear at HH:MM|05:35}}, SH-02 clean',
           category: 'config',
           severity: 'warning',
           isAnomaly: true,
@@ -266,7 +267,7 @@ export const natsEuScenario22Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Five closed records say that five things happened. The report says whether they\'re one thing: it can write "the same source, the same method, the same shopping list" if the evidence supports it, and it must say where the evidence stops. A name for the actor is a claim the station can\'t back up, and refusing to link the records throws the evidence away. There are thirty minutes to AOS.',
+              'Five closed records say that five things happened. The report says whether they\'re one thing: it can write "one actor, one method, one list of parameters" if the evidence supports it, and it must say where the evidence stops. A name for the actor is a claim the station can\'t back up, and refusing to link the records throws the evidence away. There are thirty minutes to AOS.',
             reviewHint: 'Reread the brief on what the report may say, and where the evidence stops.',
             pointPenalty: 5,
           },
@@ -387,7 +388,8 @@ export const natsEuScenario22Data: ScenarioData = {
           description: 'Common Thread',
           params: {
             character: Character.SYSTEM,
-            question: 'What does every entry after 12 April have in common with the configuration export at 02:33 that morning?',
+            question:
+              'What does every entry after 12 April have in common with the configuration export at {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}} that morning?',
             options: [
               'Each used something in it: the frequencies, the carrier, the timing and the command plan',
               "Nothing: the export was a read, not a change, and reads don't cause incidents on their own",
@@ -429,7 +431,7 @@ export const natsEuScenario22Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What is the first line of the timeline?',
             options: [
-              '12 Apr 01:58 password spray on svc-legacy; 02:33 station configuration exported, no change ticket',
+              '12 Apr 01:58 password spray on svc-legacy; {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}} station configuration exported, no change ticket',
               '12 Apr 02:25 terrestrial carrier on the SAR-1 downlink - the first attack, and where the report begins',
               '12 Apr: incident INC-2027-0412-GW01 opened by Group CSIRT on a general warning, as the first entry',
               '14 Jan: svc-legacy decommissioned but left active - the root cause, and where the report begins',
@@ -441,7 +443,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Timeline',
             documentLine:
-              '12 Apr 01:58Z password spray on svc-legacy (decommissioned 14 Jan, still active; disabled the same night). 02:33Z full station configuration exported by svc-legacy, no change ticket. Every subsequent event used a parameter contained in that export.',
+              '12 Apr 01:58Z password spray on svc-legacy (decommissioned 14 Jan, still active; disabled the same night). {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}}Z full station configuration exported by svc-legacy, no change ticket. Every subsequent event used a parameter contained in that export.',
           },
           mustMaintain: false,
         },
@@ -479,7 +481,7 @@ export const natsEuScenario22Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which line completes the timeline?',
             options: [
-              '14 Apr terrestrial interference 11726/11690 MHz; 16 Apr uplink denial 14035 MHz; 19 Apr GNSS spoof 05:08-05:36; 21 Apr replay',
+              '14 Apr terrestrial interference 11726/11690 MHz; 16 Apr uplink denial 14035 MHz; 19 Apr GNSS spoof 05:08-{{rec:nats-eu-scenario20/all-clear at HH:MM|05:35}}; 21 Apr replay',
               'Four attacks defeated: notch filter, TRANSEC, holdover, key rotation - the station held every time and nothing was lost',
               '14-21 Apr: escalating hostile activity by a state actor against NATS Europe, culminating in an attempted seizure of the command link',
               '14 Apr interference; 16 Apr jamming; 19 Apr GPS outage; 21 Apr counter fault - four unrelated events in one bad week',
@@ -491,7 +493,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Timeline',
             documentLine:
-              '14 Apr terrestrial interference 11726 then 11690 MHz, 60 s on / 30 s off, following the station frequency plan (IR-2027-0414-GW01 to ComReg). 16 Apr uplink denial on the reissued 14035 MHz TT&C carrier; HOP-SAR2-04 spent. 19 Apr GNSS spoof local to GW-01 05:08-05:36Z, +2 us/s, SH-02 clean; SAR-1 flown in holdover. 21 Apr replay of HK-DUMP at SAR-2 09:26Z, counter stale, key intact; Q2 rotated to Q2b out of cycle.',
+              '14 Apr terrestrial interference 11726 then 11690 MHz, 60 s on / 30 s off, following the station frequency plan (IR-2027-0414-GW01 to ComReg). 16 Apr uplink denial on the reissued 14035 MHz TT&C carrier; HOP-SAR2-04 spent. 19 Apr GNSS spoof local to GW-01 05:08-{{rec:nats-eu-scenario20/all-clear at HH:MM|05:35}}Z, +2 us/s, SH-02 clean; SAR-1 flown in holdover. 21 Apr replay of HK-DUMP at SAR-2 09:27Z, counter stale, key intact; Q2 rotated to Q2b out of cycle.',
           },
           mustMaintain: false,
         },
@@ -670,7 +672,7 @@ export const natsEuScenario22Data: ScenarioData = {
             decisionOptions: [
               {
                 label:
-                  'One actor, one method: every later event used a parameter from the 12 April export, and the KG-01 log ties the command-link probe to the same off-station source',
+                  'One actor, one method: every later event used a parameter from the 12 April export, and the KG-01 log shows that the command-link probe came from outside the station and not from our own unit',
                 correctWhen: { fact: 'evidence-chain-intact', is: true },
                 consequence: { log: 'Attribution: single actor, single method, origin the 12 April configuration export; command-link probe tied by the KG-01 unit log' },
               },
@@ -696,7 +698,7 @@ export const natsEuScenario22Data: ScenarioData = {
               },
             ],
             explanation:
-              'The chain turns on the export: every later input was attacked using what it contained. The command-link probe is the only event the station can tie to an off-station source, and only through the KG-01 log. With that log, the report says one actor. Without it, the report says one actor for four events and an unattributable fifth, and says why.',
+              'The chain turns on the export: every later input was attacked using what it contained. The KG-01 log does not name a common source. It proves that the replayed frames came from outside the station, so the command-link probe belongs with the other four. That is an assessment from method and timing, and the report says so. With that log, the report says one actor. Without it, the report says one actor for four events and an unattributable fifth, and says why.',
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -883,7 +885,7 @@ export const natsEuScenario22Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
-              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - the four after the first used parameters obtained by the unauthorized configuration export of 12 Apr 02:33Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
+              'IAR-2027-0422-GW01. Period 12-21 Apr 2027. Scope: GW-01 Galway, SH-02 Shetland, MERIDIAN-SAR-1/2 links. Finding: five deliberate events against every input of the station, assessed as a single actor using a single method - the four after the first used parameters obtained by the unauthorized configuration export of 12 Apr {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}}Z. Attribution to a named party not made. Terrestrial source referred for geolocation.',
           },
           mustMaintain: false,
         },
@@ -947,7 +949,7 @@ export const natsEuScenario22Data: ScenarioData = {
       'open-the-record': {
         text: `
         <p>
-          You've counted the five records. Now read them as one document. The first thing to notice isn't the carrier on the 12th, it's what was taken at 02:33 that morning.
+          You've counted the five records. Now read them as one document. The first thing to notice isn't the carrier on the 12th, it's what was taken half an hour later.
         </p>
         `,
         character: Character.PRIYA_SHARMA,

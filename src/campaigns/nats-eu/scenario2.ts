@@ -27,10 +27,10 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * the passes are scenario 1's, so the RF envelope is the one Phase A validated:
  * - MERIDIAN-SAR-1: AOS 14:03:10 (5 deg mask) az 000, max el 28.0 at 14:06:45
  *   (761 km), LOS 14:10:18. Settled C/N through the real chain (harness):
- *   el 10 deg 5.5 dB, el 15 deg 7.2 dB, el 18 deg 8.0 dB, culmination 10.9 dB,
+ *   el 10 deg 5.7 dB, el 15 deg 7.8 dB, el 18 deg 8.9 dB, culmination 11.9 dB,
  *   symmetric on the way down.
  * - MERIDIAN-SAR-2: AOS 14:18:42 az 130, max el 25.0 at 14:22:10, LOS 14:25:40;
- *   C/N >= 8 dB roughly 14:20:45 .. 14:23:45, peak 10.2 dB.
+ *   C/N >= 8 dB roughly 14:20:30 .. 14:23:50, peak 11.1 dB.
  *
  * Link-budget numbers (measured, not assumed - see
  * test/campaigns/nats-eu-phase-b-validation.test.ts):
@@ -346,14 +346,14 @@ export const natsEuScenario2Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Free-space path loss (FSPL) is 171.4 dB at 761 km. What is it at 2270 km, the range at the 5 degree mask?',
             options: [
-              '180.9 dB, which is about 9.5 dB more, so C/N at AOS is roughly 1.5 dB',
-              '176.1 dB, which is about 4.7 dB more, so C/N at AOS is roughly 6.3 dB',
-              '171.4 dB, which is no more at all, so C/N at AOS is still roughly 11 dB',
+              '180.9 dB, which is about 9.5 dB more, so C/N at AOS is roughly 2 dB',
+              '176.1 dB, which is about 4.7 dB more, so C/N at AOS is roughly 7 dB',
+              '171.4 dB, which is no more at all, so C/N at AOS is still over 11 dB',
               '190.4 dB, which is about 19 dB more, so C/N at AOS is roughly -8 dB',
             ],
             correctIndex: 0,
             explanation:
-              'Path loss goes with the square of the range, so the change is 20 log10(2270 / 761) = 9.5 dB. That takes the 11 dB at culmination down to about 1.5 dB at the mask. Using 10 log instead of 20 log gives only 4.7 dB, and using 40 log gives 19 dB, and neither matches free-space loss. That one number is why the acceptance window is the middle of the pass and why nobody decodes at the horizon.',
+              'Path loss goes with the square of the range, so the change is 20 log10(2270 / 761) = 9.5 dB. That takes the predicted 11.4 dB at culmination down to about 2 dB at the mask. Using 10 log instead of 20 log gives only 4.7 dB, and using 40 log gives 19 dB, and neither matches free-space loss. That one number is why the acceptance window is the middle of the pass and why nobody decodes at the horizon.',
             reviewHint: 'Free-space loss follows the square of the range. Redo the decibel sum with the two distances.',
             pointPenalty: 5,
           },
@@ -558,10 +558,10 @@ export const natsEuScenario2Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What goes in the measurement section of GW-01-ATP-002?',
             options: [
-              'Predicted 11.4 dB, measured about 11 dB, margin about 7 dB over threshold, and both 15 degree readings about 7 dB',
-              'Predicted 11.4 dB, measured about 11 dB, margin 0.4 dB under prediction, and no readings on the legs',
-              'Predicted 11.4 dB, measured about 11 dB, margin 3 dB over the 8 dB service line, and both 15 degree readings about 7 dB',
-              'Predicted 11.4 dB, no measurement needed, margin 7.2 dB over threshold, and leg readings predicted at about 7 dB',
+              'Predicted 11.4 dB, measured about 12 dB, margin about 7.5 dB over threshold, and both 15 degree readings about 8 dB',
+              'Predicted 11.4 dB, measured about 12 dB, margin 0.5 dB over prediction, and no readings on the legs',
+              'Predicted 11.4 dB, measured about 12 dB, margin 4 dB over the 8 dB service line, and both 15 degree readings about 8 dB',
+              'Predicted 11.4 dB, no measurement needed, margin 7.2 dB over threshold, and leg readings predicted at about 8 dB',
             ],
             correctIndex: 0,
             explanation:
@@ -570,7 +570,7 @@ export const natsEuScenario2Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Measurement',
             documentLine:
-              'MERIDIAN-SAR-1 14:03Z pass: predicted C/N 11.4 dB at culmination; measured about 11 dB at 28 deg / 761 km; margin over 4.2 dB demod threshold about 7 dB; rising leg 15 deg ~7 dB, setting leg 15 deg ~7 dB.',
+              'MERIDIAN-SAR-1 14:03Z pass: predicted C/N 11.4 dB at culmination; measured about 12 dB at 28 deg / 761 km; margin over 4.2 dB demod threshold about 7.5 dB; rising leg 15 deg ~8 dB, setting leg 15 deg ~8 dB.',
           },
           mustMaintain: false,
         },
@@ -612,7 +612,7 @@ export const natsEuScenario2Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "A second satellite on a second geometry tests the model instead of leaning on one lucky measurement. A 25 degree pass at 828 km should come in around 10 dB, and if it does, the model holds across the constellation. The pass doesn't earn billing and it isn't exercise for the modem; it only checks that the first number repeats.",
+              "A second satellite on a second geometry tests the model instead of leaning on one lucky measurement. A 25 degree pass at 828 km should come in around 11 dB, and if it does, the model holds across the constellation. The pass doesn't earn billing and it isn't exercise for the modem; it only checks that the first number repeats.",
             reviewHint: 'Think about what one good result proves, and what a second geometry adds to it.',
             pointPenalty: 5,
           },

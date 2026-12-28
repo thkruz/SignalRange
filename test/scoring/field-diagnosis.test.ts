@@ -93,6 +93,12 @@ describe('no-fault scenarios', () => {
     expect(d.lines.join(' ')).not.toContain('not established');
   });
 
+  it('does not say there was nothing to find when the cause was in the use of a sound service', () => {
+    const d = describeFieldDiagnosis(summary({ timeToCauseS: null }), 100, [], false, true, true);
+    expect(d.lines[0]).toContain('The equipment was sound');
+    expect(d.lines[0]).not.toContain('nothing to find');
+  });
+
   it('sees a fault in the plant faults, an injected fault event or an armed impairment', () => {
     const base = { parts: [], connectors: [], cables: [] } as never as Parameters<typeof plantHasFault>[0];
     expect(plantHasFault(base)).toBe(false);

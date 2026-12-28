@@ -14,6 +14,7 @@
 import type { EquipmentLedger, EquipmentState } from './equipment-records';
 import type { EvidenceEntry, EvidenceKind, EvidenceLog, SampleSnapshot } from './evidence-log';
 import { assessEvidence, type EvidenceGroup } from './evidence-predicates';
+import { formatClock } from './field-evidence-format';
 import type { RecordReader } from './field-hooks';
 import type { IncomingRecord } from './incoming-types';
 import type { PhysicalPlantManager } from './physical-plant-manager';
@@ -380,10 +381,15 @@ export class FieldRecords implements RecordReader {
     }
     if (svc.freshness(sample) !== 'current') {
       const age = readingAgeText(svc.ageS(sample), svc.elapsedS(sample));
+      const change = svc.freshness(sample) === 'invalidated' ? svc.invalidation(sample) : null;
+      // A young reading that a change ended must not be explained by its age
+      const why = !change
+        ? `${age}; readings of this kind expire after ${sample.maxAgeS} s counted`
+        : `${change.kind === 'event' ? change.label : 'equipment or settings changed'} at ${formatClock(change.atS)}, after you took it`;
 
       return fail(
         field.key,
-        `${field.label}: your latest ${target.layer} reading on ${svc.getPath(target.serviceId)?.label ?? target.serviceId} is out of date (${age}; readings of this kind expire after ${sample.maxAgeS} s counted). Take a new one.`
+        `${field.label}: your latest ${target.layer} reading on ${svc.getPath(target.serviceId)?.label ?? target.serviceId} is out of date (${why}). Take a new one.`
       );
     }
 

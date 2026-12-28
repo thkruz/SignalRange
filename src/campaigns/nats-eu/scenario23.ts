@@ -638,6 +638,8 @@ export const natsEuScenario23Data: ScenarioData = {
               'Both faults cost something, but on different clocks. The spoof charges by the second at 2 us/s, so even four minutes is 480 us, under a millisecond. The stale set charges once, and the bill is the pass. When both are on the board, the one that loses the pass goes first.',
             reviewHint: 'Compare what each fault could cost you if you left it a few more minutes.',
             pointPenalty: 5,
+            documentSection: 'Surge',
+            documentLine: 'GNSS switch down {{at:event:gnss-holdover:s|21:18}}Z, GW-01 reference in holdover; offset frozen at +{{val:gnss-holdover-offset:1|480}} us.',
           },
           mustMaintain: false,
         },

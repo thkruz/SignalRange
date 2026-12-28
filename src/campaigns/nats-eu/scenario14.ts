@@ -504,7 +504,7 @@ export const natsEuScenario14Data: ScenarioData = {
       nice: ['T0153', 'K0740', 'S0478'],
       title: 'Decode the Collect from Shetland',
       description:
-        'Lock modem 1 on the 1370 MHz carrier at SH-02 and log a C/N above 8 dB on the RX Analysis tab. It peaks near 12.5 dB at culmination (11:15:35, 34 degrees, 659 km). Once both rows are logged the decode is yours, so you can go to Galway to watch its fade. This is the collect Erik is waiting on.',
+        'Lock modem 1 on the 1370 MHz carrier at SH-02 and log a C/N above 8 dB on the RX Analysis tab. It peaks near 13 dB at culmination (11:15:35, 34 degrees, 659 km). Once both rows are logged the decode is yours, so you can go to Galway to watch its fade. This is the collect Erik is waiting on.',
       groundStation: 'SH-02',
       prerequisiteObjectiveIds: ['acquire-sar2-from-shetland'],
       conditions: [
@@ -587,7 +587,7 @@ export const natsEuScenario14Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              'At Galway, 19 degrees, 30 mm/h, the satellite Shetland is decoding at about 12.5 dB reads about -1 dB at the peak of the fade, with no lock, even though the pedestal is tracking cleanly. Where did the rest of the signal go?',
+              'At Galway, 19 degrees, 30 mm/h, the satellite Shetland is decoding at about 13 dB reads about -1 dB at the peak of the fade, with no lock, even though the pedestal is tracking cleanly. Where did the rest of the signal go?',
             options: [
               'Rain: about 6 dB of attenuation along the slant path through the cell, plus a warmer sky raising the noise by about 4 dB',
               'Pointing: rain on the reflector defocuses the beam, and at 19 degrees the pedestal is chasing a low, fast target',

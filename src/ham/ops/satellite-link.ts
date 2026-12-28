@@ -207,6 +207,11 @@ export class SatelliteLink {
     return res('relayed', 'Uplink accepted and relayed on the downlink.', [relay]);
   }
 
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+    this.beaconQuietUntilS_ = Math.min(this.beaconQuietUntilS_, nowS + this.cfg_.groundStation.replyDelayS + 5);
+  }
+
   private groundStationListens_(relay: OnAirEmission, intent: TxIntent | null, nowS: number): void {
     const gs = this.cfg_.groundStation;
     if (!intent || !this.cfg_.hears(relay, gs.id).decoded) return;
@@ -215,6 +220,7 @@ export class SatelliteLink {
     const speak = (text: string, tag: string): void =>
       this.outbox_.push({
         dueS: dueBase,
+        afterS: relay.endS ?? nowS + 4,
         durS: 4,
         sourceId: this.cfg_.id,
         callsign: gs.callsign,

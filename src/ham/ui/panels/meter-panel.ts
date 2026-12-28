@@ -71,6 +71,21 @@ type MeterLast = { ok: boolean; text: string; m?: HamMeasurement; beep: boolean;
 /** What the display of each station's meter holds, for the screen of the model on the bench */
 const SHOWN = new WeakMap<HamStationManager, MeterLast>();
 
+/** The last held minimum each station's display has taken over */
+const HELD = new WeakMap<HamStationManager, string>();
+
+/** A radio reset is over before anyone presses READ: the display takes the held minimum by itself */
+function takeHeldMinimum(manager: HamStationManager): MeterLast | null {
+  const m = manager.measurements({ instrument: 'multimeter' }).at(-1);
+  if (m?.context?.minHold !== true || HELD.get(manager) === m.id) return null;
+  HELD.set(manager, m.id);
+  const live = manager.meterState();
+  const held: MeterLast = { ok: true, text: String(m.context.display), m, beep: false, warning: '', mode: live.mode, socket: live.redSocket };
+  SHOWN.set(manager, held);
+
+  return held;
+}
+
 const isStale = (manager: HamStationManager, l: MeterLast): boolean => {
   const live = manager.meterState();
 
@@ -79,7 +94,7 @@ const isStale = (manager: HamStationManager, l: MeterLast): boolean => {
 
 /** The text on the meter's display, and whether it is from before the station changed */
 export function meterDisplay(manager: HamStationManager): { text: string; stale: boolean } {
-  const l = SHOWN.get(manager);
+  const l = takeHeldMinimum(manager) ?? SHOWN.get(manager);
 
   return { text: l ? l.text : '----', stale: Boolean(l && isStale(manager, l)) };
 }
@@ -362,6 +377,10 @@ export class MeterPanel implements StationPanel {
       k.knob.show(k.sel.selectedIndex);
       k.knob.setDisabled(k.sel.disabled);
     }
+    const { manager } = this.ctx_;
+    takeHeldMinimum(manager);
+    const shown = SHOWN.get(manager);
+    if (shown?.m?.context?.minHold === true) this.last_ = shown;
     this.render_();
   }
 

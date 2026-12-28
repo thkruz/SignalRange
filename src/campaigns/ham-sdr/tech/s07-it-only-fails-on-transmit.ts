@@ -1,4 +1,15 @@
-import { brownoutSeen, contactComplete, dummyLoadUsed, eventHappened, faultCleared, keyReleased, measured, noResetDuringTx, worksheetCorrect } from '@app/ham/ham-conditions';
+import {
+  brownoutSeen,
+  contactComplete,
+  deviceRunning,
+  dummyLoadUsed,
+  eventHappened,
+  faultCleared,
+  keyReleased,
+  measured,
+  noResetDuringTx,
+  worksheetCorrect,
+} from '@app/ham/ham-conditions';
 import { Emotion } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import { briefObjective, chain, quiz, riley, techSettings } from './s01-04-helpers';
@@ -85,12 +96,12 @@ export const hamTechS07Data: ScenarioData = {
         id: 'repair-lead',
         nice: ['T1589', 'S0594'],
         title: 'Repair the Isolated Lead',
-        description: 'Switch the supply off first. Then check the lead, replace it and keep the fuse. Afterward, power the supply and the radio back on.',
+        description: 'Switch the supply off first. Then check the lead, replace it and keep the fuse. Afterward, switch the supply back on. The radio starts with it.',
         points: 20,
         conditions: [
           eventHappened('inspect:psu', {}, 'Lead inspected'),
           faultCleared(S07_FAULT_ID, 'Worn lead replaced'),
-          eventHappened('power:mobile', { afterEvent: FAULT_REPAIRED }, 'Radio powered back on after the repair'),
+          deviceRunning('mobile', { afterEvent: FAULT_REPAIRED }, 'Radio running again on the new lead'),
           quiz('S07-Q5'),
           quiz('S07-Q6'),
           quiz('S07-A2'),

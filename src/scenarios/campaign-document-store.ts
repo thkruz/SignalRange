@@ -16,7 +16,7 @@
  */
 
 import { Logger } from '@app/logging/logger';
-import { stripDialogTokens } from '@app/modal/dialog-tokens';
+import { setRecordLookup, stripDialogTokens } from '@app/modal/dialog-tokens';
 import type { HandoverRecord } from '@app/physical/field-records';
 import type { ScenarioData } from '@app/ScenarioData';
 import type { CampaignRunSnapshot } from '@app/sync/manager-state-types';
@@ -276,3 +276,15 @@ export class CampaignDocumentStore {
     return this.reviewedThisRun_;
   }
 }
+
+// The tokens of a later mission read the times that the player filed earlier
+setRecordLookup((scenarioId) => {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(STORAGE_PREFIX)) continue;
+    const record = CampaignDocumentStore.getRecord(key.slice(STORAGE_PREFIX.length), scenarioId);
+    if (record) return record.entries.map((e) => e.line);
+  }
+
+  return [];
+});

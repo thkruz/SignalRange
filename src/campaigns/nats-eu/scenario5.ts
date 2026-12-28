@@ -28,7 +28,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * Clock: sim starts 2027-03-15 13:40:00 UTC (the brief freezes it until read).
  * Passes at the 5 deg mask, as the Pass Schedule tab shows them:
  * - SH-02 MERIDIAN-SAR-1: AOS 14:01:14 az 003, max el 23.8 at 14:04:42 (860 km),
- *   LOS 14:08:09 az 235. Measured C/N >= 8 dB 14:03:30 .. 14:06:05, peak 9.8 dB
+ *   LOS 14:08:09 az 235. Measured C/N >= 8 dB 14:03:05 .. 14:06:20, peak 10.7 dB
  *   at culmination (test/campaigns/nats-eu-phase-b-validation.test.ts).
  * - GW-01 MERIDIAN-SAR-1: AOS 14:03:10 az 000, max el 28.0 at 14:06:45 (761 km),
  *   LOS 14:10:18 az 224. Charlie's.
@@ -344,7 +344,7 @@ export const natsEuScenario5Data: ScenarioData = {
       id: 'validate-the-plan',
       nice: ['K0689'],
       title: 'Validate the Contact Plan',
-      description: 'Check that every contact is allocated and no site is double-booked. The plan status should then read DECONFLICTED, and you can publish it to Fiona.',
+      description: 'Check that every contact is allocated and no site is double-booked. The plan status should then read DECONFLICTED. Your last answer here sends it to Fiona.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['hand-shetland-the-overlaps'],
       timeLimitSeconds: 2 * 60,
@@ -616,7 +616,7 @@ export const natsEuScenario5Data: ScenarioData = {
           description: 'Peak Compared',
           params: {
             character: Character.SYSTEM,
-            question: 'From the same bird, Shetland peaks at about 9.8 dB at 24 degrees and Galway peaks at about 11 dB at 28 degrees. Where does the difference come from?',
+            question: 'From the same bird, Shetland peaks at about 10.7 dB at 24 degrees and Galway peaks at about 11.9 dB at 28 degrees. Where does the difference come from?',
             options: [
               'Slant range: 860 km against 761 km is about 1 dB more path loss, plus a little atmosphere',
               'LNB temperature: the Shetland LNB runs warmer, so its noise figure is worse and the system noise rises with it',
@@ -789,9 +789,9 @@ export const natsEuScenario5Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Besides "worked", what does the log need to say about each of the two SAR-1 contacts?',
             options: [
-              'Site and peak per contact: SH-02 remote at 9.8 dB and 24 degrees, GW-01 at 11 dB and 28 degrees, both decoded',
+              'Site and peak per contact: SH-02 remote at 10.7 dB and 24 degrees, GW-01 at 11.9 dB and 28 degrees, both decoded',
               'That the plan validated: SAR1-SH on SH-02, SAR1-GW on GW-01, the plan DECONFLICTED, both allocated',
-              "Which pass was better: GW-01 at 11 dB and 28 degrees against SH-02 at 9.8 dB and 24 degrees, so Shetland wasn't needed",
+              "Which pass was better: GW-01 at 11.9 dB and 28 degrees against SH-02 at 10.7 dB and 24 degrees, so Shetland wasn't needed",
               'The NORAD ids only: 61701 on SH-02 and 61701 on GW-01, with the measurements going to Rotterdam, both worked',
             ],
             correctIndex: 0,
@@ -801,7 +801,7 @@ export const natsEuScenario5Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
-              '14:01Z MERIDIAN-SAR-1 SH-02 (remote from GW-01): decoded, peak C/N 9.8 dB at 24 deg. 14:03Z MERIDIAN-SAR-1 GW-01 (C. Brooks): decoded, peak 11 dB at 28 deg. 14:18Z MERIDIAN-SAR-2 GW-01: decoded, C/N >= 8 dB. 14:19Z MERIDIAN-SAR-2 SH-02 (F. MacLeod): 86 deg overhead, worked. Plan DECONFLICTED, nothing dropped.',
+              '14:01Z MERIDIAN-SAR-1 SH-02 (remote from GW-01): decoded, peak C/N 10.7 dB at 24 deg. 14:03Z MERIDIAN-SAR-1 GW-01 (C. Brooks): decoded, peak 11.9 dB at 28 deg. 14:18Z MERIDIAN-SAR-2 GW-01: decoded, C/N >= 8 dB. 14:19Z MERIDIAN-SAR-2 SH-02 (F. MacLeod): 86 deg overhead, worked. Plan DECONFLICTED, nothing dropped.',
           },
           mustMaintain: false,
         },
@@ -911,7 +911,7 @@ export const natsEuScenario5Data: ScenarioData = {
       'read-shetland-peak': {
         text: `
         <p>
-          "That's the Shetland peak, about nine point eight at the top. Charlie'll get eleven and he'll mention it, but it's the same bird and we're a hundred kilometers further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
+          "That's the Shetland peak, about ten point seven at the top. Charlie'll get nearly twelve and he'll mention it, but it's the same bird and we're a hundred kilometers further from it. Write both numbers down, because one day one of them will be wrong and you'll want to know which."
         </p>
         `,
         character: Character.FIONA_MACLEOD,
@@ -941,7 +941,7 @@ export const natsEuScenario5Data: ScenarioData = {
       'log-the-network': {
         text: `
         <p>
-          That's the first network day logged: four contacts, two sites, nothing dropped, and one of those passes flown from a console the operator wasn't sitting at. Now ring Fiona and tell her I got eleven.
+          That's the first network day logged: four contacts, two sites, nothing dropped, and one of those passes flown from a console the operator wasn't sitting at. Now ring Fiona and tell her I got nearly twelve.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

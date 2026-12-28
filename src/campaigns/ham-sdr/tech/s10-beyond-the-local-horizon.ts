@@ -27,7 +27,7 @@ export const hamTechS10Data: ScenarioData = {
   missionType: 'Station Session',
   description:
     '<p>The club has lent Riley an HF transceiver and a ten-meter dipole. Check your privileges, set the radio for voice, fine tune with RIT, and make a short contact with a distant station while the band is open.</p><p>The stations and band conditions are simulation fixtures. Real conditions change from day to day.</p>',
-  equipment: ['Borrowed multimode HF transceiver', 'Ten-meter dipole', 'Band and privilege card'],
+  equipment: ['Borrowed multimode HF transceiver', 'Ten-meter dipole', 'Band and Privilege Card'],
   settings: techSettings(10, s10Station, { date: '2027-03-13', wallTime: '11:00:00' }),
   objectives: [
     briefObjective('Open the mission brief. It lists the ten-meter privileges, the operating frequency and the checklist.'),
@@ -89,7 +89,7 @@ export const hamTechS10Data: ScenarioData = {
         nice: ['K0812'],
         title: 'Compare CW and FT8',
         description:
-          'Tune the CW (Morse code) example on 28.060 MHz and the FT8 (a slow, very narrow data mode) example on 28.074 MHz, compare how narrow they are, and place them on the band chart.',
+          'Tune the CW (Morse code) example on 28.060 MHz and the FT8 (a slow, very narrow data mode) example on 28.074 MHz, compare their widths with a voice signal, and place them on the band chart.',
         points: 15,
         conditions: [
           heard('hf-bg-cw', 0.3, { deviceId: 'hf' }, 'CW example copied'),

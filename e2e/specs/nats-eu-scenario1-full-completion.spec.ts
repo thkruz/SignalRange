@@ -193,7 +193,7 @@ test.describe('nats-eu Scenario 1 Full Completion', () => {
     // log-first-light waits for SAR-2 LOS: 14:25:40 at the 5 deg mask
     await advanceMissionClockToUtc(page, '2027-03-15T14:26:00Z');
     await closeWorkingDocumentIfOpen(page);
-    await answerSystemQuiz(page, 'peak ~11 dB at 28 degrees');
+    await answerSystemQuiz(page, 'peak ~12 dB at 28 degrees');
     // Last objective: its completion pops the Mission Complete modal, which
     // freezes the checklist, so wait on the modal rather than the row.
     await advanceUntil(page, () => page.locator('#level-complete-modal').isVisible(), { maxMs: 45000, message: 'Mission Complete modal' });

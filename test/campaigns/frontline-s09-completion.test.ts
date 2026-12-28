@@ -224,6 +224,36 @@ describe('M24 S9 completion', () => {
     expect(svc.records?.submit('freshness', { local: { value: 'last-known' }, registration: { value: 'last-known' }, remote: { value: 'last-known' } })?.ok).toBe(false);
   });
 
+  it('does not count a remote check from before the interruption as the step opens', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's09-establish-baseline' });
+    svc.services?.takeSample('skylink', 'application', 'endpoint-report');
+    states.set('s09-check-freshness', { isActive: true, isCompleted: false });
+    expect(incomplete(svc, 's09-check-freshness')).toContain('Fresh remote check taken after the interruption');
+    tick(2);
+    expect(incomplete(svc, 's09-check-freshness')).toContain('Fresh remote check taken after the interruption');
+    svc.services?.takeSample('skylink', 'application', 'endpoint-report');
+    expect(incomplete(svc, 's09-check-freshness')).not.toContain('Fresh remote check taken after the interruption');
+  });
+
+  it('judges the state of the application by a state, not by a delay figure measured after it', () => {
+    const svc = bootScenario(data);
+    svc.services?.takeSample('skylink', 'application', 'endpoint-report');
+    const delay = svc.services?.takeSample('skylink', 'application', 'workload-run', undefined, 'rttMs');
+    expect(typeof delay?.value).toBe('number');
+    expect(typeof svc.services?.latestAny('skylink', 'application')?.value).toBe('string');
+  });
+
+  it('names the change that ended a young reading, not its age', () => {
+    const svc = bootScenario(data);
+    driveObjectives(data, svc, states, acts(svc), { stopAfter: 's09-check-freshness' });
+    svc.services?.bumpEvent('test', undefined, undefined, 'the test change');
+    const filed = svc.records?.submit('readiness', { application: { value: 'up' } });
+    const reason = (filed && !filed.ok ? filed.validation.fields : []).find((f) => f.key === 'application')?.reason;
+    expect(reason).toContain('the test change at');
+    expect(reason).not.toContain('expire after');
+  });
+
   it('refuses readiness filed on stale evidence and a window run before readiness is filed', () => {
     const svc = bootScenario(data);
     driveObjectives(data, svc, states, acts(svc), { stopAfter: 's09-check-freshness' });

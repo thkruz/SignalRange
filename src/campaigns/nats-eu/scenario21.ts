@@ -463,7 +463,8 @@ export const natsEuScenario21Data: ScenarioData = {
         {
           type: 'antenna-position',
           description: 'Parked on Az 008 / El 5',
-          params: { azimuth: 8, elevation: 5, tolerance: 3 },
+          // Parked at 005/3 at the start: a wider tolerance credits it before the player moves it
+          params: { azimuth: 8, elevation: 5, tolerance: 1 },
           mustMaintain: false,
         },
       ],

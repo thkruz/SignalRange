@@ -695,7 +695,7 @@ export const natsEuScenario9Data: ScenarioData = {
       id: 'decode-the-standing-collect',
       nice: ['T0153', 'S0421', 'K0740'],
       title: 'Decode the Standing Collect',
-      description: "Lock modem 1 on the 1414 MHz imagery downlink and keep C/N above 8 dB through the high part of the pass, roughly 06:20:30 to 06:25. This is Erik's contact.",
+      description: "Lock modem 1 on the 1414 MHz imagery downlink and keep C/N above 8 dB through the high part of the pass, roughly 06:20:50 to 06:24:40. This is Erik's contact.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['acquire-sar1'],
       conditions: [

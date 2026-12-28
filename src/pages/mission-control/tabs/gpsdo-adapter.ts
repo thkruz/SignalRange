@@ -260,7 +260,7 @@ export class GPSDOAdapter {
 
     // Update UTC accuracy
     const utcAcc = this.domCache_.get('utcAccuracy');
-    if (utcAcc) utcAcc.textContent = isPowered ? `${state.utcAccuracy.toFixed(0)} ns` : '-- ns';
+    if (utcAcc) utcAcc.textContent = isPowered ? `${this.gpsdoModule.reportedUtcAccuracyNs.toFixed(0)} ns` : '-- ns';
 
     // Update temperature (always shows - even cooling down when off)
     const temp = this.domCache_.get('temperature');
@@ -272,7 +272,7 @@ export class GPSDOAdapter {
 
     // Update frequency accuracy
     const freqAcc = this.domCache_.get('freqAccuracy');
-    if (freqAcc) freqAcc.textContent = isPowered ? `${state.frequencyAccuracy.toFixed(2)} ×10⁻¹¹` : '-- ×10⁻¹¹';
+    if (freqAcc) freqAcc.textContent = isPowered ? `${this.gpsdoModule.reportedFrequencyAccuracy.toFixed(2)} ×10⁻¹¹` : '-- ×10⁻¹¹';
 
     // Update Allan deviation
     const allanDev = this.domCache_.get('allanDeviation');

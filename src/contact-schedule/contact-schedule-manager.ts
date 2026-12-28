@@ -39,6 +39,8 @@ export interface ContactScheduleConfig {
   contacts: ContactConfig[];
   /** Ground-station ids a contact may be allocated to */
   stationIds: string[];
+  /** Elevation at which the windows open and close; 0 (the horizon) when absent */
+  windowHorizonDeg?: number;
   /**
    * Contacts whose priority is at or above this value (i.e. priority number <=
    * this) must all be assigned for the plan to be valid. Default: all contacts.

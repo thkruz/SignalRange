@@ -132,6 +132,7 @@ export const natsEuScenario8Data: ScenarioData = {
     // fly both 04:27 passes, so it may be dropped. Windows are the 5 deg mask
     // crossings from the 00:15 epoch, per station.
     contactSchedule: {
+      windowHorizonDeg: 5,
       stationIds: ['GW-01', 'SH-02'],
       requiredPriorityAtOrAbove: 2,
       contacts: [

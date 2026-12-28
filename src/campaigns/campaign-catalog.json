@@ -6356,7 +6356,7 @@
         "subtitle": "Network Multi-Failure",
         "duration": "40 min",
         "missionType": "Evaluation",
-        "description": "12:00 UTC. This is the busiest window of the week, and the handover is a list of things that are going wrong.<br><br>MERIDIAN-SAR-2 slipped 90 seconds overnight, so its Galway pass now overlaps the SAR-1 command contact. Erik wants collects on both passes. Fiona is on the Shetland roof looking at the BUC fan, the console is yours, and nobody has checked the rack since this morning's uplink test. Anneke needs REC-PLAYBACK and a watchdog reset sent to SAR-1 inside the 12:18 window.<br><br>Order the work, then do it: resolve the slip, ready Galway to command, cool the Shetland BUC the right way, arm Shetland to take SAR-2 on its own, fly the command contact through whatever happens to the reference, check Shetland's pass before it sets, and write the report that Erik and maintenance both need. This is the qualification for the network.",
+        "description": "12:00 UTC. This is the busiest window of the week, and the handover is a list of things that are going wrong.<br><br>MERIDIAN-SAR-2 slipped 90 seconds overnight, so the plan has to be built again with its new times. Its Galway pass overlaps the SAR-1 command contact by four minutes. Erik wants collects on both passes. Fiona is on the Shetland roof looking at the BUC fan, the console is yours, and nobody has checked the rack since this morning's uplink test. Anneke needs REC-PLAYBACK and a watchdog reset sent to SAR-1 inside the 12:18 window.<br><br>Order the work, then do it: resolve the slip, ready Galway to command, cool the Shetland BUC the right way, arm Shetland to take SAR-2 on its own, fly the command contact through whatever happens to the reference, check Shetland's pass before it sets, and write the report that Erik and maintenance both need. This is the qualification for the network.",
         "equipment": [
           "GW-01 Galway: 4m Ku-Band LEO Tracker",
           "SH-02 Shetland: 4m Ku-Band LEO Tracker (remote console)",
@@ -9393,7 +9393,7 @@
         "equipment": [
           "Borrowed multimode HF transceiver",
           "Ten-meter dipole",
-          "Band and privilege card"
+          "Band and Privilege Card"
         ],
         "isDisabled": false,
         "optionalPractice": true,

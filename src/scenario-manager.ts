@@ -357,6 +357,8 @@ export interface SimulationSettings {
       stationId?: string;
     }>;
     stationIds: string[];
+    /** Elevation at which the windows open and close; 0 (the horizon) when absent */
+    windowHorizonDeg?: number;
     /** Contacts with priority <= this must all be assigned for a valid plan */
     requiredPriorityAtOrAbove?: number;
   };
@@ -435,7 +437,11 @@ export interface SimulationSettings {
        * the campaign record says a decision destroyed it there.
        */
       requiresCampaignEvidence?: { scenarioId: string; eventId: string };
+      /** What the return says about the entry once this objective is complete, shown in place of FLAGGED */
+      disposition?: { objectiveId: string; result: 'benign' | 'finding' };
     }>;
+    /** Account of the player: equipment changes and account changes made in the mission are written to the trail under it */
+    operatorAccountId?: string;
   };
 
   /** M7: TRANSEC anti-jam waveform. Starts TransecManager. */
@@ -500,6 +506,8 @@ export interface SimulationSettings {
     /** End the spoof endOffsetS after this objective goes live, instead of at spoofEndS */
     endAfterObjectiveId?: string;
     endOffsetS?: number;
+    /** Once this objective is live and the spoof is over, GNSS sets the reference's time right (offset 0) */
+    realignAfterObjectiveId?: string;
     offsetDriftUsPerS?: number;
   };
 }

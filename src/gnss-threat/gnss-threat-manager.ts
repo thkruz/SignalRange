@@ -19,6 +19,7 @@ import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
 import { ObjectiveAnchors } from '@app/objectives/objective-anchor';
 import { ScenarioManager } from '@app/scenario-manager';
+import { EventTimeLedger } from '@app/scenarios/event-time-ledger';
 import { missionNowMs } from '@app/simulation/mission-clock';
 import type { GnssThreatSnapshot } from '@app/sync/manager-state-types';
 import type { Milliseconds } from 'ootk';
@@ -46,6 +47,11 @@ export interface GnssThreatConfig {
   endAfterObjectiveId?: string;
   /** Seconds after endAfterObjectiveId is live that the spoof ends (default 0) */
   endOffsetS?: number;
+  /**
+   * Set the reference's time right again once this objective is live, when the spoof is over and GNSS is selected:
+   * a GPSDO steps its 1PPS back to the GNSS time. Without it the offset stays for the rest of the mission.
+   */
+  realignAfterObjectiveId?: string;
   /** Timing-offset drift rate while spoofed, microseconds per second (default 5) */
   offsetDriftUsPerS?: number;
 }
@@ -71,7 +77,7 @@ export class GnssThreatManager {
 
   private constructor() {
     this.config_ = (ScenarioManager.getInstance().settings.gnssThreat as GnssThreatConfig | undefined) ?? { spoofStartS: 0 };
-    this.anchors_ = new ObjectiveAnchors([this.config_.startAfterObjectiveId, this.config_.endAfterObjectiveId]);
+    this.anchors_ = new ObjectiveAnchors([this.config_.startAfterObjectiveId, this.config_.endAfterObjectiveId, this.config_.realignAfterObjectiveId]);
     this.boundUpdateHandler_ = this.update_.bind(this);
     EventBus.getInstance().on(Events.UPDATE, this.boundUpdateHandler_);
     // Phase 19.6: the spoofed time walk drags each targeted GPSDO with it
@@ -198,6 +204,11 @@ export class GnssThreatManager {
       this.lastOffsetChangeElapsedS_ = this.lastElapsedS_;
     }
     this.state_.referenceMode = mode;
+    // The offset that the switch froze, for the texts of the mission (first time only)
+    if (mode === 'holdover' && this.state_.timeOffsetUs !== 0) {
+      EventTimeLedger.record('event:gnss-holdover');
+      EventTimeLedger.recordValue('gnss-holdover-offset', this.state_.timeOffsetUs);
+    }
   }
 
   isReferenceModeSet(mode: GpsdoReferenceMode): boolean {
@@ -242,5 +253,10 @@ export class GnssThreatManager {
     const deltaS = Math.max(0, elapsed - this.lastElapsedS_);
     this.lastElapsedS_ = elapsed - deltaS; // advance() re-adds it
     this.advance(deltaS);
+
+    const realignAfter = this.config_.realignAfterObjectiveId;
+    if (realignAfter !== undefined && !inWindow && this.state_.referenceMode === 'gnss' && elapsed >= this.anchors_.atS(0, realignAfter)) {
+      this.state_.timeOffsetUs = 0;
+    }
   }
 }

@@ -113,6 +113,23 @@ describe('TimeSkipController', () => {
       expect(controller.isSkipping).toBe(false);
       expect(controller.start(target)).toBe(false);
     });
+    it('tells every clock unit how much time a skip to a pass took', () => {
+      mockSettings.timeSkip = { leadTimeS: 0, minSkipS: 1, horizonHours: 4 };
+      const applyTimeSkip = vi.fn();
+      mockGroundStations.push({
+        state: { id: 'GW-01', name: 'Galway', location: { latitude: 53.27, longitude: -9.05, elevation: 0 } },
+        rfFrontEnds: [{ gpsdoModule: { applyTimeSkip } }],
+      });
+      const controller = TimeSkipController.getInstance();
+      const before = getSimulatedNowMs();
+      expect(controller.start(controller.findTarget()!)).toBe(true);
+      for (let i = 1; i <= 5 && controller.isSkipping; i++) controller.step((controller.animationMs * i) / 4);
+
+      expect(controller.isSkipping).toBe(false);
+      const total = applyTimeSkip.mock.calls.reduce((sum, [ms]) => sum + ms, 0);
+      expect(total).toBeGreaterThan(60_000);
+      expect(Math.abs(total - (getSimulatedNowMs() - before))).toBeLessThan(1);
+    });
     it('should aim at the next AOS, stopping short by the lead time', () => {
       const target = TimeSkipController.getInstance().findTarget();
 

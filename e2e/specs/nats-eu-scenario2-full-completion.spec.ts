@@ -151,7 +151,7 @@ test.describe('nats-eu Scenario 2 Full Completion', () => {
   test('[record-measurements] fills in the measurement section', async () => {
     await advanceMissionClockToUtc(page, '2027-03-15T14:10:30Z');
     await closeWorkingDocumentIfOpen(page);
-    await answerSystemQuiz(page, 'margin about 7 dB over threshold');
+    await answerSystemQuiz(page, 'margin about 7.5 dB over threshold');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Record the Measurements');
   });

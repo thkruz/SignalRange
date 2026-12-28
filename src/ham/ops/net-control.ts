@@ -34,6 +34,9 @@ export interface NetControlConfig {
   hears: HearsFn;
 }
 
+/** Net control repeats its call for check-ins this often until the player is on the list, s */
+const CHECK_IN_CALL_EVERY_S = 45;
+
 export type NetStage = 'pre' | 'opened' | 'checked-in' | 'traffic-assigned' | 'message-delivered' | 'closed';
 
 export interface MessageAttempt {
@@ -81,6 +84,8 @@ export interface NetState {
   replyMHz?: number;
   /** Scenario second the progress-gated outage was armed for (absent = not armed) */
   outageArmedAtS?: number;
+  /** Scenario second of net control's next call for check-ins (absent in older saves) */
+  nextCallS?: number;
   outbox: OutboxState;
 }
 
@@ -136,6 +141,7 @@ export class NetControl {
   private openingQueued_ = false;
   private replyMHz_: number | null = null;
   private outageArmedAtS_: number | null = null;
+  private nextCallS_: number | null = null;
 
   constructor(cfg: NetControlConfig) {
     this.cfg_ = cfg;
@@ -162,10 +168,18 @@ export class NetControl {
     if (this.outageArmedAtS_ === null) this.outageArmedAtS_ = atS;
   }
 
+  /** End of the player's transmission while its answers are queued, else null */
+  private playerEndS_: number | null = null;
+
+  playerReleased(nowS: number): void {
+    this.outbox_.playerReleased(nowS);
+  }
+
   private speak_(who: 'ncs' | 'receiver', dueS: number, text: string, tag?: string, freqMHz?: number): void {
     const s = this.cfg_[who];
     this.outbox_.push({
       dueS,
+      afterS: this.playerEndS_ ?? undefined,
       durS: 5,
       sourceId: s.id,
       callsign: s.callsign,
@@ -185,6 +199,12 @@ export class NetControl {
       this.stage_ = 'opened';
       this.speak_('ncs', c.openingS, `This is ${c.ncs.callsign}, net control. The club net is now open. All stations please stand by.`);
       this.speak_('ncs', c.openingS + 8, `Net control calling for check-ins. Stations wishing to check in, give your call sign now.`);
+      this.nextCallS_ = c.openingS + 8 + CHECK_IN_CALL_EVERY_S;
+    }
+    // A station that tunes in late still hears an invitation
+    if (this.stage_ === 'opened' && !this.checkedIn_ && nowS >= (this.nextCallS_ ?? nowS)) {
+      this.speak_('ncs', nowS, `This is ${c.ncs.callsign}, net control. Any more stations for the club net? Give your call sign now.`);
+      this.nextCallS_ = nowS + CHECK_IN_CALL_EVERY_S;
     }
     return this.outbox_.popDue(nowS).map(({ emission, out }) => {
       if (out.tag === 'assignment') this.assignmentIds_.push(emission.id);
@@ -192,15 +212,26 @@ export class NetControl {
     });
   }
 
+  /** The net is open and works on this transmission's frequency */
+  listensOn(e: OnAirEmission): boolean {
+    return this.stage_ !== 'pre' && (Math.abs(e.freqHz - this.cfg_.freqMHz * 1e6) <= 3000 || this.onFallback_(e));
+  }
+
   onPlayerEmission(e: OnAirEmission, intent: TxIntent | null, nowS: number): void {
+    this.playerEndS_ = Math.max(nowS, e.endS ?? nowS);
+    this.answer_(e, intent, nowS);
+    this.playerEndS_ = null;
+  }
+
+  private answer_(e: OnAirEmission, intent: TxIntent | null, nowS: number): void {
     const c = this.cfg_;
-    if (!intent || this.stage_ === 'pre') return;
-    if (Math.abs(e.freqHz - c.freqMHz * 1e6) > 3000 && !this.onFallback_(e)) return;
+    if (!intent || !this.listensOn(e)) return;
     if (!c.hears(e, c.ncs.id).decoded) {
       this.notes_.push('Net control did not copy a transmission.');
       return;
     }
-    const due = nowS + 2;
+    // Answer after the player lets go of the key: a reply during a long message would go unheard
+    const due = Math.max(nowS, e.endS ?? nowS) + 2;
     this.replyMHz_ = this.onFallback_(e) ? c.outage.fallbackMHz : null;
     switch (intent.kind) {
       case 'net-checkin': {
@@ -246,15 +277,20 @@ export class NetControl {
         if (intent.item === 'fill' || intent.item === 'say-again') {
           if (this.stage_ === 'traffic-assigned' || this.stage_ === 'message-delivered') {
             this.fills_++;
-            this.speak_('receiver', due, `Fill: ${c.message}`, 'assignment');
+            this.speak_('ncs', due, `${c.playerCallsign}, here is the whole message again: ${c.message}`, 'assignment');
           }
         }
         return;
       }
       case 'identify':
         this.identified_ = true;
-        this.speak_('ncs', due, `${c.playerCallsign}, 73.`);
-        if (this.stage_ === 'message-delivered') this.stage_ = 'closed';
+        if (this.stage_ === 'message-delivered') {
+          this.stage_ = 'closed';
+          this.speak_('ncs', due, `${c.playerCallsign}, thank you for your help. The net is closed. 73, ${c.ncs.callsign} clear.`);
+        } else if (!this.onFallback_(e)) {
+          // On the fallback channel the station the player called answers
+          this.speak_('ncs', due, `${c.playerCallsign}, net control copies you.`);
+        }
         return;
       default:
         return;
@@ -325,6 +361,7 @@ export class NetControl {
       openingQueued: this.openingQueued_,
       replyMHz: this.replyMHz_ ?? undefined,
       outageArmedAtS: this.outageArmedAtS_ ?? undefined,
+      nextCallS: this.nextCallS_ ?? undefined,
       outbox: this.outbox_.getState(),
     });
   }
@@ -345,6 +382,7 @@ export class NetControl {
     this.openingQueued_ = c.openingQueued;
     this.replyMHz_ = c.replyMHz ?? null;
     this.outageArmedAtS_ = c.outageArmedAtS ?? null;
+    this.nextCallS_ = c.nextCallS ?? null;
     this.outbox_.restoreState(c.outbox);
   }
 }

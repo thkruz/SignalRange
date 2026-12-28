@@ -179,6 +179,7 @@ export class TabbedCanvas extends BaseElement {
   protected html_ = html`
     <div class="tabbed-canvas">
       <div class="canvas-header">
+        <div id="canvas-station" class="canvas-station" hidden></div>
         <ul id="tab-bar" class="nav nav-tabs" role="tablist"></ul>
       </div>
       <div id="canvas-content" class="canvas-content tab-content"></div>
@@ -343,6 +344,7 @@ export class TabbedCanvas extends BaseElement {
       this.switchTab_(this.resolveActiveTab_(tabs, 'mission-overview'));
     } else {
       qs('#tab-bar', this.dom_).innerHTML = '';
+      this.syncStationLabel_();
       this.switchTab_('mission-overview');
     }
   }
@@ -583,6 +585,7 @@ export class TabbedCanvas extends BaseElement {
 
     if (!satellite) {
       qs('#tab-bar', this.dom_).innerHTML = '';
+      this.syncStationLabel_();
       this.renderSatelliteNotFound_(qs('#canvas-content', this.dom_));
       return;
     }
@@ -628,10 +631,33 @@ export class TabbedCanvas extends BaseElement {
   }
 
   /**
+   * Name the station being operated, left of its tabs. Only with several stations: the
+   * alarm bar can name another station, and the Assets list can be scrolled away from
+   * the selected one.
+   */
+  private syncStationLabel_(): void {
+    const label = qs('#canvas-station', this.dom_);
+    const stations = SimulationManager.getInstance().groundStations;
+    const station = stations.length > 1 ? stations.find((gs) => gs.state.id === this.selectedAssetId_) : undefined;
+
+    label.hidden = !station;
+    label.replaceChildren();
+    if (!station) return;
+
+    const code = document.createElement('strong');
+    code.textContent = station.state.id;
+    const name = document.createElement('span');
+    name.textContent = station.state.name.replace(/ Ground Station$/u, '');
+    label.append(code, name);
+  }
+
+  /**
    * Render tab bar using Bootstrap nav-tabs
    */
   private renderTabs_(tabs: TabDescriptor[]): void {
     const tabBar = qs('#tab-bar', this.dom_);
+
+    this.syncStationLabel_();
 
     tabBar.innerHTML = tabs
       .map(
@@ -902,6 +928,8 @@ export class TabbedCanvas extends BaseElement {
     KeepTrackEmbedHost.getInstance().hide();
     const content = qs('#canvas-content', this.dom_);
     revealPanel(content);
+    // A new page starts at its top, not at the scroll position of the last one
+    content.scrollTop = 0;
 
     // Deactivate all existing tabs
     this.tabInstances_.forEach((tab) => tab.deactivate());

@@ -59,14 +59,10 @@ export interface AuditEventConfig {
    * is dropped from this log at load (and evidence-chain-intact reads false).
    */
   requiresCampaignEvidence?: { scenarioId: string; eventId: string };
+  /** What the return says about the entry once this objective is complete */
+  disposition?: { objectiveId: string; result: 'benign' | 'finding' };
 }
 
-/**
- * Order entries by the clock time they display, not by insertion (Phase 35
- * s17-F5: a 01:58 row listed before 01:55). Applies only when every entry
- * carries an "HH:MM" label; a label that rolls past midnight sorts after the
- * evening ones. Equal times keep their authored order.
- */
 /**
  * An injected entry with no authored label is stamped with the station clock
  * at the moment of injection, so its time cell is never blank.
@@ -75,20 +71,45 @@ export function stampInjectedEvent(event: AuditEventConfig, elapsedS: number, no
   return { ...event, timeS: event.timeS ?? elapsedS, timestampLabel: event.timestampLabel ?? `${formatStationTime(nowMs)} UTC` };
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Day order of a label that carries a date ("27 Feb 16:40 UTC"); null when it is the shift's own day */
+function labelDay(label: string): number | null {
+  const m = /(\d{1,2}) ([A-Z][a-z]{2}) /u.exec(label);
+  const month = m ? MONTHS.indexOf(m[2]) : -1;
+
+  return m && month >= 0 ? month * 31 + Number(m[1]) : null;
+}
+
+/** Whether the entry's label names an earlier day */
+export function hasDateLabel(event: AuditEventConfig): boolean {
+  return labelDay(fillDialogTokens(event.timestampLabel ?? '')) !== null;
+}
+
+/**
+ * Order entries by the time they display, not by insertion (Phase 35
+ * s17-F5: a 01:58 row listed before 01:55). Applies only when every entry
+ * carries an "HH:MM" label. Entries with a date are from earlier days and come
+ * first, by date; the rest are the shift's own, and there a label that rolls
+ * past midnight sorts after the evening ones. Equal times keep their authored
+ * order.
+ */
 export function sortAuditByTimestamp(events: AuditEventConfig[]): AuditEventConfig[] {
-  const minutes = events.map((e) => {
-    const m = /(\d{1,2}):(\d{2})/u.exec(fillDialogTokens(e.timestampLabel ?? ''));
+  const parsed = events.map((event, i) => {
+    const label = fillDialogTokens(event.timestampLabel ?? '');
+    const m = /(\d{1,2}):(\d{2})/u.exec(label);
 
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    return { event, i, day: labelDay(label), minutes: m ? Number(m[1]) * 60 + Number(m[2]) : null };
   });
-  if (events.length < 2 || minutes.some((m) => m === null)) return events;
-  const first = minutes[0] as number;
-  const keyed = events.map((event, i) => {
-    const raw = minutes[i] as number;
+  if (events.length < 2 || parsed.some((p) => p.minutes === null)) return events;
+  const first = parsed.find((p) => p.day === null)?.minutes ?? 0;
+  const keyed = parsed.map(({ event, i, day, minutes }) => {
+    const raw = minutes as number;
+    const rolled = day === null && raw < first - 720 ? raw + 1440 : raw;
 
-    return { event, key: raw < first - 720 ? raw + 1440 : raw, i };
+    return { event, day: day ?? Number.POSITIVE_INFINITY, key: rolled, i };
   });
-  keyed.sort((a, b) => a.key - b.key || a.i - b.i);
+  keyed.sort((a, b) => (a.day === b.day ? 0 : a.day - b.day) || a.key - b.key || a.i - b.i);
 
   return keyed.map((k) => k.event);
 }
@@ -97,6 +118,8 @@ export function sortAuditByTimestamp(events: AuditEventConfig[]): AuditEventConf
 export interface SecurityConfig {
   accounts: SecurityAccountConfig[];
   events: AuditEventConfig[];
+  /** The player's account: what the player changes in the mission is written to the trail under it */
+  operatorAccountId?: string;
 }
 
 export class SecurityConsoleCore {
@@ -124,7 +147,7 @@ export class SecurityConsoleCore {
     });
     // Copy the list: injectEvent/removeEvent mutate it, and the scenario
     // definition must stay pristine for a replay.
-    this.config_ = { accounts: configured.accounts, events: kept };
+    this.config_ = { accounts: configured.accounts, events: kept, operatorAccountId: configured.operatorAccountId };
     this.config_.accounts.forEach((a) => this.accountStatus_.set(a.id, a.status));
     this.anchors_ = new ObjectiveAnchors(kept.map((e) => e.startAfterObjectiveId));
     if (this.anchors_.hasAnchors) {
@@ -246,6 +269,14 @@ export class SecurityConsoleCore {
     this.config_.events.push(stampInjectedEvent(event, this.elapsedS_(), getSimulatedNowMs()));
   }
 
+  /** Write the player's own action to the trail, in a mission whose trail records the player */
+  recordOperatorAction(action: string, category: AuditCategory): void {
+    const actor = this.config_.operatorAccountId;
+    if (actor === undefined) return;
+    const count = this.config_.events.filter((e) => e.id.startsWith('own-')).length;
+    this.injectEvent({ id: `own-${count + 1}`, actor, action, category, severity: 'info' });
+  }
+
   /**
    * Remove an entry from the log entirely - evidence destroyed. Returns
    * whether anything was removed.
@@ -260,9 +291,10 @@ export class SecurityConsoleCore {
 
   /** Apply an access-control action to a station account. */
   setAccountStatus(accountId: string, status: AccountStatus): void {
-    if (this.accountStatus_.has(accountId)) {
-      this.accountStatus_.set(accountId, status);
-    }
+    const previous = this.accountStatus_.get(accountId);
+    if (previous === undefined || previous === status) return;
+    this.accountStatus_.set(accountId, status);
+    this.recordOperatorAction(`Account ${accountId}: ${previous} -> ${status}`, 'access');
   }
 
   getAccountStatus(accountId: string): AccountStatus | undefined {

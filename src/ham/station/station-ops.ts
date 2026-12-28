@@ -143,13 +143,18 @@ export class StationOps {
       }
       out.emissions.push(...r.emissions);
     }
-    this.qso?.onPlayerEmission(e, intent, nowS);
+    this.qso?.onPlayerEmission(e, intent, nowS, relayed.length > 0 || this.net?.listensOn(e) === true);
     if (this.net) {
       this.net.onPlayerEmission(e, intent, nowS);
       for (const rl of relayed) this.net.onPlayerEmission({ ...rl, isPlayer: true }, intent, nowS);
     }
 
     return out;
+  }
+
+  /** The player let go before the planned end: every queued answer follows the real end */
+  playerReleased(nowS: number): void {
+    for (const service of [this.qso, this.repeater, this.dmr, this.hf, this.sat, this.net]) service?.playerReleased(nowS);
   }
 
   tick(nowS: number): OnAirEmission[] {

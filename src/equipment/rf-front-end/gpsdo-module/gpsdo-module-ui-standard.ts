@@ -87,7 +87,7 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
           <div class="status-displays">
             <div class="control-group">
               <label>FREQ ACCURACY (×10⁻¹¹)</label>
-              <div class="digital-display gpsdo-freq-accuracy">${this.state.frequencyAccuracy.toFixed(3)}</div>
+              <div class="digital-display gpsdo-freq-accuracy">${this.reportedFrequencyAccuracy.toFixed(3)}</div>
             </div>
             <div class="control-group">
               <label>STABILITY (×10⁻¹¹)</label>
@@ -103,7 +103,7 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
             </div>
             <div class="control-group">
               <label>UTC (ns)</label>
-              <div class="digital-display gpsdo-utc">${this.state.utcAccuracy.toFixed(0)}</div>
+              <div class="digital-display gpsdo-utc">${this.reportedUtcAccuracyNs.toFixed(0)}</div>
             </div>
             <div class="control-group">
               <label>TEMP (°C)</label>
@@ -254,11 +254,11 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
    */
   getDisplays() {
     return {
-      frequencyAccuracy: () => this.state.frequencyAccuracy.toFixed(3),
+      frequencyAccuracy: () => this.reportedFrequencyAccuracy.toFixed(3),
       allanDeviation: () => this.state.allanDeviation.toFixed(3),
       phaseNoise: () => this.state.phaseNoise.toFixed(1),
       satelliteCount: () => this.state.satelliteCount.toString(),
-      utcAccuracy: () => this.state.utcAccuracy.toFixed(0),
+      utcAccuracy: () => this.reportedUtcAccuracyNs.toFixed(0),
       temperature: () => this.state.temperature.toFixed(1),
       warmupTime: () => this.formatWarmupTime_(),
       outputs: () => `${this.state.active10MHzOutputs}/${this.state.max10MHzOutputs}`,
@@ -328,11 +328,11 @@ export class GPSDOModuleUIStandard extends GPSDOModuleCore {
         statusDisplays.classList.remove('status-displays-off');
       }
       // Update displays
-      this.domCache_.freqAccuracy.textContent = this.state.frequencyAccuracy.toFixed(3);
+      this.domCache_.freqAccuracy.textContent = this.reportedFrequencyAccuracy.toFixed(3);
       this.domCache_.stability.textContent = this.state.allanDeviation.toFixed(3);
       this.domCache_.phaseNoise.textContent = this.state.phaseNoise.toFixed(1);
       this.domCache_.sats.textContent = this.state.satelliteCount.toString();
-      this.domCache_.utc.textContent = this.state.utcAccuracy.toFixed(0);
+      this.domCache_.utc.textContent = this.reportedUtcAccuracyNs.toFixed(0);
       this.domCache_.temp.textContent = this.state.temperature.toFixed(1);
       this.domCache_.warmup.textContent = this.formatWarmupTime_();
       this.domCache_.outputs.textContent = `${this.state.active10MHzOutputs}/${this.state.max10MHzOutputs}`;

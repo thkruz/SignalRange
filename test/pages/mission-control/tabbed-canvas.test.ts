@@ -37,6 +37,8 @@ const DEFAULT_SATELLITES = [
 let mockSatellites: unknown[] = DEFAULT_SATELLITES;
 /** Antenna kind the mocked ground station reports (undefined = reflector). */
 let mockAntennaKind: string | undefined;
+/** A second station, for missions flown from several sites. */
+let mockSecondStations: unknown[] = [];
 
 // Mock dependencies
 vi.mock('../../../src/events/event-bus');
@@ -62,6 +64,7 @@ vi.mock('../../../src/simulation/simulation-manager', () => ({
             },
           ],
         },
+        ...mockSecondStations,
       ],
       get satellites() {
         return mockSatellites;
@@ -233,6 +236,26 @@ describe('TabbedCanvas', () => {
 
       const tabBar = document.querySelector('#tab-bar');
       expect(tabBar?.innerHTML).toContain('Dashboard');
+    });
+
+    it('names the station being operated when the mission has several (#558)', () => {
+      const select = (EventBus.getInstance().on as Mock).mock.calls.find((call) => call[0] === Events.ASSET_SELECTED)?.[1];
+      const label = document.querySelector<HTMLElement>('#canvas-station')!;
+
+      select({ type: 'ground-station', id: 'GS-001' });
+      expect(label.hidden).toBe(true);
+
+      mockSecondStations = [{ state: { id: 'SH-02', name: 'Shetland Ground Station', isOperational: true }, antennas: [] }];
+      try {
+        select({ type: 'ground-station', id: 'SH-02' });
+        expect(label.hidden).toBe(false);
+        expect([...label.children].map((c) => c.textContent)).toEqual(['SH-02', 'Shetland']);
+
+        select({ type: 'satellite', id: 'sat-12345' });
+        expect(label.hidden).toBe(true);
+      } finally {
+        mockSecondStations = [];
+      }
     });
 
     it('should render ACU Control tab', () => {

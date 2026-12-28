@@ -145,12 +145,11 @@ describe('M13 handover validation', () => {
   it('a refusal submitted while the form is still held counts the open hold', () => {
     const r = rig();
     const sample = r.service.takeSample('skylink', 'registration', 'device-indicator');
-    r.plant.spendTime(150);
+    r.plant.spendTime(301);
     r.service.pauseAging();
     r.plant.spendTime(180);
-    r.service.bumpConfig('test');
     const reason = field(r.records.validate('h1', { reg: { value: String(sample.value) } }), 'reg').reason ?? '';
-    expect(reason).toContain('taken 330 s ago, and 150 s of that counts');
+    expect(reason).toContain('taken 481 s ago, and 301 s of that counts');
   });
 
   it('an earlier hold plus an open hold are both explained', () => {

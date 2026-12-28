@@ -25,7 +25,7 @@ import { meridianSar1Satellite, meridianSar2Satellite } from './satellites';
  * At 828 km that is half a degree, which at a 0.45 deg Ku beamwidth costs
  * ~15 dB. Measured on the stale set: C/N peaks ~3 dB on the rising leg and
  * FALLS to about -5 dB at culmination as the range shortens and the angular
- * error grows; on the loaded set ~10.6 dB at 25 deg with 174 s above 8 dB
+ * error grows; on the loaded set ~11 dB at 25 deg with 174 s above 8 dB
  * (test/campaigns/nats-eu-phase-b-validation.test.ts). Phase 19.4 doubled the
  * burn from 0.03 deg: the old 3.5 km only produced the falling tell because
  * the engine charged the pointing error twice (DEV-ANT-02); charged once, a
@@ -420,7 +420,7 @@ export const natsEuScenario7Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'On current elements, what does C/N do from AOS to culmination?',
             options: [
-              'Climbs steadily with elevation to a peak of about 11 dB at 28 degrees - shorter range, nothing else',
+              'Climbs steadily with elevation to a peak of about 12 dB at 28 degrees - shorter range, nothing else',
               'Peaks at AOS and falls through the pass - the beam is widest at the horizon and narrows as the bird climbs',
               'Stays flat at about 8 dB throughout - the AGC holds the carrier level constant once the modem has locked',
               'Climbs, then dips at the top of the pass - the azimuth rate at culmination pulls the pedestal off the bird',
@@ -457,9 +457,9 @@ export const natsEuScenario7Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What goes in the ephemeris log for the SAR-1 contact?',
             options: [
-              'Elements current (epoch 14:00), program-track locked, decoded, peak C/N about 11 dB at 28 degrees',
+              'Elements current (epoch 14:00), program-track locked, decoded, peak C/N about 12 dB at 28 degrees',
               'Elements current (epoch 14:00), program-track locked, decoded, peak C/N not recorded for a baseline',
-              'Elements stale (epoch 14:00), program-track locked, decoded anyway, peak C/N about 11 dB at 28 degrees',
+              'Elements stale (epoch 14:00), program-track locked, decoded anyway, peak C/N about 12 dB at 28 degrees',
               'Elements current (epoch 14:03), step-track locked, decoded, peak C/N about 8 dB at 28 degrees',
             ],
             correctIndex: 0,
@@ -468,7 +468,7 @@ export const natsEuScenario7Data: ScenarioData = {
             reviewHint: 'Think about which facts you need if a later pass goes wrong, and check each one on the panels.',
             pointPenalty: 5,
             documentSection: 'Contacts',
-            documentLine: '14:03Z MERIDIAN-SAR-1 GW-01: elements current (epoch 2027-03-15 14:00Z), program-track locked, decoded, peak C/N ~11 dB at 28 deg. Baseline.',
+            documentLine: '14:03Z MERIDIAN-SAR-1 GW-01: elements current (epoch 2027-03-15 14:00Z), program-track locked, decoded, peak C/N ~12 dB at 28 deg. Baseline.',
           },
           mustMaintain: false,
         },

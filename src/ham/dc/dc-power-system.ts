@@ -62,6 +62,8 @@ export interface DcSystemState {
   polarityReversed: boolean;
   faults: DcFault[];
   radioState: RadioState;
+  /** The radio's own power switch is off: it draws nothing (absent in older saves) */
+  radioSwitchedOff?: boolean;
   rebootRemainingS: number;
   /** After a reset, TX needs a fresh key-up */
   txLocked: boolean;
@@ -179,7 +181,7 @@ export class DcPowerSystem implements MeterCircuit {
 
   private radioLoadA_(ptt: boolean): number {
     const s = this.state;
-    if (s.radioState !== 'on' || s.polarityReversed || s.fuseBlown || s.fuseOut) return 0;
+    if (s.radioSwitchedOff || s.radioState !== 'on' || s.polarityReversed || s.fuseBlown || s.fuseOut) return 0;
     const tx = ptt && !s.txLocked;
     return tx ? (s.txCurrentA ?? MOBILE_PROFILE.power.txCurrentA ?? 8) : (MOBILE_PROFILE.power.rxCurrentA ?? 1);
   }

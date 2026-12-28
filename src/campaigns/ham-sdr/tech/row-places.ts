@@ -136,6 +136,8 @@ export function placeOf(id: string, station: HamStationConfig): RowPlace | null 
       return plugsPlace(station, args);
     case 'faultCleared':
       return partPlace(station, station.faults.find((f) => f.id === rest[0])?.target ?? '');
+    case 'running':
+      return partPlace(station, rest[0], 'Switch on');
     case 'poweredOff':
       return partPlace(station, rest[0], 'Switch off');
     case 'antennaAt':

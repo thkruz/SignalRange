@@ -20,6 +20,8 @@ const TAB_LABELS: Readonly<Record<string, string>> = {
   'gps-timing': 'GPS Timing',
   'acu-control': 'ACU Control',
   'pass-schedule': 'Pass Schedule',
+  'contact-schedule': 'Contact Plan',
+  'ground-track': 'Ground Track',
   'link-budget': 'Link Analysis',
   commanding: 'TT&C',
   telemetry: 'Telemetry',

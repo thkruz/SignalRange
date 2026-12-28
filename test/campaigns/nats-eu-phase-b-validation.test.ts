@@ -66,6 +66,7 @@ import { natsEuScenario5Data } from '@app/campaigns/nats-eu/scenario5';
 import { natsEuScenario6Data } from '@app/campaigns/nats-eu/scenario6';
 import { natsEuScenario7Data } from '@app/campaigns/nats-eu/scenario7';
 import { natsEuScenario8Data } from '@app/campaigns/nats-eu/scenario8';
+import { natsEuScenario16Data } from '@app/campaigns/nats-eu/scenario16';
 import { ANTENNA_CONFIG_KEYS } from '@app/equipment/antenna/antenna-config-keys';
 import type { AntennaCore } from '@app/equipment/antenna/antenna-core';
 import { AntennaUIHeadless } from '@app/equipment/antenna/antenna-ui-headless';
@@ -439,14 +440,29 @@ describe('nats-eu Phase B: link budgets are correct and achievable', () => {
       const t0 = Date.UTC(2027, 2, 15, 13, 59, 0);
       const samples = flyPass(meridianSar1Satellite, t0, t0 + 11 * MINUTE_MS);
 
-      expect(peakOf(samples)).toBeGreaterThan(9 + 0.5);
+      // The mission's texts say 10.7 dB here and 11.9 dB at Galway: the player reads both on the instrument
+      expect(Math.abs(peakOf(samples) - 10.7)).toBeLessThan(0.3);
       expect(secondsAtOrAbove(samples, 8)).toBeGreaterThanOrEqual(90);
       // ...and it is a different pass from Galway's: lower, so a lower peak.
       EventBus.destroy();
       buildChain(galwayGroundStation, 1414);
       const galway = flyPass(meridianSar1Satellite, t0, t0 + 12 * MINUTE_MS);
+      expect(Math.abs(peakOf(galway) - 11.9)).toBeLessThan(0.3);
       expect(peakOf(galway) - peakOf(samples)).toBeGreaterThan(0.5);
       expect(peakOf(galway) - peakOf(samples)).toBeLessThan(2.5);
+    });
+
+    it('S16: the brief gives the peaks the instruments show (12.3 dB at Galway, 11.8 dB at Shetland)', () => {
+      const t0 = Date.UTC(2027, 3, 9, 12, 18, 0);
+      const [sar1, sar2] = natsEuScenario16Data.settings.satellites as OrbitalSatellite[];
+      simSatellites = [sar1, sar2];
+      expect(Math.abs(peakOf(flyPass(sar1, t0, t0 + 9 * MINUTE_MS)) - 12.3)).toBeLessThan(0.3);
+
+      EventBus.destroy();
+      buildChain(shetlandGroundStation, 1370);
+      const samples = flyPass(sar2, t0 + 4 * MINUTE_MS, t0 + 12 * MINUTE_MS);
+      expect(Math.abs(peakOf(samples) - 11.8)).toBeLessThan(0.3);
+      expect(secondsAtOrAbove(samples, 8)).toBeGreaterThanOrEqual(200);
     });
 
     it('S8: the 13 deg Shetland SAR-2 pass is a telemetry contact (>= 5 dB), not an imagery one', () => {

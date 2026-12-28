@@ -12,6 +12,7 @@ import type { GroundStation } from '../../../../src/assets/ground-station/ground
 import { natsEuSandboxData } from '../../../../src/campaigns/nats-eu/sandbox';
 import { CommandingManager } from '../../../../src/commanding/commanding-manager';
 import { ContactScheduleManager } from '../../../../src/contact-schedule/contact-schedule-manager';
+import { CryptoModule } from '../../../../src/equipment/crypto/crypto-module-core';
 import { EventBus } from '../../../../src/events/event-bus';
 import { Events } from '../../../../src/events/events';
 import { LinkBudgetManager } from '../../../../src/link-budget/link-budget-manager';
@@ -226,6 +227,16 @@ describe('LinkBudgetTab (M1)', () => {
 });
 
 describe('CommandingTab (M2/M5)', () => {
+  it('shows the key in the crypto unit when the mission names no command key', () => {
+    const tab = new CommandingTab('canvas-content');
+    const mgr = CommandingManager.getInstance();
+    (mgr.state as { keyId?: string }).keyId = undefined;
+    EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+
+    expect(document.querySelector('#cmd-key-id')!.textContent).toBe(CryptoModule.getInstance().state.keyId);
+    tab.dispose?.();
+  });
+
   it('drives Doppler comp, canned command sends, key rotation, and guarded zeroize', () => {
     const tab = new CommandingTab('canvas-content');
     const mgr = CommandingManager.getInstance();
@@ -274,6 +285,8 @@ describe('ContactScheduleTab (M3)', () => {
   it('assigns contacts via the station selects until the plan is valid', () => {
     const tab = new ContactScheduleTab('canvas-content');
     const mgr = ContactScheduleManager.getInstance();
+    // The note names the elevation the windows are measured at, not the planning mask (#562)
+    expect(document.querySelector('#canvas-content')!.textContent).toContain('horizon to horizon (0° elevation)');
 
     const assign = (contactId: string, stationId: string): void => {
       const select = document.querySelector<HTMLSelectElement>(`select[data-contact-id="${contactId}"]`);

@@ -11,7 +11,7 @@ import { createMeridianSar1, createMeridianSar2, type MeridianTle } from './sate
  * nats-eu Scenario 16 - "Cascade" / Network Multi-Failure (Phase 2 capstone)
  *
  * Midday, the densest window of the week, three problems and one operator.
- * MERIDIAN-SAR-2 slipped 90 s overnight and its Galway window now overlaps
+ * MERIDIAN-SAR-2 slipped 90 s overnight and its Galway window overlaps
  * the SAR-1 command contact (the slipped pass). At 12:01 the Shetland BUC
  * loses its cooling fan with a carrier still driving it from the morning's
  * uplink check (timed fault, phase 16 E3): mute is the fix, power-off is
@@ -130,7 +130,7 @@ export const natsEuScenario16Data: ScenarioData = {
   subtitle: 'Network Multi-Failure',
   duration: '40 min',
   missionType: 'Evaluation',
-  description: `12:00 UTC. This is the busiest window of the week, and the handover is a list of things that are going wrong.<br><br>MERIDIAN-SAR-2 slipped 90 seconds overnight, so its Galway pass now overlaps the SAR-1 command contact. Erik wants collects on both passes. Fiona is on the Shetland roof looking at the BUC fan, the console is yours, and nobody has checked the rack since this morning's uplink test. Anneke needs REC-PLAYBACK and a watchdog reset sent to SAR-1 inside the 12:18 window.<br><br>Order the work, then do it: resolve the slip, ready Galway to command, cool the Shetland BUC the right way, arm Shetland to take SAR-2 on its own, fly the command contact through whatever happens to the reference, check Shetland's pass before it sets, and write the report that Erik and maintenance both need. This is the qualification for the network.`,
+  description: `12:00 UTC. This is the busiest window of the week, and the handover is a list of things that are going wrong.<br><br>MERIDIAN-SAR-2 slipped 90 seconds overnight, so the plan has to be built again with its new times. Its Galway pass overlaps the SAR-1 command contact by four minutes. Erik wants collects on both passes. Fiona is on the Shetland roof looking at the BUC fan, the console is yours, and nobody has checked the rack since this morning's uplink test. Anneke needs REC-PLAYBACK and a watchdog reset sent to SAR-1 inside the 12:18 window.<br><br>Order the work, then do it: resolve the slip, ready Galway to command, cool the Shetland BUC the right way, arm Shetland to take SAR-2 on its own, fly the command contact through whatever happens to the reference, check Shetland's pass before it sets, and write the report that Erik and maintenance both need. This is the qualification for the network.`,
   equipment: [
     'GW-01 Galway: 4m Ku-Band LEO Tracker',
     'SH-02 Shetland: 4m Ku-Band LEO Tracker (remote console)',
@@ -301,7 +301,7 @@ export const natsEuScenario16Data: ScenarioData = {
       nice: ['S0807', 'K0689'],
       title: 'Resolve the Slipped Pass',
       description:
-        "SAR-2's Galway window now overlaps the SAR-1 command contact. Keep the command contact on GW-01, assign the SAR-2 collect to SH-02, and leave the slipped Galway SAR-2 window unassigned, so the plan reads DECONFLICTED.",
+        "SAR-2's new Galway window overlaps the SAR-1 command contact by four minutes. Keep the command contact on GW-01, assign the SAR-2 collect to SH-02, and leave the slipped Galway SAR-2 window unassigned, so the plan reads DECONFLICTED.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['review-mission-brief'],
       timeLimitSeconds: 4 * 60,
@@ -346,7 +346,7 @@ export const natsEuScenario16Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "Galway can only track one satellite at a time, and the SAR-1 command contact needs the dish through the four-minute overlap. Shetland already covers the SAR-2 collect, at 28 degrees against Galway's 15, so the Galway window adds nothing the customer needs. Moving it to Shetland would double-book a site that's already tracking the same satellite. The slip removed one window from the network, and the plan records which one.",
+              "Galway can only track one satellite at a time, and the SAR-1 command contact needs the dish through the four-minute overlap. Shetland already covers the SAR-2 collect, at 28 degrees against Galway's 15, so the Galway window adds nothing the customer needs. Moving it to Shetland would double-book a site that's already tracking the same satellite. The overlap costs the network one window, and the plan records which one.",
             reviewHint: 'Compare what each site can do at that time, and check what else covers the same satellite.',
             pointPenalty: 5,
           },
@@ -854,7 +854,8 @@ export const natsEuScenario16Data: ScenarioData = {
       id: 'secure-galway',
       nice: ['S0421', 'K0645'],
       title: 'Secure Galway',
-      description: 'Go back to GW-01. Both commands are acknowledged, so take the chain down in the reverse order: disable the HPA, mute the BUC, then take the TX modem off air.',
+      description:
+        'Go back to GW-01. Both commands are acknowledged, so the chain must be down: HPA disabled, then BUC muted, then TX modem off air. If you already did this, check the three states.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['check-the-shetland-pass'],
       timeLimitSeconds: 2 * 60,
@@ -1007,19 +1008,19 @@ export const natsEuScenario16Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What is the customer impact of a slipped pass, a hot BUC and a reference in holdover?',
             options: [
-              'None he can see: both collects captured, both commands ACKed on time, and the slip cost the network a redundant window',
+              'None he can see: both collects captured, both commands ACKed on time, and the overlap cost the network a redundant window',
               'One collect lost to the slip: the Galway SAR-2 window was dropped from the plan, so the slip cost the customer a collect',
               'Both collects degraded by the faults: one on a hot BUC, one on a reference in holdover, so the faults cost the customer margin',
               'Unknown until Rotterdam processes the frames: both collects captured, both commands ACKed, so the cost is theirs to report',
             ],
             correctIndex: 0,
             explanation:
-              'No tasking was missed. The slip cost the network one redundant window, not the customer a collect. The impact line says so plainly, and the actions line says what it took.',
+              'No tasking was missed. The overlap cost the network one redundant window, not the customer a collect. The impact line says so plainly, and the actions line says what it took.',
             reviewHint: 'Ask what Erik expected to receive and what he did receive, not what the network went through.',
             pointPenalty: 5,
             documentSection: 'Impact',
             documentLine:
-              'Customer impact (NMW): none. Both P1 collects captured (SAR-1 GW-01, SAR-2 SH-02), REC-PLAYBACK and OBC-WDT-RESET acknowledged inside the window, zero missed tasking. Slip cost one redundant Galway window (C-SAR2-GW), not a collect.',
+              'Customer impact (NMW): none. Both P1 collects captured (SAR-1 GW-01, SAR-2 SH-02), REC-PLAYBACK and OBC-WDT-RESET acknowledged inside the window, zero missed tasking. The overlap cost one redundant Galway window (C-SAR2-GW), not a collect.',
           },
           mustMaintain: false,
         },
@@ -1105,7 +1106,7 @@ export const natsEuScenario16Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The GNSS ticket carries the outage, from 12:18 to {{at:cond:confirm-galway-reference-recovered.0|12:27}} with the holdover flown. The slip is Rotterdam's to explain, because a 90 second slip removed a window from the plan. The carrier left driving the SH-02 BUC after the morning test is the station's to fix. That's three problems and three owners, and none of them is the customer. You're qualified for NATS Europe network operations, and both sites are yours to run.",
+              "The GNSS ticket carries the outage, from 12:18 to {{at:cond:confirm-galway-reference-recovered.0|12:27}} with the holdover flown. The slip is Rotterdam's to explain, because a satellite 90 seconds away from its predicted time puts every plan built on that prediction in doubt. The carrier left driving the SH-02 BUC after the morning test is the station's to fix. That's three problems and three owners, and none of them is the customer. You're qualified for NATS Europe network operations, and both sites are yours to run.",
             reviewHint: 'Sort each thing that went wrong today by who has to follow it up.',
             pointPenalty: 5,
             documentSection: 'Actions',
@@ -1176,7 +1177,7 @@ export const natsEuScenario16Data: ScenarioData = {
           <em>[Text message from Fiona MacLeod at {{stationTime}}]</em>
         </p>
         <p>
-          "I watched the dish take SAR-2 from the roof with the BUC muted. Nobody was at the console and it flew itself, which is the network doing its job. And since I was up here anyway, I'm fitting the spare fan now, and the feed heater cable is finished at last, so the torch can go back in the shed. You've still got Galway's chain up, so go and take that down properly."
+          "I watched the dish take SAR-2 from the roof with the BUC muted. Nobody was at the console and it flew itself, which is the network doing its job. And since I was up here anyway, I'm fitting the spare fan now, and the feed heater cable is finished at last, so the flashlight can go back in the shed. If Galway's chain is still up, take it down properly now."
         </p>
         `,
         character: Character.FIONA_MACLEOD,

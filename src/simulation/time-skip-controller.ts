@@ -654,6 +654,10 @@ export class TimeSkipController {
         if (WeatherManager.hasInstance()) {
           WeatherManager.getInstance().applyTimeSkip(chunkMs / 1000);
         }
+      } else if (SimulationManager.hasInstance()) {
+        for (const station of SimulationManager.getInstance().groundStations) {
+          for (const frontEnd of station.rfFrontEnds) frontEnd.gpsdoModule?.applyTimeSkip(chunkMs);
+        }
       }
 
       // Countdown timers are decremented state rather than derived from a

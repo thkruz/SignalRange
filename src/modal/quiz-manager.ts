@@ -104,6 +104,11 @@ export class QuizManager {
       // Answered before the save: there is nothing to ask
       if (restored?.isComplete) return;
 
+      // Two questions of one step become ready in the same tick: the first
+      // authored stays the pending one, or they are asked back to front.
+      const pending = this.pendingQuizKey_ === null ? undefined : this.quizStates_.get(this.pendingQuizKey_);
+      if (pending?.objectiveId === objectiveId && !pending.isComplete) return;
+
       // Track as pending and emit event so indicator shows
       this.pendingQuizKey_ = key;
 

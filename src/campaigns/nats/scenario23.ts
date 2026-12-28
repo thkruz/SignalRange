@@ -151,6 +151,7 @@ export const scenario23Data: ScenarioData = {
               'Broken: step-track only. Working: program-track, move-to-target, servos, the RF chain - the orbit predictions still fly the dish',
               'Broken: the RF chain, receiver lock, beacon detect. Working: program-track, step-track, servos - tracking is unaffected',
             ],
+            reviewHint: 'Compare automation status with the local controls, drive and receive indicators.',
             correctIndex: 0,
             explanation:
               "Separating the failed subsystem from the healthy ones is the bypass plan. The automation brain is dead, but the servos and manual mode work, so the dish can still move. That makes you the brain, and the RF chain is how you'll check your work.",
@@ -215,6 +216,7 @@ export const scenario23Data: ScenarioData = {
               'The ACU serial and firmware (for ticket NOC-2026-2231) and the alarm text - IT needs the warranty details before they touch it',
               'A full spectrum sweep (every TM-1 transponder) and the noise floor - the fault could be RF, and the sweep proves it is not',
             ],
+            reviewHint: 'Capture the fault indication and a service baseline before changing mode.',
             correctIndex: 0,
             explanation:
               'The most valuable thing you have right now is that the dish is already pointed correctly, and nothing you do next should lose that. The carrier is still locked (the Receivers card reads "Signals: 1 locked"), so the dish is on the bird. The Antenna card\'s lock and beacon C/N read UNKNOWN because the ACU is faulted, and you\'ll prove the beacon on RF later. Recording the position first means that if a manual input goes wrong, you know exactly where home was.',
@@ -248,6 +250,7 @@ export const scenario23Data: ScenarioData = {
               'Select manual (from the mode buttons), enter the target, and let manual mode point it - manual still automates the pointing',
               "Re-derive the orbit (from first principles), compute the satellite's position, and drive the axes - the prediction sheet came from the dead ACU",
             ],
+            reviewHint: 'Review what the controller normally measures, decides and corrects during tracking.',
             correctIndex: 0,
             explanation:
               "The dangerous assumption is waiting for the ACU lock light. The failed processor drives that light, so it reads UNKNOWN until IT restores it. The spectrum analyzer, with the beacon at the right IF, is the one pointing check that doesn't depend on the broken processor.",
@@ -281,6 +284,7 @@ export const scenario23Data: ScenarioData = {
               "A reboot needs authorization the operator does not hold - the power switch is IT's, and touching it puts the ticket on you",
               'A reboot would drop the customer, which manual avoids - that is the whole reason, and nothing about the box itself matters',
             ],
+            reviewHint: 'Check the IT ticket and the customer impact of interrupting the controller.',
             correctIndex: 0,
             explanation:
               "Going manual keeps the link up and leaves the ACU exactly as it crashed, which is the evidence IT needs for the root cause. A restart could also leave the axis calibration wrong, and a wiped crash state can't be recovered. You power-cycle equipment you own, but you coordinate with the owner when someone else is debugging it, so IT restarts the ACU on their schedule.",
@@ -350,6 +354,7 @@ export const scenario23Data: ScenarioData = {
               'In program-track the servo resolution is coarser than the hand controls - manual is the more accurate mode for a fine hold',
               'In program-track nothing is different once the automation is dead - manual is a label change, and the panel behaves the same',
             ],
+            reviewHint: 'Compare the displayed mode with the control path actually available to the operator.',
             correctIndex: 0,
             explanation:
               "A half-failed automatic state is the worst of both worlds, because it looks like something is in control when nothing is. Honest manual removes that ambiguity: the displays mean what they say, every control does what it says, and there's no phantom loop to fight.",
@@ -453,6 +458,7 @@ export const scenario23Data: ScenarioData = {
               'Unlocked, C/N below 0 dB - the dish is off the satellite and the beacon on the analyzer is a sidelobe',
               'Locked, C/N about 30 dB - manual mode bypasses the LNB, so the reading is higher than normal',
             ],
+            reviewHint: "Read the active modem's C/N and lock after the mode change.",
             correctIndex: 0,
             explanation:
               "The modem is locked at about 14 dB and the beacon is where the sheet says, so you have two readings from the RF chain, which never failed. The ACU lock light comes from the dead processor, and these readings don't.",
@@ -486,6 +492,7 @@ export const scenario23Data: ScenarioData = {
               'The polar plot on target and Az/El matching the prediction sheet - the position readouts come from the servos, not the processor',
               'The dish stopped moving and the axes holding still - a GEO bird does not move, so a still dish is a pointed dish',
             ],
+            reviewHint: 'Trace which measurements are independent of the failed processor.',
             correctIndex: 0,
             explanation:
               "The ACU lock light is computed by the failed processor. It reads UNKNOWN now, and even if it came back on its own you couldn't trust it. The beacon and receiver lock come from the RF chain, which is healthy, so fly the instruments that still work.",
@@ -547,6 +554,7 @@ export const scenario23Data: ScenarioData = {
               'The modem dropped lock twice and relocked - normal for manual mode, so no action is needed',
               'The beacon vanished and the C/N held - the analyzer lost the beacon but the link is fine',
             ],
+            reviewHint: 'Compare the initial and final readings from both instruments over the observation interval.',
             correctIndex: 0,
             explanation:
               "A well-kept GEO bird moves a few hundredths of a degree in hours, which is a tiny fraction of a 0.6 degree beam, so 30 s of manual hold shows no change at all. That's why manual is a sustainable bypass here, and it wouldn't be on an inclined bird.",
@@ -580,6 +588,7 @@ export const scenario23Data: ScenarioData = {
               'The LNB compensates for drift, so the receiver keeps lock as the bird wanders - NOT possible on a receiver without AGC',
               'It only works at night, when the sun is off the array and the bird stops drifting - NOT during daytime thermal cycling',
             ],
+            reviewHint: 'Compare apparent target motion and beamwidth with the interval between manual checks.',
             correctIndex: 0,
             explanation:
               "The same fault on AURORA-7 would be a real crisis, because without step-track you'd be chasing a figure-8 by hand. TIDEMARK-1's stability is what turns an automation failure into something annoying but holdable.",
@@ -620,6 +629,7 @@ export const scenario23Data: ScenarioData = {
               'The display is blank, so the unit has already restarted',
               'It says AUTOMATION FAULT, but its position is far from the one on ACU Control',
             ],
+            reviewHint: 'Distinguish direct front-panel observations from guesses about the software failure.',
             correctIndex: 0,
             explanation:
               'The display and the position readout still work. Only the automation has stopped. That tells IT the unit is alive and that its crash dump should still be there.',
@@ -655,6 +665,7 @@ export const scenario23Data: ScenarioData = {
               'Let IT proceed, keep flying manual, then trust program-track when the panel comes back - it is their system and their call',
               'Switch back to program-track now, let IT watch the loop, then confirm on the lock indicator - a live test beats a cold restart',
             ],
+            reviewHint: 'Review the service risk and responsibilities for approving and timing an interruption.',
             correctIndex: 0,
             explanation:
               'You drive the link and IT drives the box. The link has to be on a stable footing (manual and verified) before anyone touches the box, and after recovery you re-establish program-track and re-verify it on the RF. Never assume a recovered automation is pointed correctly just because it says so.',
@@ -689,6 +700,7 @@ export const scenario23Data: ScenarioData = {
               'ACU fault 1358 (NOC-2026-2231); to manual (time-stamped), link fine, no further action; IT issue, nothing for operations to record',
               'ACU fault 1358 (NOC-2026-2231); to manual (time-stamped), TM-1 held on ACU lock indicator, polar plot on target; rebooted for IT',
             ],
+            reviewHint: 'Include the control mode, independent verification and the open IT work in your comparison.',
             correctIndex: 0,
             explanation:
               "The correct entry gives the next shift and IT what they need: the pointing source (the prediction sheet), proof from the RF that the link is healthy under manual, and the fact that the controller was deliberately not rebooted. That keeps the crash state intact. The other entries say you rebooted, skip the details, or lean on the lock indicator, which comes from the failed processor. After IT's recovery, the next operator still has to re-verify pointing on RF.",

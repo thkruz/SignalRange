@@ -147,7 +147,7 @@ const SCENARIO_4_OBJECTIVES: Scenario4Objective[] = [
     id: 'verify-beacon-chain-quiz',
     title: 'Understand Receive Chain Validation',
     type: 'quiz',
-    correctAnswer: 'It proves the RF path works - feed, LNB, cables - so a modem fault would be configuration',
+    correctAnswer: 'It proves the RF path works - feed, LNB, cables',
   },
 
   // ============================================================

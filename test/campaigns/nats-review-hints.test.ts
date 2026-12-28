@@ -1,10 +1,12 @@
-import { scenario1Data } from '@app/campaigns/nats/scenario1';
-import { scenario2Data } from '@app/campaigns/nats/scenario2';
-import { scenario3Data } from '@app/campaigns/nats/scenario3';
-import { scenario4Data } from '@app/campaigns/nats/scenario4';
+import '../helpers/all-campaigns';
+import { SCENARIOS } from '@app/scenario-manager';
 import { expect, it } from 'vitest';
 
-const finishedMissions = [scenario1Data, scenario2Data, scenario3Data, scenario4Data];
+const finishedMissions = SCENARIOS.filter((mission) => /^nats-(scenario\d+|level-8-night-shift)$/u.test(mission.id));
+
+it('covers all 24 Vermont missions', () => {
+  expect(finishedMissions).toHaveLength(24);
+});
 
 for (const mission of finishedMissions) {
   it(`gives a short, non-revealing hint for each question in ${mission.id}`, () => {

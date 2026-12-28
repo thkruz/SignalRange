@@ -206,6 +206,7 @@ export const scenario6Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and are you ready to begin?',
             options: ['Yes, I have read the mission brief and I am ready to proceed.'],
+            reviewHint: 'Check the assigned satellite and both frequency plans in the brief.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -238,6 +239,7 @@ export const scenario6Data: ScenarioData = {
               'Step-track uses less drive power than program-track; the ACU runs cooler on long passes',
               'Program-track only works with newer satellites; AURORA-7 predates the TLE format',
             ],
+            reviewHint: 'Compare the orbit description with the pointing model used by each tracking mode.',
             correctIndex: 0,
             explanation:
               'Legacy satellites with inclined orbits drift in a figure-8 pattern as seen from the ground. Step-track uses the beacon signal to keep adjusting the antenna pointing, so it follows the drift. Program-track here points from predictions that treat AURORA-7 as fixed in its slot, so they miss the drift.',
@@ -271,6 +273,7 @@ export const scenario6Data: ScenarioData = {
               'No satellite selected',
               'Cannot determine from current display',
             ],
+            reviewHint: 'Read the active target on ACU Control and compare it with the requested target.',
             correctIndex: 0,
             explanation:
               "The ACU shows TIDEMARK-1 as the program-track target, and the dish sits at TIDEMARK-1's look angles (about 153.1 degrees azimuth and 35.1 degrees elevation). AURORA-7 is the target for this mission, so the program-track target has to change.",
@@ -326,6 +329,7 @@ export const scenario6Data: ScenarioData = {
               "The antenna hardware doesn't support program-track at C-band - the ACU firmware blocks it",
               "Program-track only works for LEO satellites - AURORA-7's GEO slot isn't supported",
             ],
+            reviewHint: 'Consider how the pointing error changes over a day for this orbit.',
             correctIndex: 0,
             explanation:
               "Program-track follows predictions that assume a fixed geostationary position, but AURORA-7's inclined orbit makes it drift in a figure-8 pattern. That's why the predictions are only accurate enough for rough pointing, and why we need step-track to follow the beacon.",
@@ -363,6 +367,7 @@ export const scenario6Data: ScenarioData = {
               "It's the satellite's default beacon IF setting",
               'BUC LO (7500 MHz) minus beacon RF (4165 MHz) = 3355 MHz',
             ],
+            reviewHint: 'Find the beacon RF and the receive oscillator setting, then check the mixing relationship.',
             correctIndex: 0,
             explanation:
               "The LNB's local oscillator sits above the beacon, so the IF is the LO minus the RF: 5250 - 4165 = 1085 MHz. The LNB converts the RF signal down to IF for the rest of the receive chain. The BUC LO belongs to the transmit side, so 7500 - 4165 = 3355 MHz isn't the beacon IF.",
@@ -543,6 +548,7 @@ export const scenario6Data: ScenarioData = {
               'The modem needs the beacon at 1085 MHz to lock before it can find the carrier',
               'AURORA-7 is in eclipse, so its transponder is switched off',
             ],
+            reviewHint: 'Trace where the carrier originates and check whether that source is transmitting.',
             correctIndex: 0,
             explanation:
               "A bent-pipe transponder relays only what's uplinked into it. AURORA-7's beacon is the satellite's own, which is why you see it at 1085 MHz. The 24 MHz slot at 1422 MHz IF carries traffic only while a ground station transmits into it, and that station is us. Once you bring the transmit path up, our carrier comes back down through the transponder and the modem locks on it.",
@@ -581,6 +587,7 @@ export const scenario6Data: ScenarioData = {
               'Encryption bypassed with no key - transmitting in the clear',
               'Triple-DES with rotating key - waiting on the key rotation',
             ],
+            reviewHint: "Read the active modem's TX encryption field separately from its receive settings.",
             correctIndex: 0,
             explanation:
               'The TX ENCRYPTION section of the TX Payload Data card shows AES-256-GCM active with a valid key. AES-256 provides strong symmetric encryption, and GCM mode adds authenticated encryption to detect tampering. Always verify encryption status before transmitting.',
@@ -612,6 +619,7 @@ export const scenario6Data: ScenarioData = {
           params: {
             question: 'What TX IF frequency should you configure to transmit at 6053 MHz RF?',
             options: ['1447 MHz (7500 - 6053 = 1447)', '13553 MHz (6053 + 7500 = 13553)', '2303 MHz (6053 - 7500 / 2 = 2303)', '803 MHz (6053 - 5250 = 803)'],
+            reviewHint: 'Use the BUC oscillator and the assigned uplink RF, keeping both in MHz.',
             correctIndex: 0,
             explanation:
               "The BUC LO (7500 MHz) sits above the uplink (6053 MHz), so the BUC outputs the lower sideband: RF = LO - IF, so IF = LO - RF = 7500 - 6053 = 1447 MHz. It's the same subtraction as the downlink, because both LOs sit above their RF frequencies. The 803 MHz option uses the LNB LO (5250 MHz), which belongs to the receive side, not the BUC.",
@@ -740,9 +748,10 @@ export const scenario6Data: ScenarioData = {
               'Manual pointing, RX at 1532 MHz IF, TX at 1057 MHz IF, AES-128',
               'Step-track on beacon, RX at 3828 MHz RF, TX at 6053 MHz RF, no encryption',
             ],
+            reviewHint: 'Cross-check ACU mode, both modem IF fields and the active encryption setting.',
             correctIndex: 0,
             explanation:
-              "Your link uses step-track to hold pointing on the inclined-orbit AURORA-7. The receiver's set to 1422 MHz IF (downlink), the transmitter to 1447 MHz IF (uplink), and AES-256-GCM encryption is active. The modems work at IF, so the RF values in the last option can't be right, and the other two get the mode, the frequencies or the encryption wrong.",
+              "Your link uses step-track to hold pointing on the inclined-orbit AURORA-7. The receiver's set to 1422 MHz IF (downlink), the transmitter to 1447 MHz IF (uplink), and AES-256-GCM encryption is active. The modems work at IF, so the RF values of 3828 MHz and 6053 MHz can't be right, and the other two get the mode, the frequencies or the encryption wrong.",
             pointPenalty: 5,
           },
           mustMaintain: false,

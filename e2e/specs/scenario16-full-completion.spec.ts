@@ -155,8 +155,7 @@ const SCENARIO_16_OBJECTIVES: Scenario16Objective[] = [
     correctAnswer: 'Power cycle the LNB to clear the sticky reference lock fault',
   },
   {
-    // "LNB Powered Off" latches first; then reference lock and the VT-01
-    // LNB's 90 s warm-up (Phase 27) before the objective completes
+    // The restarted LNB needs reference lock and 90 s of warm-up.
     id: 'power-cycle-lnb',
     title: 'Power Cycle the LNB',
     type: 'lnb-power-cycle',

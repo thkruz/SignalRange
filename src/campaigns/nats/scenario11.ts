@@ -235,6 +235,7 @@ export const scenario11Data: ScenarioData = {
               'TIDEMARK-1 traffic is taken off the air for the VT-01 maintenance, then comes back once the crew signs the work off',
               'All VT-01 satellites move to ME-02 for the VT-01 maintenance, then come back once the crew signs the work off',
             ],
+            reviewHint: 'Read the work order and identify the service owner and crew access requirements.',
             correctIndex: 0,
             explanation:
               'This is a planned handover, not a permanent move and not an outage. ME-02 holds TM-1 while the crew works on VT-01, with the inspection today and the gasket replacement next Tuesday. Traffic comes back to VT-01 after the crew signs the work off.',
@@ -299,6 +300,7 @@ export const scenario11Data: ScenarioData = {
               'It gives the maintenance crew advance notice, so they know the work window is about to open',
               'It captures the billing counters at the switch, so the traffic hours can be recovered afterwards',
             ],
+            reviewHint: 'Consider how you would distinguish a pre-existing fault from a transfer problem.',
             correctIndex: 0,
             explanation:
               'A baseline gives you something to compare against. If something looks off on ME-02 after the transfer, you can tell whether it started before the handover or because of it.',
@@ -354,6 +356,7 @@ export const scenario11Data: ScenarioData = {
               'Current target TIDEMARK-1, beacon searching, step-track',
               'No target, manual mode, beacon idle',
             ],
+            reviewHint: "Read the selected target and beacon lock together on Vermont's ACU.",
             correctIndex: 0,
             explanation:
               "VT-01 is on TIDEMARK-1 with the beacon locked, so it's the station carrying TM-1's traffic until the transfer. That's the starting state you'll compare ME-02 against.",
@@ -474,6 +477,7 @@ export const scenario11Data: ScenarioData = {
               '8 to 9 dB - just under the 10 dB commit margin',
               'No C/N reading - the modem is not locked',
             ],
+            reviewHint: 'Check the modem tuned to the assigned carrier at Maine and read its C/N.',
             correctIndex: 0,
             // VT-01's own TP-1 carrier reads ~12-13 dB at either site: same
             // dish class, GEO slant ranges within tens of km (r2-s11-F2)
@@ -550,6 +554,7 @@ export const scenario11Data: ScenarioData = {
               'Antenna locked, beacon on the analyzer, TX chain untouched - the RX modem and TX chain come up during the transfer',
               'Antenna locked, RX carrier with C/N margin, loopback passed - modem on, BUC in loopback, HPA disabled until the transfer',
             ],
+            reviewHint: 'Compare destination readiness with the handover criteria in the brief.',
             correctIndex: 0,
             explanation:
               "The receive side proves the link works coming in, and the transmit side is staged but cold. If both stations radiated into the same transponder, the satellite would see two carriers, which is called dual illumination. That's why the handover stands the source down and brings the target up in one coordinated swap.",
@@ -671,6 +676,7 @@ export const scenario11Data: ScenarioData = {
               'Power down ME-02 to conserve equipment hours',
               'Re-enable the VT-01 transmitter as a hot standby',
             ],
+            reviewHint: 'Check what the maintenance plan calls for once the destination confirms traffic.',
             correctIndex: 0,
             explanation:
               'The handover is committed and ME-02 is carrying the traffic. The unfinished work is at the source station, so you go back to VT-01 to safe the RF chain and park the antenna for the crew.',
@@ -800,6 +806,7 @@ export const scenario11Data: ScenarioData = {
               'HPA disabled, BUC muted, antenna stowed at 90° elevation - no RF energy on the feed, dish protected',
               'RF rack fully powered off, GPSDO off, antenna at maintenance position - nothing energized, dish accessible',
             ],
+            reviewHint: 'Trace all potential sources of RF at the work site and check the crew release criteria.',
             correctIndex: 0,
             explanation:
               'The crew needs the RF de-energized and the dish where they can reach it. Stow at 90° protects the dish from weather, but the maintenance position at 5° is the one that lets a person work on the feed. The crew sets the HPA to Local at Rack 1 when they sign in.',
@@ -858,6 +865,7 @@ export const scenario11Data: ScenarioData = {
               'Crew on-site for VT-01 feed waveguide gasket. TM-1 handover to ME-02 deferred, VT-01 still carrying traffic. Return to service after crew sign-off.',
               'Planned TM-1 handover to ME-02 complete. VT-01 maintenance finished, antenna back on TM-1, crew released. Traffic resumed on VT-01.',
             ],
+            reviewHint: 'Compare the transfer record, confirmation and crew release in chronological order.',
             correctIndex: 0,
             explanation:
               "A good entry says who did what, why, where things stand and who has the link. The Operations Log stamps the station clock on the entry for you, so you don't need to type a time. The next operator should be able to pick up the shift without asking you a question.",

@@ -233,6 +233,7 @@ export const scenario5Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and are you ready to begin?',
             options: ['Yes, I have read the mission brief and I am ready to proceed.'],
+            reviewHint: 'Recheck the customer report and the acceptance criteria in the brief.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -308,6 +309,7 @@ export const scenario5Data: ScenarioData = {
               'C/N is normal - nominal level, locked with the usual margin',
               'No signal lock - receiver is offline with no C/N reading',
             ],
+            reviewHint: "Compare the active RX modem's measured C/N with its required minimum.",
             correctIndex: 0,
             explanation:
               'C/N is around 5 dB against a nominal 14+ dB. The modem still holds lock, because QPSK 3/4 needs an Es/N0 of 5.0 dB and the status bar shows the margin over that. With under 1 dB of margin it reads "Degraded margin". At the hub that means degraded, not down, but one more dB of loss and our own receiver would lose lock too.',
@@ -339,6 +341,7 @@ export const scenario5Data: ScenarioData = {
               'The payload card lags the modem by several minutes, so the errors have not reached the card yet',
               'The ships listen on a different transponder from the one VT-01 is monitoring, so they see another signal',
             ],
+            reviewHint: "Compare the station's receive margin with the margin available at the ships.",
             correctIndex: 0,
             explanation:
               'Whatever is pulling the carrier C/N down reaches every receiver in the beam, but each receiver adds its own noise. Our 9 m hub dish has a G/T near 30 dB/K (G/T is the dish gain divided by its noise temperature, a measure of how well it hears weak signals). A 1-2 m maritime terminal has 15-20 dB less, so its C/N was always far closer to threshold. This carrier uses concatenated coding, and the Payload Data Integrity card shows a Viterbi inner decoder (K=7, rate 3/4) and a Reed-Solomon 223/255 outer code. That pair has a sharp threshold too. While the Viterbi output errors stay sparse, Reed-Solomon corrects every block and the output is clean, but a fraction of a dB lower the error bursts outrun its correction and packets fail. Right now we sit just above that knee (Degraded margin, BER still clean) and the ships are below it (packet errors). Watch margin, not BER, because by the time the hub shows CRC errors the remotes are already down.',
@@ -379,6 +382,7 @@ export const scenario5Data: ScenarioData = {
               'The resolution bandwidth is too high, so small signals are lost in the noise floor',
               'The reference level is clipping the signal, so the peak of the carrier is cut off',
             ],
+            reviewHint: "Check the analyzer's center and span against the whole customer channel.",
             correctIndex: 0,
             explanation:
               "For beacon tracking we use a narrow span, a few kHz (2 kHz on this station), centered on the beacon frequency. Our customer traffic is a 36 MHz wideband carrier at a different frequency, so you need to widen the span and recenter to see what's happening to the actual customer signal.",
@@ -475,6 +479,7 @@ export const scenario5Data: ScenarioData = {
               'The entire noise floor is elevated uniformly',
               'Multiple spikes scattered across the spectrum',
             ],
+            reviewHint: 'Trace the top of the carrier across its occupied bandwidth.',
             correctIndex: 0,
             explanation:
               "There's a narrowband spike sitting within our wideband signal. That makes it in-band interference: it isn't next to our signal, it's inside it, which is why we can't exclude it just by narrowing our passband.",
@@ -507,6 +512,7 @@ export const scenario5Data: ScenarioData = {
               'Much wider - the interference spans beyond our signal',
               'Variable - the interference bandwidth keeps changing',
             ],
+            reviewHint: "Compare the feature's width in divisions with the full width of the carrier.",
             correctIndex: 0,
             explanation:
               'The interference is a narrowband spike, about 1 MHz wide compared to our 36 MHz signal. That matters because a notch filter can remove a spike that narrow without affecting most of our signal.',
@@ -534,6 +540,7 @@ export const scenario5Data: ScenarioData = {
           params: {
             question: 'What is the approximate IF frequency of the interference spike?',
             options: ['1525 MHz', '1532 MHz', '1510 MHz', '1500 MHz'],
+            reviewHint: 'Use the horizontal scale and center marker to read the peak in MHz.',
             correctIndex: 0,
             explanation:
               "The spike is centered at approximately 1525 MHz IF, inside our carrier and 7 MHz below its center at 1532 MHz. You'll use that frequency to set the notch filter in the next steps.",
@@ -563,6 +570,7 @@ export const scenario5Data: ScenarioData = {
           params: {
             question: 'Should the notch filter be configured using IF or RF frequency?',
             options: ['IF frequency', 'RF frequency'],
+            reviewHint: 'Trace where the notch sits relative to the LNB in the receive path.',
             correctIndex: 0,
             explanation:
               "You set the notch filter with an IF frequency, because it operates on the intermediate frequency signal after downconversion. That's why the number to enter is the 1525 MHz you just read off the analyzer, not an RF frequency.",
@@ -599,6 +607,7 @@ export const scenario5Data: ScenarioData = {
               'A terrestrial microwave link near Vermont getting into our downlink',
               'Solar radio noise from a flare event',
             ],
+            reviewHint: 'Compare the shape and width of the feature with noise and adjacent carriers.',
             correctIndex: 0,
             explanation:
               "Work it from what you can see. The analyzer shows one steady carrier about 1 MHz wide, not a raised noise floor across the band, so it isn't solar noise. SeaLink's ships out on the Atlantic see the damage too, so the spike is inside the transponder, not just in our downlink: a tower near Vermont would hurt only us. Our TX chain reads normal, and a spur from our BUC would be a CW line, not a modulated carrier a megahertz wide. What fits is another operator's uplink: TP-1 takes horizontal uplinks, its twin on the same frequencies takes vertical ones for frequency reuse. TP-1 takes our uplink on H and returns it on V, which is why the OMT card reads TX H / RX V, and the other operator's uplink shares the transponder on the opposite polarization. Their V-pol uplink is leaking into our H-pol transponder because its polarization isolation is imperfect.",
@@ -631,6 +640,7 @@ export const scenario5Data: ScenarioData = {
               'The spike is overloading the LNB and pushing the front end into compression',
               'The spike sits exactly on the carrier center frequency and corrupts the symbols',
             ],
+            reviewHint: 'Check which parts of the composite input the AGC measures and which carry useful data.',
             correctIndex: 0,
             explanation:
               "The AGC levels total power. With the spike in the passband its Input is a little higher, so its Gain sits a little lower to hold the Output at -30 dBm. The spike is worth well under a dB of gain: notch it and the Gain comes back by about 0.6 dB. That gain applies to our carrier and the noise alike, so on its own it can't change C/N. It's a symptom of more total power, not the cause of the loss. The C/N loss has two real causes. The spike's power lands inside our 36 MHz and the demodulator counts it as noise (C/(N+I)), and the spike shares the transponder's output power, so our carrier comes down weaker than before. The other options fail on the facts: the spike isn't on our center, since the analyzer puts it at 1525 MHz, 7 MHz below it, not 1532, and the LNB is nowhere near compression.",
@@ -665,6 +675,7 @@ export const scenario5Data: ScenarioData = {
               'Increase transmit power - overpower the interference with more signal',
               'Contact the interfering operator and wait for them to fix it',
             ],
+            reviewHint: 'Compare how much customer bandwidth each proposed action would remove.',
             correctIndex: 0,
             explanation:
               "A notch filter is the surgical solution. It removes the narrow interference spike, plus the 1 MHz slice of our own carrier where the spike sits, while the rest of our 36 MHz signal passes untouched. A narrower bandpass would sacrifice our own bandwidth. Increasing power wouldn't help the C/N ratio and would violate coordination agreements. Contacting the operator is the long-term fix, and the only one that helps the ships, but waiting does nothing for our own receiver now.",
@@ -750,6 +761,7 @@ export const scenario5Data: ScenarioData = {
               'The spike has moved - the notch filter pushed it to a different frequency',
               'The whole signal is gone - the notch filter removed the entire passband',
             ],
+            reviewHint: 'Inspect the same frequency and span as before applying the filter.',
             correctIndex: 0,
             explanation:
               "The notch filter is working. It attenuates the interference spike by the notch depth you set, which effectively removes it from the receiver's passband. The rest of our wideband signal passes through, because the 1 MHz notch takes only the spike and the 1 MHz slice of our carrier under it.",
@@ -782,6 +794,7 @@ export const scenario5Data: ScenarioData = {
               'C/N unchanged from before - the notch filter had no effect on the carrier',
               'Signal lock lost entirely - the notch filter blocked our own carrier',
             ],
+            reviewHint: 'Compare the carrier shape and modem C/N with your pre-filter readings.',
             correctIndex: 0,
             explanation:
               "The notch removes the spike from our receive chain, so C/N climbs back above the 8 dB service minimum, to about 9-10 dB, and the modem reads good margin again. It doesn't reach the 14 dB nominal, because the spike is still in the transponder, taking its share of the output power and adding intermod, and the notch also takes a sliver of our own carrier's edge. A ground notch is a workaround for our receiver only: the ships receive the same downlink, spike included, so they see it until the other operator fixes their polarization, and only then does the full 14 dB come back.",
@@ -816,6 +829,7 @@ export const scenario5Data: ScenarioData = {
               'Customer name, complaint time, services affected, and resolution, nothing technical',
               'Ticket number, time closed, and operator on shift, since the problem is already fixed',
             ],
+            reviewHint: 'Review the measurements another shift would need to identify a recurrence.',
             correctIndex: 0,
             explanation:
               "The best record describes the interference itself and what you did about it. The frequency and bandwidth help identify the source, the time lets you correlate it with other operators' activities, and the mitigation lets you respond quickly if it recurs. Together they support the interference coordination process that resolves the root cause with the other operator. The other lists describe our own filter, the customer's complaint or our ticket paperwork, which say nothing about the interferer and can't help trace it.",

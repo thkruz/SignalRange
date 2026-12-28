@@ -181,6 +181,7 @@ export const scenario22Data: ScenarioData = {
               'A decision to retire now, with the risk stated, so no failing satellite stays in service for a quarter',
               "A restatement of the vendor's end-of-life bulletin with our data appended, instead of an operator's opinion",
             ],
+            reviewHint: 'Review the scope of the requested decision and the evidence operations can supply.',
             correctIndex: 0,
             explanation:
               'The board can handle uncertainty, but it can\'t handle a confident number that unravels in a quarter, and a single date carries false precision. "From operations" means the recommendation is built from what the dish actually measures.',
@@ -353,6 +354,7 @@ export const scenario22Data: ScenarioData = {
               'About -57 dBm: about 6 dB above the reference, so the decline has reversed',
               "About -75 dBm: about 12 dB under the reference, so it's already past the step-track floor",
             ],
+            reviewHint: 'Compare the beacon reading with the reference using the same units and measurement method.',
             correctIndex: 0,
             explanation:
               "About -69 dBm against about -63 dBm is about 6 dB down, so today's reading agrees with this month's -6.3 dB median. A single reading wanders a few tenths of a dB with pointing and noise, which is why the trend is built from medians. The comparison only holds at the reference's own 2 kHz span, because a wider span brings a wider RBW, and that adds noise power to the Peak reading (about -67.7 at 10 kHz and -66 at 1 MHz). At that span it's your own measurement, and it matches. It's also about 2.3 dB above the step-track floor (about -8.6), the same margin the ACU shows between its beacon C/N and the 6.5 dB lock.",
@@ -443,6 +445,7 @@ export const scenario22Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What C/N does RX modem 1 show on the AURORA-7 carrier?',
             options: ['About 14 dB', 'About 6 dB', 'About 2 dB, flickering in and out of lock', 'About 27 dB'],
+            reviewHint: 'Read C/N on the receive modem tuned to AURORA-7.',
             correctIndex: 0,
             explanation:
               "About 14 dB, which is more than 9 dB above where QPSK 3/4 acquires lock. The modem shows Required Es/N0 5.0 dB, and Es/N0 runs about 0.8 dB above Raw C/N, so lock comes from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB offset). The transponder is fine. What's fading is the beacon, and with it the ability to track an inclined satellite, and that's the point the report has to make.",
@@ -476,6 +479,7 @@ export const scenario22Data: ScenarioData = {
               'Beacon declining, no number needed at this stage; step-track engaged as usual; carrier C/N nominal per the link budget on file',
               'Beacon at -3.0 dB relative to the 12-month point; step-track held lock at this level; satellite will fail within the quarter',
             ],
+            reviewHint: "Separate today's instrument readings from the historical data and calculated estimates.",
             correctIndex: 0,
             explanation:
               "The report records measured values as measured, not estimated: the number with its reference, and the fact that step-track still holds lock at this level. That's data, and the report is built on data first.",
@@ -516,6 +520,7 @@ export const scenario22Data: ScenarioData = {
               'Flattening: the first year of the record lost 1.3 dB and the last 6 months only 1.6 dB more, so the decline is slowing as the array settles',
               "Random: three points six months apart are noise, so today's -6.3 dB could be rain fade on a single measurement",
             ],
+            reviewHint: 'Compare the change across each equal time interval.',
             correctIndex: 0,
             explanation:
               'Reading acceleration against linearity is the whole analysis. Per six months the losses run 0.6, 0.7, 0.9, 1.1, 1.4, then 1.6 dB, so the rate keeps rising and a straight-line forecast understates the near-term decline. A power subsystem shedding load tends to worsen non-linearly, and calling it linear would sell the board a longer runway than the spacecraft has.',
@@ -551,6 +556,7 @@ export const scenario22Data: ScenarioData = {
               'The satellite de-orbiting: AURORA-7 is inclined because station-keeping ended, so the orbit decays before the power does',
               'Fuel exhaustion for station-keeping: the inclination is already growing, so the figure-8 outgrows the dish before the beacon fades',
             ],
+            reviewHint: 'Compare the projected time to each operating limit using the remaining margins.',
             correctIndex: 0,
             explanation:
               "The inclined-orbit lesson pays off here. An inclined satellite is only usable while step-track can hold its beacon, and service quality collapses once it can't. The cliff is tracking, not transponder death, so the recommendation hinges on when the fading beacon crosses the trackability floor.",
@@ -587,6 +593,7 @@ export const scenario22Data: ScenarioData = {
               "It leaves confidence unchanged: only the ground measurement matters to the board, and Halifax's telemetry isn't our data",
               'It shifts the blame: the satellite is fine and shedding load by design, so the beacon decline must be our dish or LNB degrading',
             ],
+            reviewHint: "Compare the spacecraft team's independent observations with the ground measurements.",
             correctIndex: 0,
             explanation:
               'Two independent measurements agreeing on both cause and trend is the strongest evidence a report can carry. It explains the mechanism, and it shows the trend is real and not an artifact of our station. It also rules out "our antenna is degrading", because the spacecraft sees its own power dropping.',
@@ -626,6 +633,7 @@ export const scenario22Data: ScenarioData = {
               'Take no action for a year because the link works today, review at the next budget cycle, and decide then if the beacon fades',
               'Set a retirement date 12 months out so the board can budget against it, schedule migration backward from it, and set no review points',
             ],
+            reviewHint: 'Weigh the projected service limit against planning lead time and uncertainty.',
             correctIndex: 0,
             explanation:
               "The answer is a window with tripwires, not a date. At the last six months' rate of 1.6 dB, the 2.3 dB left to the floor lasts about three quarters, and the curve is steepening, so plan for less and move customers inside two. Beginning migration now and deciding at the trackability floor is defensible because it's tied to a measurable event, not a guess. A date twelve months out is past where the trend says the floor is.",
@@ -663,6 +671,7 @@ export const scenario22Data: ScenarioData = {
               'AURORA-7 was built to a 15-year design life that is now exceeded, the vendor bulletin is accurate, and the array cannot recover',
               'None need stating because the data speaks for itself, the recommendation is certain, and a caveat would only weaken it at the board',
             ],
+            reviewHint: 'Identify which quantities must stay comparable for your extrapolation to hold.',
             correctIndex: 0,
             explanation:
               'A recommendation that names its assumptions can be defended and updated, and one that hides them collapses the first time reality diverges. If any of the three breaks, the window changes. Stating them is what separates analysis from a guess in a suit.',
@@ -698,6 +707,7 @@ export const scenario22Data: ScenarioData = {
               "Conservatively: only today's -6.3 dB and the historical points go in, and the projection is omitted until more data exists",
               'Decisively: the historical points are the basis, and the projection is rounded to a single date so the board has something to act on',
             ],
+            reviewHint: 'Check the dates and source of each value in the proposed wording.',
             correctIndex: 0,
             explanation:
               "Measured and projected values carry different weight, and mixing them up is how a report loses credibility within a quarter. Labeling each tells the board which is which, so it can act on a clearly labeled projection. It can't trust a number it later learns was a guess dressed as a fact.",
@@ -737,6 +747,7 @@ export const scenario22Data: ScenarioData = {
               'It ends on a single confident date, gives the board a number to budget against, and keeps the caveats out of the summary',
               'It avoids any mention of uncertainty, reads as settled, and cannot be picked apart by a board member looking for doubt',
             ],
+            reviewHint: "Review the decision, evidence, uncertainty and timing from the recipient's perspective.",
             correctIndex: 0,
             explanation:
               "Forward-without-editing is the bar. The report has to be complete enough to stand alone, honest enough to survive scrutiny, and structured so the reasoning is visible. Then a board member can read it, understand the basis and defend the decision to others, and that's the difference between operations input and an opinion.",
@@ -771,6 +782,7 @@ export const scenario22Data: ScenarioData = {
               'AURORA-7 retirement recommended: beacon -6.3 dB, trend accelerating; retire immediately, migration forced, date set 8 months out',
               'AURORA-7 data run complete: beacon -6.3 dB, step-track held; analysis pending, trend to be characterized, board note to follow',
             ],
+            reviewHint: 'Compare the report delivered, recipient and outstanding decision with the original request.',
             correctIndex: 0,
             explanation:
               "The right entry mirrors the report's spine: the measured beacon level, the trend, the recommendation and the trigger at the tracking floor, addressed to the board. The wrong entries describe a linear trend, a forced retirement date, or a data run with no analysis, so none of them records what was actually delivered. Anyone reading the right one later knows what went to Francis and on what basis.",

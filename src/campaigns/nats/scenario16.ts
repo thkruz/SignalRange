@@ -186,6 +186,7 @@ export const scenario16Data: ScenarioData = {
               'Report to Dana first, then act on her direction, with no equipment changes until she gives the order',
               'Power cycle the whole RF chain first, resetting the BUC, LNB and HPA at once, then triage whatever is left',
             ],
+            reviewHint: 'Check immediate risks to equipment and other services before planning the full repair.',
             correctIndex: 0,
             explanation:
               "Triage comes before action because you can't pick a safe order until you know all three faults. Once you do, you can protect the equipment and the spectrum first, then fix what the customer feels.",
@@ -250,6 +251,7 @@ export const scenario16Data: ScenarioData = {
               'HPA over-temperature and high current, antenna tracking lost, BUC reference unlocked',
               'GPSDO in holdover and LNB reference unlocked, TX Modem 1 fault, HPA overdriven',
             ],
+            reviewHint: 'Read the active alarm list at Vermont and match each entry to a unit.',
             correctIndex: 0,
             explanation:
               "Three unrelated alarms are active at once. The BUC and HPA conditions threaten the equipment and the uplink spectrum, while the LNB condition degrades the customer's receive side because its free-running LO costs the TIDEMARK-1 carrier about 3 dB of Es/N0. Es/N0 is the signal-to-noise ratio per symbol.",
@@ -283,6 +285,7 @@ export const scenario16Data: ScenarioData = {
               'Equipment damage first (BUC over-temp) → RF safety next (HPA overdrive) → customer impact (LNB / RX)',
               'Easiest clear first (LNB power cycle) → BUC cooldown next → HPA back-off last (longest to settle)',
             ],
+            reviewHint: 'Rank the alarms by the consequences of leaving each one active during the other repairs.',
             correctIndex: 0,
             explanation:
               'An overdriven HPA puts a dirty signal on the spectrum and risks the amplifier, so it comes first. Disable the HPA output, mute the BUC so it cools, and fix the back-off. Then clear the LNB fault, bring the uplink back, and confirm the customer carrier comes back down through TIDEMARK-1 locked.',
@@ -357,6 +360,7 @@ export const scenario16Data: ScenarioData = {
               'It takes the dirty uplink off the air, and the HPA shares the 10 MHz reference, so disabling it lets the LNB relock',
               "It takes the dirty uplink off the air, but the order doesn't matter, because both end up off before the BUC cools either way",
             ],
+            reviewHint: 'Trace the last active stage before the antenna and consider residual output.',
             correctIndex: 0,
             explanation:
               "It's the same rule as every planned power-down: the amplifier goes off before its drive. Disabling the HPA stops the overdriven signal and keeps the chain safe for the BUC mute that comes next. If you mute the BUC first, the enabled HPA amplifies noise into the feed.",
@@ -419,6 +423,7 @@ export const scenario16Data: ScenarioData = {
               'The output is correct, because 2 dB is the standard back-off for a full-power uplink on a 36 MHz carrier',
               'The output is muted, because the HPA controller trips the output automatically below 3 dB back-off',
             ],
+            reviewHint: 'Compare the current operating point with the compression region on the amplifier curve.',
             correctIndex: 0,
             explanation:
               "Below 3 dB of back-off, the HPA counts as overdriven. At 2 dB it's near compression (P1dB, 60 dBm) and puts out 58 dBm (631 W), with the IM3 (2-tone) readout near -27 dBc, against 50 dBm (100 W) and about -43 dBc at 10 dB. The IMD products spill into adjacent transponders, and the amplifier wears out early. IMD (intermodulation distortion) is the set of unwanted signals an amplifier makes when it's driven too hard. Restore the back-off to the standard 10 dB margin.",
@@ -557,6 +562,7 @@ export const scenario16Data: ScenarioData = {
               'Increase the LNB gain to compensate for the unlocked reference',
               'Switch the LNB to its internal reference to bypass the fault',
             ],
+            reviewHint: 'Compare source and consumer lock status, then consult the reference recovery procedure.',
             correctIndex: 0,
             explanation:
               'A sticky reference lock fault clears when you power cycle the LNB. The 10 MHz reference is already available upstream because the GPSDO is locked, so the LNB just needs to re-acquire it. Until it does, its LO free-runs, with around 100 kHz or more of LO error and poor phase noise, and the customer carrier runs about 3 dB down in Es/N0.',
@@ -586,14 +592,12 @@ export const scenario16Data: ScenarioData = {
           mustMaintain: true,
         },
         {
-          // Latches: the cycle has to start with an off (s16 LNB Powered
-          // was ticked from the start state). No "powered on" row: the
-          // reference lock and thermal rows below can only come true with
-          // the LNB back on after the off (the sticky fault clears on power-up)
-          type: 'equipment-not-powered',
-          description: 'LNB Powered Off',
+          // Only a restart clears the sticky reference fault, even if it happened before this step.
+          type: 'equipment-powered',
+          description: 'LNB Powered On',
           params: { equipment: 'lnb' },
-          mustMaintain: false,
+          requiresChange: false,
+          maintainUntilObjectiveComplete: true,
         },
         {
           type: 'lnb-reference-locked',
@@ -702,6 +706,7 @@ export const scenario16Data: ScenarioData = {
               "Inverted polarization: the mute and unmute cycle flipped the OMT, so we're interfering cross-pol",
               "Reduced power: IMD is down, but the customer link can't meet SLA power at 10 dB back-off",
             ],
+            reviewHint: 'Check the amplifier distortion indication and the spacing to adjacent services.',
             correctIndex: 0,
             explanation:
               "Standard 10 dB back-off (50 dBm, 100 W) puts the IM3 (2-tone) readout near -43 dBc, about 16 dB cleaner than the -27 dBc at 2 dB. That's well below the coordination floor, and the link still meets the service-level agreement (SLA) power.",
@@ -805,6 +810,7 @@ export const scenario16Data: ScenarioData = {
               'One fault cleared - HPA within back-off, BUC still warm, LNB still unlocked - link marked partial recovery',
               'No faults cleared - BUC still hot, LNB still unlocked, HPA still overdriven - link down, escalate to Dana',
             ],
+            reviewHint: 'Review active alarms and both traffic directions after the final change.',
             correctIndex: 0,
             explanation: "No warning or critical alarms are left. You addressed all three independent faults in priority order, so you're ready to brief the customer.",
             pointPenalty: 5,
@@ -837,6 +843,7 @@ export const scenario16Data: ScenarioData = {
               'Three faults hit VT-01 at once and the link is still degraded. Recovery is under way. Expect an update within the hour.',
               "Equipment failure on VT-01 across three subsystems. The link is down. We're escalating to vendor support, with no restoration ETA yet.",
             ],
+            reviewHint: "Check the measured impact and recovery evidence against the customer's request.",
             correctIndex: 0,
             explanation:
               'The right message acknowledges the impact, says what was done, and commits to a written follow-up. During an incident, customer communication is half technical and half credibility.',
@@ -870,6 +877,7 @@ export const scenario16Data: ScenarioData = {
               'VT-01 single fault: HPA failure (back-off drift to 2 dB) cascaded into BUC over-temp and LNB unlock. HPA replaced, link restored. SeaLink notified.',
               'VT-01 customer report: SeaLink intermittent drops on TM-1. Board checked, BUC, LNB and HPA all within limits. No fault found. SeaLink notified.',
             ],
+            reviewHint: 'Compare the order of protective actions and the final readings with the incident timeline.',
             correctIndex: 0,
             explanation:
               'Concurrent unrelated faults get logged separately, with the order of recovery and the reason for it: HPA output disabled, BUC muted for cooldown, back-off restored to 10 dB, LNB power cycled, BUC unmuted, HPA restored. The next operator then inherits the trend data and the customer follow-up.',

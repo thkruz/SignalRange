@@ -21,6 +21,7 @@ vi.mock('@app/simulation/sim-time', () => ({
   getSimulatedNow: () => new Date(simNowMs),
 }));
 
+let stations: unknown[] = [];
 let simSatellites: import('@app/equipment/satellite/satellite').Satellite[] = [];
 
 vi.mock('@app/simulation/simulation-manager', () => ({
@@ -29,7 +30,7 @@ vi.mock('@app/simulation/simulation-manager', () => ({
       satellites: simSatellites,
       getSatByNoradId: (noradId: number) => simSatellites.find((sat) => sat.noradId === noradId) ?? null,
       isDeveloperMode: false,
-      groundStations: [],
+      groundStations: stations,
       update: () => undefined,
       draw: () => undefined,
       sync: () => undefined,
@@ -39,6 +40,7 @@ vi.mock('@app/simulation/simulation-manager', () => ({
 }));
 
 import type { GroundStationConfig } from '@app/assets/ground-station/ground-station-state';
+import { scenario8Data } from '@app/campaigns/nats/scenario8';
 import { scenario13Data } from '@app/campaigns/nats/scenario13';
 import { scenario16Data } from '@app/campaigns/nats/scenario16';
 import { scenario21Data } from '@app/campaigns/nats/scenario21';
@@ -50,6 +52,8 @@ import { createRFFrontEnd } from '@app/equipment/rf-front-end/rf-front-end-facto
 import type { Satellite } from '@app/equipment/satellite/satellite';
 import { EventBus } from '@app/events/event-bus';
 import { Events } from '@app/events/events';
+import { ObjectivesManager } from '@app/objectives/objectives-manager';
+import { TabbedCanvas } from '@app/pages/mission-control/tabbed-canvas';
 import type { ScenarioData } from '@app/ScenarioData';
 import { SignalOrigin } from '@app/signal-origin';
 import { Rng } from '@app/simulation/rng';
@@ -129,6 +133,8 @@ describe('C1 RF-module lessons (phase 19.6)', () => {
   });
 
   afterEach(() => {
+    ObjectivesManager.destroy();
+    stations = [];
     EventBus.destroy();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
@@ -182,6 +188,35 @@ describe('C1 RF-module lessons (phase 19.6)', () => {
     expect(notched.meanMargin).toBeGreaterThan(jammed.meanMargin + 2);
     expect(notched.lockedFraction).toBe(1);
     sat.externalSignal = sat.externalSignal.filter((s) => s.signalId !== 'rv-jammer');
+  });
+
+  describe.each([
+    ['resolve-lnb-fault', scenario8Data, 28899],
+    ['power-cycle-lnb', scenario16Data, 61525],
+  ] as const)('%s LNB repair', (id, scenario, satellite) => {
+    it.each([false, true])(
+      'evaluates the repair after the question (early restart = %s)',
+      (restart) => {
+        const { frontEnd, fly } = chain(scenario, 'VT-01', satellite);
+        stations = [{ state: { id: 'VT-01' }, rfFrontEnds: [frontEnd] }];
+        vi.spyOn(TabbedCanvas, 'getActiveTab').mockReturnValue('rx-analysis');
+        const lnb = frontEnd.lnbModule;
+        fly(1000);
+        if (restart) {
+          lnb.handlePowerToggle(false);
+          fly(1000);
+          lnb.handlePowerToggle(true);
+        }
+        fly(100_000);
+        expect(lnb.state.isExtRefLocked).toBe(restart);
+        // Open the actual repair step only now, after the player has finished the preceding quiz.
+        const repair = scenario.objectives.find((o) => o.id === id)!;
+        const manager = ObjectivesManager.initialize([{ ...repair, prerequisiteObjectiveIds: [] }]);
+        fly(100);
+        expect(manager.getObjectiveState(id)?.isCompleted).toBe(restart);
+      },
+      15000
+    );
   });
 
   it('S16: the LNB reference unlock degrades the customer receive until the power cycle relocks it', () => {

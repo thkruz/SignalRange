@@ -182,6 +182,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'Have you reviewed the mission brief and are you ready to begin?',
             options: ['Yes, I have read the mission brief and I am ready to proceed.'],
+            reviewHint: 'Read the handover and the limits on transmission during testing.',
             correctIndex: 0,
             explanation: 'The mission timer has started. Good luck!',
             pointPenalty: 0,
@@ -241,6 +242,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'What alarm condition is currently displayed on the Dashboard?',
             options: ['BUC in loopback mode', 'LNB Reference Unlocked', 'HPA Output Fault', 'No active alarms'],
+            reviewHint: 'Check the active alarms on the Dashboard and identify the affected unit.',
             correctIndex: 0,
             explanation:
               'The Dashboard shows the BUC in loopback mode. The maintenance crew left it unmuted in loopback, so anything the modem sends would be fed straight back into our receive chain. We need to mute it and take it out of loopback before we go on.',
@@ -276,6 +278,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'Looking at the BUC panel, what would drive the BUC into saturation the moment the modem keys up?',
             options: ['BUC has been on for a few hours and is overheating', 'BUC gain is set too high', 'External reference is unlocked', 'BUC temperature is too low'],
+            reviewHint: 'Compare the planned modem drive plus gain with the BUC output limit.',
             correctIndex: 1,
             explanation:
               "The BUC gain is set to 50 dB, and the station standard is 23 dB. The modem's current -10 dBm plus 50 dB asks for 40 dBm from a BUC whose 1 dB compression point is 28 dBm. That's the output level where the gain has dropped by 1 dB, so past it the BUC flattens out. It'd sit at about 30 dBm, 10 dB into compression, draw about 5 A and trip the high-current alarm. The maintenance crew likely forgot to mute it after testing.",
@@ -350,6 +353,7 @@ export const scenario7Data: ScenarioData = {
               'Every alarm has cleared; the board shows no active alarms',
               'A BUC high-current alarm has replaced the loopback alarm',
             ],
+            reviewHint: 'Read the current alarm list after the changes, separate from alarm history.',
             correctIndex: 0,
             explanation:
               'Muting the BUC and taking it out of loopback cleared the loopback alarm. The AGC noise-only alarm stays because no traffic carrier is up yet. The receive passband holds nothing but noise until our own carrier is back on the air, so that alarm is expected right now. Always check on the Dashboard that an alarm has cleared before you go on.',
@@ -397,6 +401,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'What is the current antenna tracking mode and target satellite?',
             options: ['Program Track - TIDEMARK-1', 'Program Track - TIDEMARK-2', 'Step Track - TIDEMARK-1', 'Maintenance - Stowed'],
+            reviewHint: 'Read the mode and selected target together on ACU Control.',
             correctIndex: 0,
             explanation: "The ACU Control tab shows the antenna in Program Track mode, locked on TIDEMARK-1. That's the satellite we're about to transmit to.",
             pointPenalty: 5,
@@ -456,6 +461,7 @@ export const scenario7Data: ScenarioData = {
               'Noise temperature sets the transmit power and has no effect on sensitivity',
               'Noise temperature has no effect on sensitivity or signal-to-noise ratio',
             ],
+            reviewHint: 'Compare the noise temperature with the expected operating range for the LNB.',
             correctIndex: 0,
             explanation:
               "Noise temperature measures the thermal noise the LNB adds to the received signal. A lower value, such as 45 K, means less added noise, so the signal-to-noise ratio and the receiver's sensitivity are better.",
@@ -542,6 +548,7 @@ export const scenario7Data: ScenarioData = {
               'Beacon shows visible modulation, while data signals appear as flat CW lines',
               'Beacon sits at exactly -50 dBm, while data signals sit lower on the display',
             ],
+            reviewHint: 'Check signal width and position against the beacon entry in the frequency plan.',
             correctIndex: 0,
             explanation:
               "A beacon is an unmodulated carrier, called continuous wave or CW, so it appears as a narrow spike. Its job is to give you a frequency and power reference that doesn't depend on traffic.",
@@ -561,6 +568,7 @@ export const scenario7Data: ScenarioData = {
               'Signal path from antenna to spectrum analyzer is operational',
               'All of the above',
             ],
+            reviewHint: 'Trace which components the beacon passes through before reaching the analyzer.',
             correctIndex: 3,
             explanation: 'The beacon validates the whole receive chain: antenna pointing, LNB operation and signal routing. If any one of them fails, the beacon disappears.',
             pointPenalty: 5,
@@ -590,6 +598,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'The TIDEMARK-1 beacon is at 4,175.5 MHz RF. With an LNB LO of 5,250 MHz, what IF frequency is the beacon at?',
             options: ['1,074.5 MHz', '1,174.5 MHz', '9,425.5 MHz', '925.5 MHz'],
+            reviewHint: 'Compare the receive LO and beacon RF using the same frequency units.',
             correctIndex: 0,
             explanation:
               "The LNB downconverts the C-band beacon to L-band IF by subtracting the RF from its LO: 5,250 - 4,175.5 = 1,074.5 MHz. That's the center frequency you set on the analyzer.",
@@ -623,6 +632,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'TIDEMARK-1 TP-1 uplink is 5,943 MHz RF. The BUC LO is 7,000 MHz. What TX IF frequency is required?',
             options: ['1,057 MHz', '12,943 MHz', '957 MHz', '1,157 MHz'],
+            reviewHint: 'Check which side of the BUC oscillator the assigned uplink falls on.',
             correctIndex: 0,
             explanation: "The BUC upconverts the modem's IF to the uplink RF, so TX IF = BUC LO - RF = 7,000 - 5,943 = 1,057 MHz.",
             pointPenalty: 10,
@@ -777,6 +787,7 @@ export const scenario7Data: ScenarioData = {
               'The LNB LO is retuned to the BUC LO so the receive chain sees the 5,943 MHz uplink directly',
               'The BUC output is fed back into the modem RX input at IF, bypassing the LNB and the antenna',
             ],
+            reviewHint: 'Follow the test signal through the BUC routing diagram.',
             correctIndex: 0,
             explanation:
               "Loopback taps the BUC output with a directional coupler, pads the sample about 66 dB down and runs it through the loop translator. The translator shifts it down by the satellite's 2,225 MHz translation, into the LNB's band. Nothing is switched out of the transmit path. The BUC still drives the HPA input, so the HPA has to stay off until the loop test is done. That way you can verify the modem and BUC without radiating anything through the antenna.",
@@ -856,6 +867,7 @@ export const scenario7Data: ScenarioData = {
               'Only a narrow CW spike - the TIDEMARK-1 beacon, no loop carrier',
               'A narrow CW carrier spike at 1,532 MHz - the BUC LO leaking through the loop',
             ],
+            reviewHint: "Compare the analyzer's center and span with the expected test carrier.",
             correctIndex: 0,
             explanation:
               "The modem's 1,057 MHz IF leaves the BUC at 5,943 MHz (7,000 - 1,057). The loop translator shifts that sample down by the satellite's 2,225 MHz translation to 3,718 MHz, and the normal 5,250 MHz LNB LO puts it at 1,532 MHz IF (5,250 - 3,718). That's a 36 MHz modulated carrier, in the same place our downlink will appear once we're on the air, so the modem and BUC path are working. A C-band LNB only receives 3.4-4.2 GHz, so nobody retunes it to look for the 6 GHz uplink itself.",
@@ -889,6 +901,7 @@ export const scenario7Data: ScenarioData = {
               'HPA output stage and waveguide path are at full power',
               'Antenna pointing and feed alignment are on the satellite',
             ],
+            reviewHint: 'Trace the loop from the modem to the analyzer and identify the equipment outside it.',
             correctIndex: 0,
             explanation:
               'A successful loopback test shows that the low-power part of the transmit chain, the modem and BUC, is working. It does that without engaging the HPA or transmitting, so it catches configuration errors before they can cause interference.',
@@ -941,6 +954,7 @@ export const scenario7Data: ScenarioData = {
           params: {
             question: 'What is the encryption status for this uplink?',
             options: ['AES-256 Enabled', 'AES-128 Enabled', 'Encryption Disabled', 'Key Expired - Renewal Required'],
+            reviewHint: 'Inspect the encryption field for the transmitting modem on Payload Data.',
             correctIndex: 0,
             explanation: 'The link uses AES-256 encryption, as the TIDEMARK-1 service agreement requires. Always verify the encryption status before you transmit.',
             pointPenalty: 10,
@@ -1071,6 +1085,7 @@ export const scenario7Data: ScenarioData = {
               'TX IF: 1,057 MHz → RF: 5,943 MHz, 8PSK 3/4, Unencrypted',
               'TX IF: 1,157 MHz → RF: 6,043 MHz, QPSK 3/4, AES-256',
             ],
+            reviewHint: 'Read back target, frequency, routing and security from the active equipment.',
             correctIndex: 0,
             explanation: 'The validated uplink takes the 1,057 MHz TX IF up to 5,943 MHz RF through the 7,000 MHz BUC LO, with QPSK modulation, 3/4 FEC and AES-256 encryption.',
             pointPenalty: 5,

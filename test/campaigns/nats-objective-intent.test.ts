@@ -233,7 +233,6 @@ const KNOWN_REQUIRES_CHANGE_ROWS: readonly string[] = [
   'nats-scenario7 enable-loopback[1] buc-loopback-enabled "BUC Loopback Enabled"',
   'nats-scenario7 enable-loopback[2] buc-unmuted "BUC Unmuted"',
   'nats-level-8-night-shift verify-loopback-signal[3] speca-max-amplitude "Max Amplitude -30 dBm"',
-  'nats-level-8-night-shift resolve-lnb-fault[1] equipment-powered "LNB Power-Cycled (Off, Then On)"',
   'nats-level-8-night-shift enable-hpa-sequence[1] hpa-enabled "HPA Output Enabled"',
   'nats-scenario9 return-to-tidemark1[1] speca-center-frequency "Spectrum Analyzer at 1074.5 MHz IF"',
   'nats-scenario9 restore-vt-tx[1] hpa-enabled "HPA Output Enabled"',
@@ -250,6 +249,9 @@ const KNOWN_REQUIRES_CHANGE_ROWS: readonly string[] = [
 ];
 
 const KNOWN_CONTENT_ROWS: readonly string[] = [
+  // Already powered at fault onset. The sticky reference lock still prevents completion until a restart.
+  'nats-level-8-night-shift resolve-lnb-fault[1] equipment-powered "LNB Powered On"',
+  'nats-scenario16 power-cycle-lnb[1] equipment-powered "LNB Powered On"',
   'nats-scenario2 repoint-antenna[2] antenna-position "Antenna Pointed at TIDEMARK-1"',
   'nats-scenario2 power-up-lnb[4] lnb-thermally-stable "LNB Thermally Stabilized"',
   'nats-scenario4 enable-transmit-path[2] hpa-not-overdriven "HPA Not Overdriven"',

@@ -393,7 +393,7 @@ export const scenario20Data: ScenarioData = {
       id: 'me-read-board',
       nice: ['T0153', 'T0237'],
       title: 'Read the Maine Board',
-      description: 'On the Dashboard, confirm the HPA fault signature: the overdrive alarm and the HPA temperature.',
+      description: 'Read the overdrive alarm on the Dashboard and the HPA temperature on TX Chain, under Amplifier Status. The two together are the fault signature.',
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['select-maine-station'],
       timeLimitSeconds: 2 * 60,
@@ -404,7 +404,7 @@ export const scenario20Data: ScenarioData = {
           hidden: true,
           description: 'Dashboard Open',
           params: { tab: 'dashboard' },
-          mustMaintain: true,
+          mustMaintain: false,
         },
         {
           type: 'status-check',

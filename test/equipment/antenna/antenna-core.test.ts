@@ -428,6 +428,20 @@ describe('AntennaCore', () => {
       expect(antenna.state.azimuth).toBeCloseTo(105, 2);
     });
 
+    it('should climb on after a save made with step track on', () => {
+      antenna.sync({
+        isPowered: true,
+        isOperational: true,
+        trackingMode: 'program-track',
+        isStepTrackEnabled: true,
+        stepTrackAzOffset: 0.05 as Degrees,
+        stepTrackElOffset: -0.05 as Degrees,
+      });
+
+      expect(antenna.getStepTrackController().isActive).toBe(true);
+      expect(antenna.state).toMatchObject({ stepTrackAzOffset: 0.05, stepTrackElOffset: -0.05 });
+    });
+
     it('should finish the startup of a control unit that was saved while starting', () => {
       antenna.sync({ isPowered: true, isOperational: false });
       expect(antenna.canPointManually).toBe(false);

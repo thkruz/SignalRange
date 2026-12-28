@@ -610,6 +610,10 @@ export abstract class AntennaCore extends BaseEquipment {
     if (this.state.isPowered && !this.state.isOperational) {
       this.pedestal_.setPower(true);
     }
+    // The save holds that step track is on, not where its climb was. Climb again from the saved offsets, or it never locks
+    if (this.state.isStepTrackEnabled && this.state.trackingMode === 'program-track' && !this.pedestal_.stepTrack.isActive) {
+      this.pedestal_.stepTrack.start();
+    }
     this.updateSignals_();
     this.computeRfMetrics_();
     this.notifyStateChange_();

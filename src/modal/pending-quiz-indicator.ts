@@ -291,9 +291,13 @@ export class PendingQuizIndicator {
       }
     });
     this.headerMount_.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('click', this.replace_);
+    document.addEventListener('keyup', this.replace_);
   }
 
   private stopWatchingHeader_(): void {
+    document.removeEventListener('click', this.replace_);
+    document.removeEventListener('keyup', this.replace_);
     this.headerMount_?.disconnect();
     this.headerSize_?.disconnect();
   }
@@ -305,7 +309,40 @@ export class PendingQuizIndicator {
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     }
     this.indicatorElement_.style.top = bottom > 0 ? `${Math.ceil(bottom) + 8}px` : '';
+    this.placeBesideWindows_();
   }
+
+  /** The player closes a question to read a paper: the reminder steps aside from open windows when there is room */
+  private placeBesideWindows_(): void {
+    const el = this.indicatorElement_;
+    if (!el) return;
+    el.style.left = '';
+    // In a room and on a held object the reminder has its own place
+    if (el.parentElement !== document.body || (document.body.classList.contains('in-rooms') && document.body.dataset.roomSeat === 'standing')) return;
+    const own = el.getBoundingClientRect();
+    if (own.width === 0) return;
+    const gap = 8;
+    // The show transition moves the box, its set position does not
+    const top = parseFloat(el.style.top) || own.top;
+    const windows = [...document.querySelectorAll('.draggable-box')]
+      .map((box) => box.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.top < top + own.height + gap && box.bottom > top - gap);
+    const half = own.width / 2;
+    const middle = window.innerWidth / 2;
+    const isFree = (center: number) =>
+      center - half >= gap && center + half <= window.innerWidth - gap && windows.every((box) => center + half + gap <= box.left || center - half - gap >= box.right);
+    if (isFree(middle)) return;
+    const free = windows
+      .flatMap((box) => [box.left - gap - half, box.right + gap + half])
+      .filter(isFree)
+      .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+    if (free.length > 0) el.style.left = `${Math.round(free[0])}px`;
+  }
+
+  /** A click or a key may have opened, moved or closed a window */
+  private readonly replace_ = (): void => {
+    requestAnimationFrame(() => this.placeBesideWindows_());
+  };
 
   /**
    * A held object (ImmersiveView) is a modal dialog in the top layer; the indicator on the body would sit behind it

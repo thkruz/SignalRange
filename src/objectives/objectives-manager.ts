@@ -3524,7 +3524,11 @@ export class ObjectivesManager {
         const crypto = CryptoModule.getInstance();
         const rxState = crypto.getRxState();
         this.observe_(rxState.decryptionMode);
-        return rxState.decryptionMode === expectedMode;
+        if (rxState.decryptionMode !== expectedMode) return false;
+        if (condition.params?.signalId === undefined) return true;
+
+        // With a signal named, its frames must be arriving and decrypting, not only the mode set (#557)
+        return rxState.decryptionSuccess && this.isReceiverLocked_(gs, condition.params);
       }
 
       case 'rx-key-status': {

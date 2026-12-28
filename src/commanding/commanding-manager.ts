@@ -40,6 +40,12 @@ export interface CommandingConfig {
   keyId?: string;
   /** Identifier the key takes when a rotation is confirmed (Phase 35 s21-F3) */
   rotatedKeyId?: string;
+  /**
+   * Identifier of the traffic key on the payload crypto unit. With it set the two keys are separate
+   * material: the command key's id, status and life stay off the unit, and a command-key rotation
+   * leaves the traffic key alone. Omit it and the unit mirrors the command key.
+   */
+  trafficKeyId?: string;
   /** Key life in days loaded on the crypto unit when a rotation is confirmed (default 90). The panel floors the countdown, so N reads N-1 once any time has passed. */
   rotatedKeyValidDays?: number;
   /** Initial command key status; 'Pending Rotation' starts the shift with a key that needs rotating (default 'Valid') */
@@ -122,7 +128,11 @@ export class CommandingManager {
 
   /** Mirror the authored key id, status and life onto the COMSEC unit so the payload panels agree. */
   private seedCryptoModule_(): void {
-    const { keyId, initialKeyStatus, keyExpiresInDays } = this.config_;
+    const { keyId, trafficKeyId, initialKeyStatus, keyExpiresInDays } = this.config_;
+    if (trafficKeyId !== undefined) {
+      CryptoModule.getInstance().seedKeyMaterial({ keyId: trafficKeyId });
+      return;
+    }
     if (keyId === undefined && initialKeyStatus === undefined && keyExpiresInDays === undefined) return;
     CryptoModule.getInstance().seedKeyMaterial({
       keyId,
@@ -225,11 +235,11 @@ export class CommandingManager {
     this.state_.keyStatus = 'Valid';
     this.state_.keyRotationCompleted = true;
     const previousKeyId = this.state_.keyId;
-    if (this.config_.rotatedKeyId) {
-      this.state_.keyId = this.config_.rotatedKeyId;
-      if (CryptoModule.hasInstance()) CryptoModule.getInstance().handleKeyRotation(this.config_.rotatedKeyId, this.config_.rotatedKeyValidDays);
-    } else if (CryptoModule.hasInstance()) {
-      CryptoModule.getInstance().handleKeyRotation(CryptoModule.getInstance().state.keyId, this.config_.rotatedKeyValidDays);
+    if (this.config_.rotatedKeyId) this.state_.keyId = this.config_.rotatedKeyId;
+    // A separate traffic key stays as it is
+    if (this.config_.trafficKeyId === undefined && CryptoModule.hasInstance()) {
+      const crypto = CryptoModule.getInstance();
+      crypto.handleKeyRotation(this.config_.rotatedKeyId || crypto.state.keyId, this.config_.rotatedKeyValidDays);
     }
     CommandingManager.log_(`COMSEC key rotation confirmed${previousKeyId ? `: ${previousKeyId} retired, ${this.state_.keyId} in use` : ''}`);
   }

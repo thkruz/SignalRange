@@ -73,6 +73,15 @@ describe('commanding key seeding', () => {
     expect(CryptoModule.getInstance().state.keyExpiresInDays).toBe(63);
   });
 
+  it('leaves a separate traffic key alone when the command key rotates', () => {
+    Object.assign(commandingConfig, { keyId: 'K1', rotatedKeyId: 'K2', trafficKeyId: 'TFK-031', initialKeyStatus: 'Pending Rotation', keyExpiresInDays: 4 });
+    const mgr = CommandingManager.getInstance();
+    expect(CryptoModule.getInstance().state).toMatchObject({ keyId: 'TFK-031', keyStatus: 'Valid' });
+    mgr.completeKeyRotation();
+    expect(mgr.state.keyId).toBe('K2');
+    expect(CryptoModule.getInstance().state).toMatchObject({ keyId: 'TFK-031', keyStatus: 'Valid' });
+  });
+
   it('moves the crypto unit to the rotated id when the rotation completes', () => {
     Object.assign(commandingConfig, { keyId: 'KILO-2027-0113', rotatedKeyId: 'KILO-2027-0114', initialKeyStatus: 'Pending Rotation', keyExpiresInDays: 4 });
     const mgr = CommandingManager.getInstance();

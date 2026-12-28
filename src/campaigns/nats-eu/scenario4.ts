@@ -76,7 +76,7 @@ export const natsEuScenario4Data: ScenarioData = {
   subtitle: 'Command-Link COMSEC',
   duration: '35-40 min',
   missionType: 'Commanding',
-  description: `A command link that anyone can use isn't a command link, it's a liability. MERIDIAN commands carry an authentication tag, and the spacecraft rejects anything it can't verify.<br><br>Today's key rotation was scheduled weeks ago, and it falls in the middle of your only pass. The old command key is marked for retirement and the new material is loaded but not yet active, so until you complete the rotation the bird won't authenticate anything you send. Anneke needs a payload safe-mode command sent before the bird starts its next imaging block, and you have one window.<br><br>There's also a second key on this station, the traffic key that encrypts what you send and decrypts what comes down. Rotterdam rotates that one too, so keep an eye on it after the pass.`,
+  description: `A command link that anyone can use isn't a command link, it's a liability. MERIDIAN commands carry an authentication tag, and the spacecraft rejects anything it can't verify.<br><br>Today's key rotation was scheduled weeks ago, and it falls due on the day of your only pass. The old command key is marked for retirement and the new material is loaded but not yet active, so until you complete the rotation the bird won't authenticate anything you send. Anneke needs a payload safe-mode command sent before the bird starts its next imaging block, and you have one window.<br><br>There's also a second key on this station, the traffic key that encrypts what you send and decrypts what comes down. Rotterdam rotates that one too, so keep an eye on it after the pass.`,
   equipment: ['4m Ku-Band LEO Tracking Antenna', 'Ku-Band BUC + HPA', 'TT&C Commanding Console (COMSEC)', 'Payload Crypto (AES-256-GCM)', 'QPSK 3/4 Transmit Modem'],
   settings: {
     isSync: true,
@@ -118,11 +118,10 @@ export const natsEuScenario4Data: ScenarioData = {
       // ACK is gated on the rotation. Confirming it moves the unit to KEY-2027-Q1b.
       keyId: 'KEY-2027-Q1',
       rotatedKeyId: 'KEY-2027-Q1b',
+      // The traffic key is separate material with its own id, so the payload panels do not follow the command key
+      trafficKeyId: 'TFK-2027-031',
       initialKeyStatus: 'Pending Rotation',
       keyExpiresInDays: 4,
-      // Fresh traffic key life after rotation; the panel floors the countdown, so 63 reads
-      // "62 days" (the brief value) for the whole shift.
-      rotatedKeyValidDays: 63,
       commands: [
         { id: 'PLD-SAFE', label: 'Payload to safe mode' },
         { id: 'REC-PLAYBACK', label: 'Start recorder playback' },
@@ -285,7 +284,7 @@ export const natsEuScenario4Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Keys',
             documentLine:
-              '{{at:cond:complete-key-rotation.1|13:45}}Z: command key rotated from KEY-2027-Q1 to KEY-2027-Q1b on the TT&C console (Initiate, then Confirm) before the pass; key reads Valid, 62 days.',
+              '{{at:cond:complete-key-rotation.1|13:45}}Z: command key rotated from KEY-2027-Q1 to KEY-2027-Q1b on the TT&C console (Initiate, then Confirm) before the pass; key reads Valid.',
           },
           mustMaintain: false,
         },
@@ -524,7 +523,8 @@ export const natsEuScenario4Data: ScenarioData = {
       id: 'secure-the-chain',
       nice: ['S0421', 'K0645'],
       title: 'Secure the Chain',
-      description: 'The command is acknowledged, so bring the chain down in the mirror order: disable the HPA, mute the BUC, then take the carrier off the air.',
+      description:
+        'The command is acknowledged and there is nothing more to send, so bring the chain down now, without waiting for LOS. Use the mirror order: disable the HPA, mute the BUC, then take the carrier off the air.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['send-authenticated-command'],
       timeLimitSeconds: 3 * 60,
@@ -577,7 +577,7 @@ export const natsEuScenario4Data: ScenarioData = {
       nice: ['K0875', 'T0431', 'T0237'],
       title: 'Read the Traffic Key Alarm',
       description:
-        'At 14:11, as SAR-1 leaves, the RX payload panel starts reporting decrypt failures and an unverified authentication tag, and the traffic key reads Mismatch. Read the alarm before you touch anything.',
+        'At 14:11 the traffic key on the RX payload panel changes to Mismatch. SAR-1 is already below the mask, so no frames are arriving, and the authentication tag and decryption fields are blank. Work out what the key badge means before you touch anything.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['secure-the-chain'],
       conditions: [
@@ -592,8 +592,7 @@ export const natsEuScenario4Data: ScenarioData = {
           description: 'Mismatch Diagnosed',
           params: {
             character: Character.SYSTEM,
-            question:
-              'The payload crypto reports failed decryption and an unverified authentication tag, the traffic key reads Mismatch, and the command key still reads Valid. What happened?',
+            question: 'The pass is over and no frames are arriving. The traffic key now reads Mismatch, and the command key still reads Valid. What happened?',
             options: [
               'Rotterdam rotated the traffic key and the station is still on the old one, so re-key the payload crypto',
               'Your command-key rotation corrupted the traffic key, so both keys are suspect and you should zeroize and reload both',
@@ -602,7 +601,7 @@ export const natsEuScenario4Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "The command key you rotated still reads Valid, so it isn't the cause. The traffic key moved at Rotterdam's end and the station didn't follow, which puts the two ends on different keys and stops the authentication tag from verifying. A drifting oscillator would show up first as a poor lock on the modem, not as a key reading Mismatch.",
+              "The command key you rotated still reads Valid, so it isn't the cause. The traffic key moved at Rotterdam's end and the station didn't follow, which puts the two ends on different keys. With frames arriving, the authentication tag would fail too, but the panel leaves it blank until there's a signal. A drifting oscillator would show up first as a poor lock on the modem, not as a key reading Mismatch.",
             reviewHint: 'Check which key shows the problem and which still reads Valid, then ask who changes that key.',
             pointPenalty: 5,
           },
@@ -648,12 +647,11 @@ export const natsEuScenario4Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              "AES-256-GCM is a symmetric cipher, which means the same key encrypts and decrypts. So one key load covers both directions, and the authentication tag verifies again as soon as both ends hold that key. The RX side doesn't copy the TX side; both simply read the same key.",
+              "AES-256-GCM is a symmetric cipher, which means the same key encrypts and decrypts. So one key load covers both directions. The next frames to arrive will show their authentication tags verifying again, because both ends hold that key. The RX side doesn't copy the TX side; both simply read the same key.",
             reviewHint: 'Think about what kind of cipher AES-256-GCM is, and what each end uses it for.',
             pointPenalty: 5,
             documentSection: 'Keys',
-            documentLine:
-              '{{at:cond:re-key-traffic.2|14:12}}Z: traffic key Mismatch after the far-end fleet rotation; new key loaded on the payload panel, TX and RX Valid, authentication tag verified.',
+            documentLine: '{{at:cond:re-key-traffic.2|14:12}}Z: traffic key Mismatch after the far-end fleet rotation; new key loaded on the payload panel, TX and RX Valid.',
           },
           mustMaintain: false,
         },
@@ -691,8 +689,8 @@ export const natsEuScenario4Data: ScenarioData = {
         },
         {
           type: 'rx-crypto-status',
-          description: 'Decrypting',
-          params: { cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
+          description: 'SAR-2 Frames Decrypting',
+          params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-2-VIDEO', cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
           mustMaintain: false,
         },
       ],
@@ -703,7 +701,8 @@ export const natsEuScenario4Data: ScenarioData = {
       id: 'log-the-rotation',
       nice: ['K0874'],
       title: 'Log the Rotation',
-      description: 'Close out the COMSEC record for the shift, covering both keys and both events: the rotation and the re-key.',
+      description:
+        'Close out the COMSEC record for the shift, covering both keys and both events: the rotation and the re-key. The log already has their times, and your answer here closes it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['re-key-traffic'],
       timeLimitSeconds: 3 * 60,
@@ -744,7 +743,7 @@ export const natsEuScenario4Data: ScenarioData = {
         <em>[Text message from Charlie Brooks at 13:44]</em>
       </p>
       <p>
-        "Your uplink was clean yesterday, so Rotterdam has given us a real job today. They need the payload put into safe mode before it next starts imaging. The complication is that the scheduled key rotation, booked weeks ago, has arrived in the middle of your only pass. The bird checks every command to prove it came from us, and a key that's mid-rotation doesn't count as a key, so finish the rotation before the pass and send afterwards. And leave the zeroize switch exactly where it is, because that's the one that destroys the key."
+        "Your uplink was clean yesterday, so Rotterdam has given us a real job today. They need the payload put into safe mode before it next starts imaging. The complication is that the scheduled key rotation, booked weeks ago, has come due on the day of your only pass. The bird checks every command to prove it came from us, and a key that's mid-rotation doesn't count as a key, so finish the rotation before the pass and send afterwards. And leave the zeroize switch exactly where it is, because that's the one that destroys the key."
       </p>
       `,
       character: Character.CHARLIE_BROOKS,

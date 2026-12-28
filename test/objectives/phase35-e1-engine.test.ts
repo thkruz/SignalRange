@@ -5,6 +5,7 @@
  * HPA (s04-F5) and token fill on checklist text.
  */
 import { vi } from 'vitest';
+import { CryptoModule } from '../../src/equipment/crypto/crypto-module-core';
 import { OrbitalSatellite } from '../../src/equipment/satellite/orbital-satellite';
 import { EventBus } from '../../src/events/event-bus';
 import { Events } from '../../src/events/events';
@@ -301,6 +302,25 @@ describe('Phase 35 E1 objectives engine', () => {
       station.targetSignalId = 'SAR-2';
       second();
       expect(stateOf('lock-2').isCompleted).toBe(true);
+    });
+
+    it('rx-crypto-status with a signalId needs that carrier locked and decrypting, not only the mode', () => {
+      ObjectivesManager.initialize([
+        objective('dec-2', [{ type: 'rx-crypto-status', description: 'SAR-2 decrypting', mustMaintain: false, params: { cryptoMode: 'ACTIVE', signalId: 'SAR-2' } }]),
+        objective('mode', [{ type: 'rx-crypto-status', description: 'Mode on', mustMaintain: false, params: { cryptoMode: 'ACTIVE' } }]),
+      ]);
+      CryptoModule.getInstance().injectKeyMismatch();
+      second();
+      expect(stateOf('mode').isCompleted).toBe(true);
+      expect(stateOf('dec-2').isCompleted).toBe(false);
+
+      station.targetSignalId = 'SAR-2';
+      second();
+      expect(stateOf('dec-2').isCompleted).toBe(false);
+
+      CryptoModule.getInstance().handleKeyRotation('K2');
+      second();
+      expect(stateOf('dec-2').isCompleted).toBe(true);
     });
 
     it('receiver-snr-threshold with a signalId ignores the C/N of another carrier', () => {

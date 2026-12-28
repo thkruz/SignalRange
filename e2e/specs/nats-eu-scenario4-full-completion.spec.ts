@@ -157,7 +157,6 @@ test.describe('nats-eu Scenario 4 Full Completion', () => {
   });
 
   test('[secure-the-chain] brings the chain down in order', async () => {
-    await advanceMissionClockToUtc(page, '2027-03-15T14:10:30Z');
     await disableHpa(page, missionControl);
     await setSwitch(page, '#buc-mute', true);
     await setSwitch(page, '#tx-transmit-switch', false);

@@ -525,7 +525,7 @@ export const natsEuScenario15Data: ScenarioData = {
         {
           type: 'rx-crypto-status',
           description: 'Payload Decrypting on Q1',
-          params: { cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
+          params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-1-VIDEO', cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
           mustMaintain: false,
         },
         {
@@ -809,7 +809,7 @@ export const natsEuScenario15Data: ScenarioData = {
         {
           type: 'rx-crypto-status',
           description: 'Payload Decrypting on Q2',
-          params: { cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
+          params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-2-VIDEO', cryptoMode: 'ACTIVE', requiresObservation: true, observationTab: 'rx-analysis' },
           mustMaintain: false,
         },
       ],

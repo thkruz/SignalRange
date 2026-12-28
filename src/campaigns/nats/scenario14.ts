@@ -633,7 +633,7 @@ export const scenario14Data: ScenarioData = {
           description: 'AGC Headroom Interpretation',
           params: {
             character: Character.SYSTEM,
-            question: 'Through the cell the AGC gain moves by under 1 dB and stays far below its maximum. What does that say about the decision to hold?',
+            question: 'Through the cell the AGC gain moves by under 1 dB and stays far below its +10 dB maximum. What does that say about the decision to hold?',
             options: [
               'Plenty of headroom is left, so holding is justified',
               'The headroom is already spent, so any non-zero AGC value means hand over now',

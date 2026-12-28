@@ -297,7 +297,7 @@ export const scenario13Data: ScenarioData = {
             reviewHint: 'Divide the remaining temperature margin by the measured rise per minute.',
             correctIndex: 0,
             explanation:
-              "That's a straight-line extrapolation: about 8°C of headroom at about +0.3°C/min is roughly half an hour. The slope has been easing, though: the 10 min ago readout shows about 57°C, from when the BUC was climbing nearer 0.8°C/min. So half an hour is the worst case, not a forecast. The unit may level off short of the trip, or it may not, and either way there's time for a deliberate response.",
+              "That's a straight-line extrapolation: about 8°C of headroom at about +0.3°C/min is roughly half an hour. The slope has been easing, though: at 10:03 the 10 min ago readout showed about 57°C, from when the BUC was climbing nearer 0.8°C/min. So half an hour is the worst case, not a forecast. The unit may level off short of the trip, or it may not, and either way there's time for a deliberate response.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -792,7 +792,7 @@ export const scenario13Data: ScenarioData = {
         <em>[Text message from Dana at 10:03]</em>
       </p>
       <p>
-        "The temperature trend flagged the BUC on VT-01. It's up from 57 to 62 degrees over the last ten minutes with no alarm yet, and the curve is on the TX Chain tab. The carrier is fine. Take a look and decide what you want to do. I trust your read."
+        "The temperature trend flagged the BUC on VT-01. It's up from 57 to 62 degrees over the last ten minutes with no over-temperature alarm yet, and the curve is on the TX Chain tab. The carrier is fine. Take a look and decide what you want to do. I trust your read."
       </p>
       `,
       character: Character.DANA_TORRES,

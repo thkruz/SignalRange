@@ -1,5 +1,6 @@
 import type { GraphicsSettings } from '@app/graphics/graphics-settings';
 import { drawWith, sizeShadows } from '@app/graphics/plain-picture';
+import { prepareBoards } from '@app/site3d/held/held-board';
 /**
  * @file scene - Draws the 3D site: renderer, camera walks, contact shading, bloom and the highlight outline
  * @description Loaded on demand (it brings three.js with it). Everything else talks to it through Site3dStage.
@@ -28,7 +29,7 @@ import { FaultView } from './faults';
 import { GroundConnections } from './ground-connections';
 import HANGING from './hanging.json';
 import { HangingPlugs } from './hanging-plugs';
-import { doorSheet, indoors, markCorners } from './overlay';
+import { doorSheet, indoors, markCorners, viewPose } from './overlay';
 import { PICK_RULES, type SitePiece } from './pick-rules';
 import { siteSky } from './site-sky';
 import { cordKey, type SiteMode3d } from './site3d-map';
@@ -175,6 +176,8 @@ export class SiteScene implements StageScene<SiteState> {
       step('shaders');
       const scene = new SiteScene(renderer, world, mode);
       await scene.prepare_(state);
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      await prepareBoards(mode === 'camp' ? [scene.studio(viewPose('inside', aspect)), scene.studio(viewPose('outside', aspect))] : [scene.studio(viewPose('forward', aspect))]);
 
       return scene;
     } catch (error) {

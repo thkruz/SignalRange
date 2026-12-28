@@ -465,6 +465,8 @@ export interface SimulatedTimeTickData {
 }
 
 export interface TimeSkipStartedData {
+  /** The wait runs ordinary simulation ticks, so keep the propagation worker in step. */
+  runsFixedSteps?: boolean;
   /** Satellite whose AOS the skip is aiming at ('' for an objective wait) */
   satelliteName: string;
   /** Objective wait being skipped ("rain cell"), Phase 27 Q4; absent for a pass skip */

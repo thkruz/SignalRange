@@ -197,6 +197,11 @@ export class SimulationManager {
     this.animationFrameId_ = requestAnimationFrame(this.gameLoop_.bind(this));
   }
 
+  /** The propagation worker must be ready for each tick, including accelerated equipment waits. */
+  canStep(): boolean {
+    return this.scheduler_.canStep();
+  }
+
   /**
    * Run the fixed simulation steps owed for `frameMs` of real time. Every
    * UPDATE carries exactly FIXED_STEP_MS, so the simulation is identical at

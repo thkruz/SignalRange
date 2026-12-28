@@ -616,7 +616,7 @@ export const natsEuScenario23Data: ScenarioData = {
       conditions: [
         {
           type: 'gpsdo-reference-mode-set',
-          description: 'Reference in Holdover',
+          description: 'Reference in Holdover for 20 Seconds',
           params: { referenceMode: 'holdover' },
           mustMaintain: true,
           maintainDuration: 20,

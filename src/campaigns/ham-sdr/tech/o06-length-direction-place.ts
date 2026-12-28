@@ -18,7 +18,8 @@ import { briefObjective, chain, locatedAt, riley, techSettings } from './s01-04-
 import { createReceiveBench, createReceiveStation } from './s01-station';
 
 export const O06_BEACON_HZ = 144_290_000;
-export const O06_SHORT_M = 0.35;
+/** Short enough that the length gains clearly more on the screen than the sill does: its level cannot read under the noise */
+export const O06_SHORT_M = 0.3;
 /** One arm of a half-wave dipole for the beacon: 7150 / 144.29 */
 export const O06_ARM_CM = 49.6;
 /** Limits for the signal over the noise, each out of reach without its own change */
@@ -230,7 +231,7 @@ export const o06Station: HamStationConfig = {
         'Read the numbered turns in Heard earlier. No traffic means the station has no message to pass. Fill in the net worksheet in the Logbook.',
       ],
       'read-the-start': [
-        'Click the laptop, type 144.290 in the frequency box and press Enter. There may be very little to see.',
+        'Click the laptop, type 144.290 in the frequency box and press Enter. There may be very little to see. Press Record reading here and after each change, and the program lists your readings.',
         'The worksheet is in the Logbook. Divide 7150 by 144.29.',
       ],
       'set-the-length': [
@@ -240,7 +241,7 @@ export const o06Station: HamStationConfig = {
       'turn-it-level': ['Click the dipole, choose Adjust, and set Orientation to Horizontal.', 'Leave the arms as they are, so you know which change did it.'],
       'move-to-the-sill': ['Click the dipole and choose Put on the window sill.', 'Read 144.290 MHz once more. The arms should still be close to 49.6 cm and level.'],
       'say-what-helped': [
-        'You have four readings: at the start, and after each of the three changes. Compare each one with the reading before it.',
+        'You need four readings: at the start, and after each of the three changes. Compare each one with the reading before it. The ones you recorded are listed under Record reading.',
         'The worksheet is in the Logbook.',
       ],
     },

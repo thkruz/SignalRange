@@ -2,17 +2,49 @@
  * @file station-record - Receiver readings the player takes on purpose (`rx.record`)
  * @description Logs what the receiver shows right now (noise rise, and the signal-to-noise of one
  * emitter) together with the settings and devices that were active, so a scenario can compare a
- * before-and-after reading under the same conditions.
+ * before-and-after reading under the same conditions. Where the receive engine is the receiver, the reading is the
+ * engine's: the station's own list of transmissions does not hold everything that is on the air there.
  */
 
-import type { HamMeasurement } from '../ham-types';
+import type { HamMeasurement, RadioSettings } from '../ham-types';
 import { type ActionResult, done, refuse, type StationCore } from './station-core';
 import { receiverNoise } from './station-rx';
+
+/** What a reading taken from the receive engine is logged as: the "dB above noise" the program shows */
+export const ABOVE_NOISE = 'above-noise';
+
+function recordEngine(core: StationCore, deviceId: string, radio: RadioSettings): ActionResult {
+  const reading = core.receiveEngine?.(deviceId);
+  if (!reading) return refuse('The receiver is not running yet. Try again in a moment.', 'not-running');
+  if (reading.levelDbfs === null || reading.noiseDbfs === null) return refuse('The receiver is still measuring the noise. Try again in a moment.', 'measuring');
+  const tunedMHz = reading.tunedHz / 1e6;
+  const antennaId = core.path(deviceId, tunedMHz).antennaDeviceId;
+  const ant = antennaId ? core.inService(antennaId)?.antenna : undefined;
+  const context: Record<string, string | number | boolean> = { tunedMHz, filterHz: radio.filterHz, mode: radio.mode };
+  if (ant) context.orientation = ant.orientation;
+  if (ant?.place) context.place = ant.place;
+  if (ant?.kind === 'adjustable-dipole') [context.armACm, context.armBCm] = ant.elementLengthsM.map((m) => Math.round(m * 1000) / 10);
+  const value = Math.max(0, Math.round(reading.levelDbfs - reading.noiseDbfs));
+  core.log.measurement({
+    tS: core.state.nowS,
+    revision: core.state.revision,
+    instrument: 'receiver',
+    underLoad: false,
+    quantity: ABOVE_NOISE,
+    value,
+    unit: 'dB',
+    placement: { receiver: deviceId },
+    context,
+  } as Omit<HamMeasurement, 'id'>);
+
+  return done(`Recorded: ${tunedMHz.toFixed(3)} MHz, ${value} dB above noise.`);
+}
 
 export function recordReceiver(core: StationCore, deviceId: string, emitterId?: string): ActionResult {
   const d = core.state.devices[deviceId];
   if (!d?.radio || d.removed) return refuse('That device has no receiver to read.', 'no-receiver');
   if (!core.energized(deviceId)) return refuse('Power the receiver on first.', 'no-power');
+  if (core.receiveEngine && d.kind === 'sdr') return recordEngine(core, deviceId, d.radio);
   const noise = receiverNoise(core, deviceId);
   if (!noise) return refuse('That device has no receiver to read.', 'no-receiver');
   const path = core.path(deviceId, core.rxFreqMHz(deviceId));

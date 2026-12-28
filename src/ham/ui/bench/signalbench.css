@@ -161,6 +161,10 @@
 .ham-console .sdr-describe { color: var(--text-2); }
 .ham-console .sdr-earlier-note { margin-bottom: 8px; font-size: 13px; color: var(--text-2); }
 .ham-console .ham-sdr-heard { font-size: 13px; }
+.ham-console .ham-sdr-readings { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.ham-console .ham-sdr-readings[hidden] { display: none; }
+.ham-console .ham-sdr-readings strong { display: block; }
+.ham-console .ham-sdr-readings span { color: var(--text-2); }
 .ham-console .ham-sdr-heard :is(.small, .text-secondary) { font-size: 13px; color: var(--text-2) !important; }
 .ham-console .ham-rx-earlier { padding: 1px 6px; font: 12px/1.4 var(--font); color: var(--text); background: var(--control); border: 0; border-radius: 2px; }
 

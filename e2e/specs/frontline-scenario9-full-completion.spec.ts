@@ -74,6 +74,7 @@ test.describe('Frontline S9 full completion', () => {
       }
       const sheet = await setPanelOpen(page, /Service paths/u, true);
       await expect(sheet.locator('[data-ground="generator"]')).toContainText('Secure');
+      await page.screenshot({ path: test.info().outputPath('04-diagram.jpg'), quality: 85 });
       await openSiteTab(page);
       await pathDiagramRecord(page, ['skylink-dish', 'skylink-cable', 'skylink-router', 'laptop', 'power-strip', 'power-station']);
       await waitForObjective(page, 's09-map-service');

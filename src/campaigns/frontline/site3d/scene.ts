@@ -177,7 +177,7 @@ export class SiteScene implements StageScene<SiteState> {
       const scene = new SiteScene(renderer, world, mode);
       await scene.prepare_(state);
       const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      await prepareBoards(mode === 'camp' ? [scene.studio(viewPose('inside', aspect)), scene.studio(viewPose('outside', aspect))] : [scene.studio(viewPose('forward', aspect))]);
+      for (const place of mode === 'camp' ? (['inside', 'outside'] as const) : (['forward'] as const)) await scene.prepareBoard_(viewPose(place, aspect));
 
       return scene;
     } catch (error) {
@@ -206,6 +206,23 @@ export class SiteScene implements StageScene<SiteState> {
     await Promise.all([...built, things()]); // the state brings things of its own: snow, dirt, nets
     this.world_.relight(this.renderer_);
     this.renderer_.shadowMap.needsUpdate = true;
+  }
+
+  /** Photograph the clipboard in the light of a place, before the first picture of the scene */
+  private async prepareBoard_(pose: Pose): Promise<void> {
+    const studio = this.studio(pose);
+    // Everything is lit through the shadow maps, and the graphics driver refuses to draw while there are none yet
+    if (this.renderer_.shadowMap.needsUpdate) {
+      this.renderer_.setRenderTarget(this.composer_.renderTarget1);
+      this.renderer_.render(this.world_.scene, this.camera_);
+      this.renderer_.setRenderTarget(null);
+    }
+    this.expose_(studio.surroundings ? 1 : 0);
+    await prepareBoards([studio]);
+  }
+
+  private expose_(within: number): void {
+    this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * Math.max(within, this.world_.eyes());
   }
 
   private light_(key: string, found: Pieces): THREE.Group {
@@ -331,7 +348,7 @@ export class SiteScene implements StageScene<SiteState> {
     c.aspect = width / height;
     c.updateProjectionMatrix();
     this.outline_.follow(c);
-    this.renderer_.toneMappingExposure = OUTSIDE + (INSIDE - OUTSIDE) * Math.max(within, this.world_.eyes());
+    this.expose_(within);
     this.world_.setTime(seconds);
     this.world_.lookFrom(c.position);
     this.composer_.render();

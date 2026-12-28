@@ -46,6 +46,31 @@ function listen(q: QsoMachine, fromS: number, toS: number): void {
   }
 }
 
+describe('a station that is already in contact (#564)', () => {
+  const said = (q: QsoMachine, t: number): string[] => q.tick(t).map((e) => e.payload.text ?? '');
+  const call = { kind: 'call', target: 'N0ABC' } as const;
+
+  it('answers a second call with what it hears now, in the same contact', () => {
+    const q = mk();
+    q.onPlayerEmission(tx({ powerW: 15, feedback: true }), call, 10);
+    expect(said(q, 30).join()).toContain('hum and a squeal');
+    q.onPlayerEmission(tx({ powerW: 15 }), call, 40);
+    expect(said(q, 60).join()).toContain('The hum and squeal are gone');
+    q.onPlayerEmission(tx({ powerW: 15 }), call, 70);
+    expect(said(q, 90).join()).toContain('I still copy you');
+    expect(q.getContacts()).toHaveLength(1);
+    expect(q.getContacts()[0].exchanged).toContain('feedback-cleared');
+  });
+
+  it('says the audio is clean when the first clean transmission is the sign-off', () => {
+    const q = mk();
+    q.onPlayerEmission(tx({ powerW: 15, feedback: true }), call, 10);
+    said(q, 30);
+    q.onPlayerEmission(tx({ powerW: 15 }), { kind: 'identify' }, 40);
+    expect(said(q, 60).join()).toMatch(/hum and squeal are gone.*Thanks for the contact/u);
+  });
+});
+
 describe('busy channel with authored traffic', () => {
   it('radiates the scripted lines while the window is open and stops after', () => {
     const q = mk({ busy: [BUSY] });

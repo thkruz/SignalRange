@@ -91,6 +91,7 @@ export class BoardPhotographer {
     };
     const pixels = new Uint8Array(w * h * 4);
     let paper = '#ffffff';
+    let bright = 0;
     try {
       // The shadows of the place must not be drawn again from this layer
       renderer.shadowMap.needsUpdate = false;
@@ -107,7 +108,7 @@ export class BoardPhotographer {
         renderer.readRenderTargetPixels(shown, Math.round(w / 2) - 4, Math.round(h / 2) - 4, 8, 8, spot);
         const mean = [0, 1, 2].map((c) => spot.reduce((sum, v, k) => (k % 4 === c ? sum + v : sum), 0) / 64);
         paper = `rgb(${mean.map((v) => Math.round(v)).join(' ')})`;
-        const bright = (0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2]) / 255;
+        bright = (0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2]) / 255;
         if (bright >= PAPER_MIN || bright < 0.01) break;
         renderer.toneMappingExposure *= 1.12;
       }
@@ -122,6 +123,8 @@ export class BoardPhotographer {
       lit.dispose();
       shown.dispose();
     }
+    // Nothing was drawn. A sheet that cannot be read must not be kept: the board is drawn flat, and the next try is a new one
+    if (bright < 0.01) throw new Error('The picture of the board came out black');
     this.camera_.updateMatrixWorld(true);
     const place = (corners: THREE.Vector3[]): Quad =>
       corners.map((v): Point => {

@@ -265,8 +265,15 @@ export class QsoMachine {
     const target = intent.kind === 'call' ? intent.target : null;
     for (const st of candidates) {
       if (target && !sameCall(target, st.callsign)) continue;
-      if (this.active_[st.id]) continue;
+      const open = this.contact_(this.active_[st.id]);
+      // A CQ is for others. A call by name in an open contact is answered, with what the station hears now.
+      if (open && !target) continue;
       if (!this.cfg_.hears(e, st.id).decoded) continue;
+      if (open) {
+        const heard = this.micTalk_(st, open, e, nowS) || ' I still copy you five by nine. Go ahead.';
+        this.say_(st, nowS, `${this.callsign_(e)}, ${st.callsign}.${heard}`, open.id);
+        return;
+      }
       const id = `contact-${++this.seq_}`;
       const rec: HamContactRecord = {
         id,
@@ -370,7 +377,7 @@ export class QsoMachine {
       rec.closed = true;
       rec.completedS = nowS;
       delete this.active_[st.id];
-      this.say_(st, nowS, `${this.cfg_.playerCallsign}, thanks for the contact, 73. ${st.callsign} clear.`, rec.id);
+      this.say_(st, nowS, `${this.cfg_.playerCallsign}, ${mic ? `${mic.trim()} T` : 't'}hanks for the contact, 73. ${st.callsign} clear.`, rec.id);
     }
   }
 
@@ -381,7 +388,7 @@ export class QsoMachine {
       case 'name':
         return `My name is ${st.name}. `;
       case 'location':
-        return `I am in ${st.location}. `;
+        return st.location === 'across town' ? 'I am across town. ' : `I am in ${st.location}. `;
       case 'grid':
         return `My grid is ${st.grid}. `;
       default:

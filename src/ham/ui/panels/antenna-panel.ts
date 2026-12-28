@@ -5,7 +5,7 @@
  * at once; orientation is immediate. Directional antennas (DF yagi, satellite yagi): azimuth, elevation,
  * polarization turn the antenna the moment the field is committed, as turning a real rotator would. The
  * fields always show where the antenna is (a refused or abandoned entry snaps back). There is no Apply.
- * Shows the SNR of the receiver the antenna feeds.
+ * Shows how far the signal of the receiver the antenna feeds is above the noise, as the SDR program does.
  *
  * Test ids (<a> = antenna device id):
  *   ham-antenna-<a>-len-a, -len-b, -shorten-1 (both -1 cm), -shorten-05 (both -0.5 cm),
@@ -68,6 +68,7 @@ export class AntennaPanel implements StationPanel {
     const src = liveReadoutSource();
     const wanted = liveReadoutWanted();
     for (const v of this.views_.values()) {
+      setText(v.rssi, this.feedSnr_(this.ctx_.manager, v.id));
       v.meter.parentElement?.toggleAttribute('hidden', !wanted);
       v.aim?.toggleAttribute('hidden', !wanted);
       if (!wanted) continue;
@@ -201,7 +202,7 @@ export class AntennaPanel implements StationPanel {
       { class: 'ham-instr mb-3', 'data-testid': T('ham-antenna', d.id, 'panel') },
       h('div', { class: 'small fw-bold mb-1', text: d.label }),
       body,
-      h('div', { class: 'ham-kv mt-2' }, h('span', { text: 'Receiver signal (SNR)' }), v.rssi),
+      h('div', { class: 'ham-kv mt-2' }, h('span', { text: 'Receiver signal' }), v.rssi),
       h('div', { class: 'ham-kv', hidden: true }, h('span', { text: `${SIGNALBENCH_NAME} meter` }), v.meter)
     );
     host.append(v.root);
@@ -217,8 +218,17 @@ export class AntennaPanel implements StationPanel {
     // Behind a duplexer the antenna also feeds the radio that sends: the one to aim by is the receiver
     const byUse = [...fed.filter((rx) => rx.kind === 'sdr'), ...fed.filter((rx) => rx.kind !== 'sdr')];
     for (const rx of byUse) {
+      // A receiver that runs is the source, as in the program: the station's own list does not hold all that is on the air there
+      const read = m.receiveEngineReading(rx.id);
+      if (!read && rx.kind === 'sdr' && m.hasReceiveEngine) return SIGNALBENCH_NOT_RUNNING;
+      if (read) {
+        const { levelDbfs, noiseDbfs } = read;
+
+        return levelDbfs !== null && noiseDbfs !== null ? `${Math.max(0, Math.round(levelDbfs - noiseDbfs))} dB above noise (${rx.label})` : `measuring (${rx.label})`;
+      }
       const live = m.liveReception(rx.id);
-      if (live.length > 0) return `${fmt(Math.max(...live.map((e) => e.snrDb)), 1)} dB (${rx.label})`;
+      const best = Math.max(...live.map((e) => e.snrDb));
+      if (best > 0) return `${fmt(best, 1)} dB above noise (${rx.label})`;
     }
 
     return byUse.length > 0 ? `no signal on ${byUse[0].label}` : 'no receiver connected';

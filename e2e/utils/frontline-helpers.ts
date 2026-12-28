@@ -217,7 +217,8 @@ export async function cameraStill(page: Page): Promise<void> {
  */
 export async function activate(page: Page, el: Locator, what: string, key: 'Enter' | 'Space' = 'Enter'): Promise<void> {
   await el.waitFor({ state: 'attached' });
-  await cameraStill(page);
+  // A window in full view pauses the scene behind it, and a walk under way ends only afterwards
+  if (!(await el.evaluate((node) => node.closest('dialog[open]') !== null))) await cameraStill(page);
   await el.evaluate((node) => (node as HTMLElement).scrollIntoView({ block: 'center', inline: 'nearest' }));
   const pt = await el.evaluate((node) => {
     const r = node.getBoundingClientRect();

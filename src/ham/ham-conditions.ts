@@ -272,6 +272,11 @@ export function eventHappened(name: string, opts: { afterEvent?: string } = {}, 
   return make(`event:${name}:${opts.afterEvent ?? ''}`, description, (m) => eventsAfter(m, name, opts.afterEvent).length > 0);
 }
 
+/** Looked at with its power off. The repair counts too: it is refused while the power is on. */
+export function inspectedOff(targetId: string, faultId: string, description: string): Condition {
+  return make(`event:inspect:${targetId}:off`, description, (m) => m.events(`inspect:${targetId}`).some((e) => e.data?.energized === false) || m.faultCleared(faultId));
+}
+
 export function worksheetCorrect(id: string, description = `Complete worksheet ${id}`): Condition {
   return make(`worksheet:${id}`, description, (m) => m.worksheet(id)?.correct === true);
 }

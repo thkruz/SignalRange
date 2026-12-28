@@ -4,7 +4,6 @@ import { hamSdrSandboxData } from '../../../../src/campaigns/ham-sdr/sandbox';
 import type { HamStationConfig } from '../../../../src/ham/ham-station-config';
 import { HamStationManager } from '../../../../src/ham/ham-station-manager';
 import { standHandhelds } from '../../../../src/ham/ui/bench3d/bench-host';
-import { bodyOf } from '../../../../src/ham/ui/bench3d/bench-layout-3d';
 import { modelFor } from '../../../../src/ham/ui/bench3d/bench-models';
 import { BenchView3d } from '../../../../src/ham/ui/bench3d/bench-view-3d';
 import { openPlace } from '../../../../src/ham/ui/bench3d/places';
@@ -51,8 +50,8 @@ function touching({ view, model }: Bench, id: string): string[] {
   const seats = model.seats();
   const rides = (x: string): boolean => x === id || (seats.has(x) && rides(seats.get(x)!.parentId));
   const parts = view.sceneState().parts.filter((p) => Math.abs(p.at[1] - view['space_'].height) < 0.05);
-  const others = [...parts.filter((p) => !rides(p.id)).map(bodyOf), ...view['space_']['bodies_']];
-  const own = parts.filter((p) => rides(p.id)).map(bodyOf);
+  const others = [...parts.filter((p) => !rides(p.id)).map((p) => view['space_'].outlineOf(p)), ...view['space_']['bodies_']];
+  const own = parts.filter((p) => rides(p.id)).map((p) => view['space_'].outlineOf(p));
   expect(own.length).toBeGreaterThan(0);
 
   return others.filter((o) => own.some((b) => [0, 2].every((i) => b.low[i] < o.high[i] + GAP_MM && b.high[i] > o.low[i] - GAP_MM))).map((o) => o.key);
@@ -110,6 +109,36 @@ describe('a USB receiver that is not plugged in', () => {
     b.view.render();
     expect(b.usbOf()).toEqual([]);
     expect(touching(b, sdr)).toEqual([]);
+  });
+
+  it.each([0, 0.02, 0.04, 0.06, 0.1])('lies clear after a drag that missed the port by %s m, and after it is plugged in and unplugged', async (miss) => {
+    const b = await open(missions[0][1]);
+    const sdr = b.m.devices().find((d) => d.kind === 'sdr')!.id;
+    for (const c of b.usbOf()) b.model.disconnect(c.id);
+    const mate = b.model.matesFor(sdr, null).find((x) => b.m.device(x.target.deviceId)?.kind === 'laptop')!;
+    const [own, port] = [b.view['space_'].jackOf(mate.own)!, b.view['space_'].jackOf(mate.target)!];
+    const start = b.view['space_'].where(sdr)!;
+    b.model.move(sdr, { x: start.x + port.at[0] - own.at[0] - miss, y: start.y + port.at[2] - own.at[2] + miss });
+    b.view['draw_']();
+    b.model.dropPart({ id: sdr, from: null, seat: null, pulled: false, mate: null });
+    b.view['draw_']();
+    expect(touching(b, sdr)).toEqual([]);
+    const from = b.model.pins.get(sdr) ?? null;
+    b.model.move(sdr, b.view['space_'].where('laptop')!);
+    b.view['draw_']();
+    b.model.dropPart({ id: sdr, from, seat: null, pulled: false, mate });
+    b.view['draw_']();
+    b.model.disconnect(b.usbOf()[0].id);
+    expect(touching(b, sdr)).toEqual([]);
+  });
+
+  it('is kept off the whole laptop as it is drawn, with its USB port', async () => {
+    const { view } = await open(missions[0][1]);
+    const laptop = view['space_'].outlineOf(view.sceneState().parts.find((p) => p.id === 'laptop')!);
+    const port = view['space_'].jackOf({ deviceId: 'laptop', portId: 'usb1' })!;
+    expect(port.at[2] * 1000).toBeGreaterThan(laptop.low[2]);
+    expect(port.at[2] * 1000).toBeLessThan(laptop.high[2]);
+    expect(laptop.high[2] - laptop.low[2]).toBeGreaterThan(280);
   });
 
   it('goes back to where the player had put it', async () => {

@@ -44,7 +44,7 @@ function readLayer(plant: PlantConfig, serviceId: string, layer: string): string
     case 'provider':
       return `in the Browser on the laptop, open the ${service} Network status page, or ask the pilot on the Radio (CH1 PILOT)`;
     default:
-      return `finish a run in MissionRunner on ${service}, then ask the remote operator about ${service} on the Radio (CH2 Remote operator)`;
+      return `finish a run in MissionRunner on ${service}, or ask the remote operator about ${service} on the Radio (CH2 Remote operator) after a run`;
   }
 }
 
@@ -58,7 +58,7 @@ function readLayers(plant: PlantConfig, serviceId: string, layers: string[]): st
   if (probe.length) steps.push(`use NetProbe for ${probe.join(' and ')}`);
   const pages = [layers.includes('account') && 'Account', layers.includes('provider') && 'Network status'].filter(Boolean);
   if (pages.length) steps.push(`open ${pages.join(' and ')} in the Browser`);
-  if (layers.includes('application')) steps.push('ask the remote operator on the Radio (CH2 Remote operator) after a run');
+  if (layers.includes('application')) steps.push('finish a run in MissionRunner, or ask the remote operator on the Radio (CH2 Remote operator) after a run');
 
   return `take each ${service} reading: ${steps.join('; ')}.`;
 }

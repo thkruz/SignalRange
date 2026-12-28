@@ -140,7 +140,6 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
       'Power and data cable',
       'Pilot workstation',
       'Camp reference VSAT (very small aperture terminal, a small satellite dish and modem)',
-      'The IFL (interfacility link) cable joins the modem to the LNB (low-noise block converter), the receiver on the dish. A geostationary (GEO) satellite stays over one point on Earth.',
     ],
     settings,
     mechanicTodos: [],
@@ -149,7 +148,7 @@ export const frontlineScenario1Data: FrontlineScenarioData = withPlaces(
         id: 's1-identify-equipment',
         title: 'Identify the Field Equipment',
         description:
-          'Inspect the power station, router, terminal, and workstation. Use their labels and connections to distinguish power supply, local networking, satellite access, and the application endpoint.',
+          'Inspect the power station, router, terminal, and workstation. Follow the cables to see what each device does. The IFL (interfacility link) cable joins the modem to the LNB (low-noise block converter), the receiver on the dish. A geostationary (GEO) satellite stays over one point on Earth.',
         groundStation: 'FL-01',
         prerequisiteObjectiveIds: [],
         points: 10,

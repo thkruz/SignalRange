@@ -1,6 +1,6 @@
 import { Character } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
-import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './drills';
+import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites, SAR2_S28_TLE } from './drills';
 
 /**
  * nats-eu Scenario 28: "Vendor Session" (Drill 4/4, phase 18 G)
@@ -54,7 +54,7 @@ export const natsEuScenario28Data: ScenarioData = {
   settings: {
     isSync: true,
     groundStations: [drillGalway()],
-    satellites: drillSatellites(),
+    satellites: drillSatellites({ sar2: SAR2_S28_TLE }),
     isExtraSatellitesVisible: true,
     scenarioStartDate: '2027-05-01',
     scenarioStartWallTime: '21:30:00',
@@ -169,6 +169,12 @@ export const natsEuScenario28Data: ScenarioData = {
             explanation:
               'Knowing what normal looks like makes abnormal cheap to see. An operational network has a short list of flows that doesn’t change between maintenance windows, so a new one is the finding before anyone reads what it carried. A baseline that grows with use would absorb tonight’s flow instead of flagging it.',
             reviewHint: 'Think about which flows an equipment network needs, and how you would notice an extra one.',
+            wrongAnswerFeedback: [
+              '',
+              'A list that learns every new connection would learn tonight’s flow too, and call it normal.',
+              'A block list names what is forbidden. It says nothing about a new flow that nobody thought to forbid.',
+              'There is a baseline for this segment. It is the table on your sheet.',
+            ],
             pointPenalty: 5,
             documentLine: 'Flow baseline: M&C hosts -> ACU/RFFE/modems/GPSDO mgmt ports; NTP; monitoring out via firewall; no internet egress. Any other flow is an event.',
           },

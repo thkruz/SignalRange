@@ -1,7 +1,7 @@
 import { Character } from '@app/modal/character-enum';
 import type { ScenarioData } from '@app/ScenarioData';
 import type { MHz } from '@app/types';
-import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites } from './drills';
+import { DRILL_BRIEF, DRILL_EQUIPMENT, drillGalway, drillSatellites, SAR1_S26_TLE } from './drills';
 
 /**
  * nats-eu Scenario 26: "Baseline Check" (Drill 2/4, phase 18 G)
@@ -62,7 +62,7 @@ export const natsEuScenario26Data: ScenarioData = {
   settings: {
     isSync: true,
     groundStations: [galwayDrifted],
-    satellites: drillSatellites(),
+    satellites: drillSatellites({ sar1: SAR1_S26_TLE }),
     isExtraSatellitesVisible: true,
     scenarioStartDate: '2027-04-29',
     scenarioStartWallTime: '05:30:00',
@@ -202,10 +202,12 @@ export const natsEuScenario26Data: ScenarioData = {
       prerequisiteObjectiveIds: ['check-against-baseline'],
       conditions: [
         {
+          // The step before this one already asked for the reading, so it counts here too, with nothing to change (#572 F2)
           id: 'modem-read',
+          requiresChange: false,
           type: 'rx-modem-frequency-set',
           description: 'RX modem 1 reading 1410 MHz on the console',
-          params: { frequency: 1410e6, frequencyTolerance: 0.5e6, modemNumber: 1, requiresObservation: true, observationTab: 'rx-analysis' },
+          params: { frequency: 1410e6, frequencyTolerance: 0.5e6, modemNumber: 1 },
           mustMaintain: false,
         },
         {
@@ -322,7 +324,8 @@ export const natsEuScenario26Data: ScenarioData = {
       id: 'confirm-access',
       nice: ['K0645', 'K1032'],
       title: 'Confirm the Access Request',
-      description: 'Before the first transmit of the morning, confirm what authorizes GW-01 to take the 06:10 pass and who has confirmed it.',
+      description:
+        'Before the first pass of the morning, compare the access request on the sheet with the Pass Schedule. Then say what authorizes GW-01 to take the 06:10 pass and who has confirmed it.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['hold-the-account'],
       conditions: [
@@ -331,7 +334,7 @@ export const natsEuScenario26Data: ScenarioData = {
           description: 'Access Confirmed',
           params: {
             character: Character.SYSTEM,
-            question: 'The sheet lists an access request for the 06:10 SAR-1 pass. What do you confirm before keying anything, and against what?',
+            question: 'The sheet lists an access request for the 06:10 SAR-1 pass. What do you confirm before the pass, and against what?',
             options: [
               'That the request (SAR-2027-0429-011) names GW-01, SAR-1, the 06:08-06:17 window and the planned frequencies, and that Rotterdam confirmed it for today',
               'That the pass is on the board, because the board is the authorization and it shows everything the station is allowed to do, and nothing else is needed',
@@ -340,7 +343,7 @@ export const natsEuScenario26Data: ScenarioData = {
             ],
             correctIndex: 0,
             explanation:
-              'Access is requested and confirmed for a station, a satellite, a window and a set of frequencies, and the confirmation comes from whoever owns the satellite. The board shows what we plan to do, and the request is what we’re allowed to do. No confirmation means no transmit, and a confirmation for yesterday’s pass doesn’t count.',
+              'Access is requested and confirmed for a station, a satellite, a window and a set of frequencies, and the confirmation comes from whoever owns the satellite. The board shows what we plan to do, and the request is what we’re allowed to do. No confirmation means no pass, and a confirmation for yesterday’s pass doesn’t count.',
             reviewHint: 'Think about who must approve a station to use a satellite, and for which time and frequencies.',
             pointPenalty: 5,
             documentLine: 'Access: SAR-2027-0429-011 confirmed for GW-01 / SAR-1 / 06:08-06:17 by Rotterdam; frequencies per plan.',

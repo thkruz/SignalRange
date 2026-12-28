@@ -89,6 +89,8 @@ export interface BenchGeometry {
   clamp?(deviceId: string, to: Point): Point;
   /** The nearest free place to where a part was put down; null keeps it where it is */
   settle?(deviceId: string, at: Point): Point | null;
+  /** Where a part that came off has to go because something stands where it would lie; null leaves it there */
+  rest?(deviceId: string): Point | null;
   /** Which part is held up by which (child id to seat). Without it the model works it out from part sizes. */
   seats?(): ReadonlyMap<string, SeatLink>;
   /** Whether an instrument or program applies in this mission; without it all of a device's tools are offered */
@@ -1039,11 +1041,23 @@ export class BenchModel {
   /** Take a connection apart; on a free-wiring bench this can be undone */
   disconnect(connId: string): HamActionResult {
     const c = this.ctx_.manager.connection(connId);
+    const wasOn = new Set(this.seats().keys());
     const r = this.ctx_.act({ type: 'disconnect', connectionId: connId });
     if (r.ok && c && this.build) this.undo_.push({ label: 'unplug', ops: [{ op: 'disconnect', a: c.a, b: c.b }] });
+    const seats = this.seats();
+    const freed = r.ok && c ? [c.a.deviceId, c.b.deviceId].filter((id) => wasOn.has(id) && !seats.has(id)) : [];
     this.changed_();
+    for (const id of freed) this.rest_(id);
 
     return r;
+  }
+
+  /** A part that came off lies where it was before; when something stands there now, beside it */
+  private rest_(id: string): void {
+    const at = this.geo_.rest?.(id);
+    if (!at) return;
+    this.pins.set(id, at);
+    this.changed_();
   }
 
   /* ---------------- Job tags ---------------- */
@@ -1627,6 +1641,9 @@ export class BenchModel {
       const r = this.ctx_.act({ type: 'connect', a: mate.own, b: mate.target });
       if (r.ok) {
         ops.push({ op: 'connect', a: mate.own, b: mate.target });
+        // The way to the connector is not a place it was put: unplugged, it goes back to where it lay
+        if (drop.from) this.pins.set(id, drop.from);
+        else this.pins.delete(id);
         if (this.build) this.undo_.push({ label: `plug in the ${name(id)}`, ops });
         const msg = `Plugged the ${name(id)} into the ${this.connectorLabel(mate.target)}.`;
         this.announce(msg);
@@ -1659,6 +1676,7 @@ export class BenchModel {
     if (box) this.pins.set(id, { x: box.x, y: box.y + box.h + 30 });
     const r = this.dropPart({ id, from, seat, pulled: true, mate: null });
     this.changed_();
+    if (r?.ok) this.rest_(id);
     this.emit_({ type: 'focus', focus: { at: 'device', id } });
 
     return r;

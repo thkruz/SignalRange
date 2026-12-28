@@ -307,14 +307,27 @@ export class BenchSpace {
     };
     const [dx, dz] = [(at.x - own.at[0]) * 1000, (at.y - own.at[2]) * 1000];
     const onTop = [...this.placed_.values()].filter((p) => Math.abs(p.at[1] - this.top_[1]) < OFF_BENCH);
-    const others = [...this.bodies_, ...onTop.filter((p) => !rides(p.id)).map(bodyOf)];
+    const others = [...this.bodies_, ...onTop.filter((p) => !rides(p.id)).map((p) => this.outlineOf(p))];
 
     return onTop
       .filter((p) => rides(p.id))
-      .map(bodyOf)
+      .map((p) => this.outlineOf(p))
       .every(({ low, high }) =>
         others.every((o) => low[0] + dx > o.high[0] + CLEAR_MM || high[0] + dx < o.low[0] - CLEAR_MM || low[2] + dz > o.high[2] + CLEAR_MM || high[2] + dz < o.low[2] - CLEAR_MM)
       );
+  }
+
+  /** What a part takes up where it is drawn: a model need not have its middle at its place (the laptop has its hinge there) */
+  outlineOf(part: PlacedPart): Body {
+    const { model, at, yaw } = part;
+    const solids = model.model === null || model.tilt ? undefined : this.place.catalog[model.model]?.solids;
+    const body = bodyOf(part);
+    if (!solids?.length) return body;
+    const corners = solids.flatMap(([low, high]) => [low[0], high[0]].flatMap((x) => [low[2], high[2]].map((z) => turned(yawTurn(yaw), [x, 0, z]))));
+    const span = (i: 0 | 2): [number, number] => [Math.min(...corners.map((c) => c[i])) + at[i] * 1000, Math.max(...corners.map((c) => c[i])) + at[i] * 1000];
+    const [[x0, x1], [z0, z1]] = [span(0), span(2)];
+
+    return { ...body, low: [x0, body.low[1], z0], high: [x1, body.high[1], z1] };
   }
 
   /** Whether `id` can stand at `at` with the antenna still clear of the receiver's plug */

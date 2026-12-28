@@ -429,7 +429,6 @@ export const ALLOWED_LITERAL_TIMES: Record<string, string[]> = {
     '23:52',
   ],
   s18: [
-    '02:33',
     '02:36',
     '09:41',
     '09:55',

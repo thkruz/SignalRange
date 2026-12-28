@@ -579,6 +579,11 @@ export class HamStationManager {
     return !scheduled;
   }
 
+  /** The receivers of this station are measured by the receive engine, not by the station's own list */
+  get hasReceiveEngine(): boolean {
+    return this.core_.receiveEngine !== null;
+  }
+
   /** What the receive engine measures on this SDR now; null when it is stopped, unplugged or not this station's receiver */
   receiveEngineReading(deviceId: string): EngineReading | null {
     return this.core_.energized(deviceId) ? (this.core_.receiveEngine?.(deviceId) ?? null) : null;

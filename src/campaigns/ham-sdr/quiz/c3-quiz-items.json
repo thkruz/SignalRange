@@ -2108,7 +2108,7 @@
         "Interfering signals within the satellite uplink band"
       ],
       "correctIndex": 1,
-      "explanation": "Rotation of the satellite and its antennas can cause spin fading. Retuning the receiver isn't the same remedy as managing a polarization-related change.",
+      "explanation": "As the satellite spins, its antennas turn with it, so the signal you hear rises and falls. Retuning the receiver doesn't cure that.",
       "reviewHint": "The name is the clue: think about how the satellite itself moves and what that does to its signal.",
       "figure": null
     },

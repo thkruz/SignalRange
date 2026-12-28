@@ -26,6 +26,25 @@ interface FrameRow {
   reason?: string;
 }
 
+/** What the frame log says about one frame. FCS (frame check sequence) is the checksum: a frame can fail for other reasons. */
+export function frameResult(r: { ok: boolean; reason?: string }): string {
+  if (r.ok) return 'FCS ok';
+
+  switch (r.reason) {
+    case 'not-addressed':
+      return 'heard, but not addressed to the node';
+    case 'fcs-fail':
+    case undefined:
+      return 'FCS fail';
+    case 'rf-not-decoded':
+      return 'not decoded, radio signal too weak or on another channel';
+    case 'rx-level-high':
+      return 'FCS fail (receive audio level too high)';
+    default:
+      return `not decoded (${r.reason.replaceAll('-', ' ')})`;
+  }
+}
+
 export class PacketPanel implements StationPanel {
   readonly id = 'packet';
   readonly title = 'Packet radio';
@@ -238,8 +257,8 @@ export class PacketPanel implements StationPanel {
         ...rows.map((r, i) =>
           h(
             'div',
-            { class: r.ok ? '' : 'bad', 'data-testid': T('ham-packet', this.p_, 'frame', i) },
-            `${r.tS.toFixed(0).padStart(4, ' ')}s ${r.dir} ${r.type}${r.ns !== undefined ? ` N(S)=${r.ns}` : ''}${r.nr !== undefined ? ` N(R)=${r.nr}` : ''} FCS ${r.ok ? 'ok' : 'fail'}${r.reason && r.reason !== 'fcs-fail' ? ` (${r.reason})` : ''}`
+            { class: r.ok || r.reason === 'not-addressed' ? '' : 'bad', 'data-testid': T('ham-packet', this.p_, 'frame', i) },
+            `${r.tS.toFixed(0).padStart(4, ' ')}s ${r.dir} ${r.type}${r.ns !== undefined ? ` N(S)=${r.ns}` : ''}${r.nr !== undefined ? ` N(R)=${r.nr}` : ''} ${frameResult(r)}`
           )
         )
       );

@@ -238,7 +238,10 @@ export class PlaceView {
     this.tag_.hidden = !part || !at || id === this.here_.look || this.stage_.isWalking();
     if (part && at) {
       this.tag_.innerHTML = `${escapeHtml(part.name)}${part.state ? `<span class="pv-tag-state">${escapeHtml(part.state())}</span>` : ''}`;
-      Object.assign(this.tag_.style, { left: `clamp(6rem, ${at[0] * 100}%, calc(100% - 6rem))`, top: `max(5rem, ${at[1] * 100}%)` });
+      Object.assign(this.tag_.style, { left: '0', top: `max(5rem, ${at[1] * 100}%)` });
+      // Half of the label's own width, so that a long name stays whole at the edge of the picture
+      const half = `${Math.ceil(this.tag_.offsetWidth / 2) + 4}px`;
+      this.tag_.style.left = `clamp(${half}, ${at[0] * 100}%, calc(100% - ${half}))`;
     }
   }
 

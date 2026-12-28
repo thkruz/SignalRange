@@ -98,7 +98,13 @@ export type TelemetrySnapshot = {
 export type InterferenceSnapshot = { forced: Array<[string, boolean]>; anchors: AnchorsSnapshot };
 
 /** Only the operator-committed margin: the computed C/N values are re-derived every tick */
-export type LinkBudgetSnapshot = { appliedMarginDb: number | null };
+export type LinkBudgetSnapshot = {
+  appliedMarginDb: number | null;
+  /** Worksheet entries as typed, by field id (absent in older saves) */
+  fields?: Record<string, string>;
+  /** Results of the last compute, dB (absent in older saves) */
+  computed?: { total: number | null; downlink: number | null; uplink: number | null; composite: number | null };
+};
 
 export type InjectedFaultSnapshot = {
   id: string;

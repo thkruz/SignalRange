@@ -39,6 +39,8 @@ export class LinkBudgetTab extends BaseElement {
    * the RX modem shows at that instant).
    */
   private displayedLiveCnrDb_: number | null = null;
+  /** The restore whose entries the worksheet shows */
+  private shownRestore_ = 0;
 
   constructor(groundStation: GroundStation, containerId: string) {
     super();
@@ -54,8 +56,22 @@ export class LinkBudgetTab extends BaseElement {
     LinkBudgetManager.getInstance().setEnginePrediction(() => this.getClearSkyCNR_());
 
     this.syncDomWithState_();
+    this.renderSaved_();
+  }
+
+  /** The operator's entries and results, kept by the manager across a reload or a station change */
+  private renderSaved_(): void {
+    const mgr = LinkBudgetManager.getInstance();
+    this.shownRestore_ = mgr.restores;
+    for (const input of this.fields_()) {
+      input.value = mgr.fields[input.id] ?? input.defaultValue;
+    }
     this.renderPlanningResult_();
     this.renderCommitResult_();
+  }
+
+  private fields_(): HTMLInputElement[] {
+    return [...(this.dom_?.querySelectorAll<HTMLInputElement>('input[id^="lb-"]') ?? [])];
   }
 
   protected get html_(): string {
@@ -207,6 +223,10 @@ export class LinkBudgetTab extends BaseElement {
   }
 
   protected addEventListeners_(): void {
+    for (const input of document.querySelectorAll<HTMLInputElement>('.link-budget-tab input[id^="lb-"]')) {
+      input.addEventListener('input', () => LinkBudgetManager.getInstance().setField(input.id, input.value));
+    }
+
     const computeBtn = document.getElementById('lb-compute');
     computeBtn?.addEventListener('click', this.computeHandler_.bind(this));
 
@@ -353,6 +373,9 @@ export class LinkBudgetTab extends BaseElement {
     }
     this.lastSyncTime_ = now;
     this.syncDomWithState_();
+    if (LinkBudgetManager.getInstance().restores !== this.shownRestore_) {
+      this.renderSaved_();
+    }
   }
 
   /** Passive sync: measured C/N readout + accept availability. Never touches the budget inputs. */

@@ -23,27 +23,44 @@ describe('PictureQuality', () => {
       const at = `${contactShading ? 'shading' : '-'} ${glow ? 'glow' : '-'} ${fullLight ? 'shine' : '-'} ${quality.fit(1000, 500).width}`;
       if (seen.at(-1) !== at) seen.push(at);
     }
-    expect(seen).toEqual(['shading glow shine 1000', '- glow shine 1000', '- - shine 1000', '- - - 1000', '- - - 900', '- - - 800', '- - - 600']);
+    expect(seen).toEqual(['shading glow shine 1000', '- glow shine 1000', '- - shine 1000', '- - - 1000', '- - - 900', '- - - 700', '- - - 600']);
   });
 
-  it('gives up a tenth of the size where simple light alone just misses 60, and no more', () => {
-    // As recorded on a tablet with built-in graphics facing two racks: 57 on average, 52 for some seconds, 60 at nine tenths
+  /** A computer whose graphics chip is the limit: `lateAt` tells for a picture size how many of 100 pictures come one beat late. Seconds spent at each size. */
+  const play = (lateAt: (scale: number) => number, seconds: number): Record<string, number> => {
     const quality = new PictureQuality();
-    run(quality, 21.6, 20);
-    run(quality, 17.5, 20);
-    run(quality, 19.2, 5);
-    for (let i = 0; i < 20; i++) {
-      run(quality, 16.7, 2);
-      run(quality, 19.2, 1);
+    const spent: Record<string, number> = {};
+    let owed = 0;
+    for (let ms = 0; ms < seconds * 1000; ) {
+      const { fullLight, scale } = quality.settings;
+      owed += (fullLight ? 60 : lateAt(scale)) / 100;
+      const paceMs = owed >= 1 ? 33.4 : 16.7;
+      if (owed >= 1) owed--;
+      quality.watch(paceMs, 60);
+      ms += paceMs;
+      const at = fullLight ? 'full light' : `${scale}`;
+      spent[at] = (spent[at] ?? 0) + paceMs / 1000;
     }
-    expect(quality.fit(1440, 707).width).toBe(1296);
+
+    return spent;
+  };
+
+  it('gives up a tenth of the size where that is enough for 60, and no more', () => {
+    const spent = play((scale) => (scale === 1 ? 18 : 0.5), 600);
+    expect(spent['0.9']).toBeGreaterThan(500);
+    expect(spent['0.7']).toBeUndefined();
   });
 
-  it('keeps small text on screens readable where a smaller picture gains nothing', () => {
-    const quality = new PictureQuality();
-    run(quality, 21.6, 120);
-    expect(quality.settings.glow).toBe(false);
-    expect(quality.fit(1440, 707).width).toBe(1296);
+  it('goes on to seven tenths where nine tenths still just misses 60, and stays there', () => {
+    // As recorded on a tablet with built-in graphics close to two racks: 51 pictures a second in full size, 54 at eight tenths, 60 at half
+    const spent = play((scale) => (scale === 1 ? 18 : scale === 0.9 ? 14 : 5), 600);
+    expect(spent['0.7']).toBeGreaterThan(500);
+    expect(spent['0.6']).toBeUndefined();
+  });
+
+  it('takes the smallest picture where seven tenths clearly misses 60', () => {
+    const spent = play((scale) => (scale > 0.6 ? 25 : 0.5), 600);
+    expect(spent['0.6']).toBeGreaterThan(400);
   });
 
   it('gets its quality back when the computer is quick again', () => {

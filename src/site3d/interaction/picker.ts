@@ -268,8 +268,8 @@ export class Picker<P extends Piece = Piece> {
     if (!found) {
       const claims = [...new Set(keys)].map((key) => this.rules_.claimOf(key));
       const table = Uint16Array.from(this.pieces_, (p) => (p?.item ? this.rules_.claimFor(p, claims) : 0));
-      const ids = this.picture_.map((piece) => table[piece]);
-      const bare = this.bare_?.map((piece) => table[piece]);
+      const ids = claimPixels(this.picture_, table);
+      const bare = this.bare_ ? claimPixels(this.bare_, table) : undefined;
       found = { claims, table, areas: areasOf(ids, this.size_[0], this.size_[1], claims, REACH * this.scale_, bare) };
       this.areas_.set(id, found);
     }
@@ -292,6 +292,13 @@ export class Picker<P extends Piece = Piece> {
     this.target_.dispose();
     for (const m of this.materials_.values()) m.dispose();
   }
+}
+
+/** Map both visibility buffers without a callback per pixel on the frame when the camera stops. */
+function claimPixels(pieces: Uint16Array, table: Uint16Array): Uint16Array {
+  const ids = new Uint16Array(pieces.length);
+  for (let i = 0; i < pieces.length; i++) ids[i] = table[pieces[i]];
+  return ids;
 }
 
 function numbersIn(raw: Uint8Array, w: number, h: number): Uint16Array<ArrayBuffer> {

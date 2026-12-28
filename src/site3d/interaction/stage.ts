@@ -34,13 +34,14 @@ const SIMPLE: GraphicsSettings = { ...PLAIN, fullLight: false, extras: false };
 
 /**
  * What Automatic chooses from, from the best picture to the cheapest: effects go first, sharpness only where the pace is a
- * good deal worse. The smallest picture has smooth edges again: thin ropes break into dots there, and they cost little.
+ * little below 60 FPS. The smallest picture has smooth edges again: thin ropes break into dots there, and they cost little.
  */
 export const QUALITY: readonly AutoStep[] = [
   { settings: PRESETS.high, preset: 'high', slowMs: MISSES_60_MS },
   { settings: { ...PRESETS.high, contactShading: false }, preset: 'medium', slowMs: MISSES_60_MS },
   { settings: PLAIN, preset: 'medium', slowMs: MISSES_60_MS },
-  { settings: SIMPLE, preset: 'low', slowMs: 24 },
+  // Turning at the forward post can hold at 50 FPS indefinitely at full resolution.
+  { settings: SIMPLE, preset: 'low', slowMs: 18.5 },
   { settings: { ...SIMPLE, scale: 0.8, edges: 0 }, preset: 'potato', slowMs: 28 },
   { settings: { ...SIMPLE, scale: 0.64, edges: 0 }, preset: 'potato', slowMs: 33 },
   { settings: { ...SIMPLE, scale: 0.512 }, preset: 'potato', slowMs: 0 },

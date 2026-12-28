@@ -110,6 +110,16 @@ describe('cables', () => {
     expect([15, 60, 105].map((x) => hits(area, x, 41))).toEqual([true, false, true]);
   });
 
+  it('clips fractional reach at the edge and preserves reserved pixels', () => {
+    const ids = picture([1, 0, 0, 12, 1]);
+    const reserved = 2 * W + 3;
+    const owner = grow(ids, W, H, cables, 2.5, new Set([reserved]));
+    expect(owner[reserved]).toBe(0);
+    expect(owner[2 * W + 12]).toBe(1);
+    expect(owner[2 * W + 13]).toBe(0);
+    expect(owner[W - 1]).toBe(0);
+  });
+
   it('do not take room from a device', () => {
     const ids = picture([2, 40, 10, 40, 28], [1, 0, 40, W, 2]);
     const owner = grow(ids, W, H, [cables[0], exact('device')], 10);

@@ -70,10 +70,11 @@ function boxesOf(ids: Numbers, w: number, count: number): Box[] {
 }
 
 /** Who gets each pixel once the small things have grown by up to `reach` pixels */
-export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach: number, held?: ReadonlySet<number>): Numbers {
-  const boxes = boxesOf(ids, w, claims.length);
+export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[], reach: number, held?: ReadonlySet<number>, boxes = boxesOf(ids, w, claims.length)): Numbers {
   const owner = ids.slice();
   const near = new Uint16Array(ids.length).fill(0xffff);
+  // A reserved pixel already has a winner at distance zero.
+  if (held) for (const pixel of held) near[pixel] = 0;
   claims.forEach((claim, i) => {
     const id = i + 1;
     const b = boxes[id];
@@ -87,25 +88,29 @@ export function grow(ids: Numbers, w: number, h: number, claims: readonly Claim[
     claims.forEach((c, k) => {
       if (claim.over?.includes(c.key)) free[k + 1] = 1;
     });
-    const disc: number[][] = [];
-    for (let dy = -Math.floor(r); dy <= r; dy++) {
-      for (let dx = -Math.floor(r); dx <= r; dx++) {
-        const d = dx * dx + dy * dy;
-        if (d > 0 && d <= r * r) disc.push([dx, dy, d]);
-      }
-    }
+    // One horizontal span per row of the same disc. Clip each span once.
+    const radius = Math.floor(r);
+    const spans = new Int32Array(radius + 1);
+    for (let dy = 0; dy <= radius; dy++) spans[dy] = Math.floor(Math.sqrt(r * r - dy * dy));
     for (let y = b.y0; y <= b.y1; y++) {
       for (let x = b.x0; x <= b.x1; x++) {
         const p = y * w + x;
         if (ids[p] !== id || (ids[p - 1] === id && ids[p + 1] === id && ids[p - w] === id && ids[p + w] === id)) {
           continue;
         }
-        for (const [dx, dy, d] of disc) {
-          const [qx, qy] = [x + dx, y + dy];
-          const q = qy * w + qx;
-          if (qx >= 0 && qx < w && qy >= 0 && qy < h && free[ids[q]] && !held?.has(q) && d < near[q]) {
-            near[q] = d;
-            owner[q] = id;
+        const bottom = Math.min(h - 1, y + radius);
+        for (let qy = Math.max(0, y - radius); qy <= bottom; qy++) {
+          const dy = qy - y;
+          const half = spans[Math.abs(dy)];
+          const right = Math.min(w - 1, x + half);
+          const row = qy * w;
+          for (let qx = Math.max(0, x - half); qx <= right; qx++) {
+            const q = row + qx;
+            const d = (qx - x) * (qx - x) + dy * dy;
+            if (d > 0 && d < near[q] && free[ids[q]]) {
+              near[q] = d;
+              owner[q] = id;
+            }
           }
         }
       }
@@ -276,7 +281,7 @@ export function areasOf(front: Numbers, w: number, h: number, claims: readonly C
   const held = new Set<number>();
   const ids = bare ? keepCore(front, bare, w, h, claims, reach, held) : front;
   const seen = boxesOf(ids, w, claims.length);
-  const owner = grow(ids, w, h, claims, reach, held);
+  const owner = grow(ids, w, h, claims, reach, held, seen);
   const grown = boxesOf(owner, w, claims.length);
   const areas = new Map<string, Area>();
   claims.forEach(({ key }, i) => {

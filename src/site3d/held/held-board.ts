@@ -6,7 +6,7 @@
  */
 
 import { prefersReducedMotion } from '@app/game-menu/display-preferences';
-import type { Studio } from './board-picture';
+import type { BoardPicture, Studio } from './board-picture';
 import { type Quad, quadMatrix, quadSize } from './quad';
 import './held-board.css';
 
@@ -33,7 +33,41 @@ export interface HeldBoardOptions {
   onPutDown(): void;
 }
 
-type Photographer = InstanceType<typeof import('./board-picture').BoardPhotographer>;
+type Photographer = typeof import('./board-picture').BoardPhotographer;
+type LitStudio = Studio & { key: string };
+
+// Only the blank board is reusable. Sheets and tabs still come from the live mission.
+// Each scene owns at most one size per lighting setup (tent, outside or forward post).
+const pictures = new WeakMap<Studio['scene'], Map<string, { height: number; density: number; picture: BoardPicture }>>();
+function boardPhoto(studio: LitStudio, height: number, Camera: Photographer): BoardPicture {
+  const density = Math.min(2, window.devicePixelRatio || 1);
+  let byLight = pictures.get(studio.scene);
+  if (!byLight) {
+    byLight = new Map();
+    pictures.set(studio.scene, byLight);
+  }
+  const saved = byLight.get(studio.key);
+  if (saved && saved.height === height && saved.density === density) return saved.picture;
+  const camera = new Camera();
+  try {
+    const picture = camera.take(studio, height, density);
+    byLight.set(studio.key, { height, density, picture });
+    return picture;
+  } finally {
+    camera.dispose();
+  }
+}
+
+/** Prepare during scene loading, before the first press of C. Failure still leaves the flat board. */
+export async function prepareBoards(studios: LitStudio[]): Promise<void> {
+  try {
+    const { BoardPhotographer } = await import('./board-picture');
+    const { height } = boardPlace(window.innerWidth, window.innerHeight);
+    for (const studio of studios) boardPhoto(studio, height, BoardPhotographer);
+  } catch (error) {
+    console.warn('Could not prepare the clipboard', error);
+  }
+}
 
 /** Width of the index tabs beside the board, and the air at the edge of the screen */
 const TABS = 116;
@@ -136,7 +170,7 @@ export class HeldBoard {
       try {
         const { BoardPhotographer } = await import('./board-picture');
         if (this.isGone_) return;
-        this.photographer_ = new BoardPhotographer();
+        this.photographer_ = BoardPhotographer;
       } catch (error) {
         console.warn('The clipboard is drawn flat', error);
       }
@@ -157,7 +191,8 @@ export class HeldBoard {
     this.page_ = page;
     if (content.parentElement !== slot) slot.replaceChildren(content);
     slot.hidden = false;
-    slot.scrollTop = this.scroll_.get(id) ?? 0;
+    const top = this.scroll_.get(id);
+    if (top !== undefined) slot.scrollTop = top;
     for (const tab of this.tabs_.querySelectorAll('button')) tab.setAttribute('aria-pressed', String(tab.dataset.cbkPage === id));
     this.badges_();
 
@@ -173,7 +208,7 @@ export class HeldBoard {
 
   setScrolled(places: ReadonlyMap<string, number>): void {
     for (const [id, top] of places) this.scroll_.set(id, top);
-    if (this.page_) this.slots_.get(this.page_.id)!.scrollTop = this.scroll_.get(this.page_.id) ?? 0;
+    if (this.page_ && this.scroll_.get(this.page_.id)) this.slots_.get(this.page_.id)!.scrollTop = this.scroll_.get(this.page_.id)!;
   }
 
   /** Down it goes; the sheets are free for use elsewhere at once, a copy of the picture sinks out of view */
@@ -186,7 +221,6 @@ export class HeldBoard {
     const image = this.sheet_.cloneNode(true) as HTMLElement;
     const top = this.page_ ? (this.scroll_.get(this.page_.id) ?? 0) : 0;
     this.leavePage_();
-    this.photographer_?.dispose();
     this.photographer_ = null;
     const sinking = isInstant ? null : this.move_('down');
     if (!sinking) {
@@ -237,11 +271,24 @@ export class HeldBoard {
     const width = Math.round(height * ASPECT);
     let { sheet, board } = flatQuads(width, height);
     const studio = isPictured && this.photographer_ ? this.options_.studio() : null;
-    const picture = studio && this.photographer_?.take(studio, height, Math.min(2, window.devicePixelRatio || 1));
+    let picture: BoardPicture | null = null;
+    if (studio && this.photographer_) {
+      try {
+        picture = boardPhoto(studio, height, this.photographer_);
+      } catch (error) {
+        console.warn('The clipboard is drawn flat', error);
+      }
+    }
     this.canvas_?.remove();
     this.canvas_ = picture ? picture.canvas : null;
     if (picture) {
       ({ sheet, board } = picture);
+      // A quick reopen can overlap the old board's exit animation.
+      if (picture.canvas.isConnected) {
+        const copy = picture.canvas.cloneNode() as HTMLCanvasElement;
+        copy.getContext('2d')?.drawImage(picture.canvas, 0, 0);
+        picture.canvas.replaceWith(copy);
+      }
       picture.canvas.setAttribute('aria-hidden', 'true');
       this.lift_.prepend(picture.canvas);
     }

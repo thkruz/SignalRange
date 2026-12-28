@@ -587,6 +587,9 @@ export class BenchView3d {
     if (at && eyeRoom && (x < eyeRoom.low[0] || x > eyeRoom.high[0]) && isInRoom(at, eyeRoom))
       return { size: Math.max(...size) * 1.4, dir: [-Math.sign(x), 0.65, 0.1], at: [x, at[1] - 0.43, at[2]] };
 
+    // Near and from above, so that all that is printed on it can be read, and to the left of the panel
+    if (at && this.ctx_.manager.device(id)?.kind === 'circuit-board') return { size: Math.max(...size) * 1.2, dir: [0.05, 0.9, 0.45], at: [at[0] + 0.027, at[1], at[2] + 0.012] };
+
     return { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] };
   }
 

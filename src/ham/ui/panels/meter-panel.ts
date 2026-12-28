@@ -24,7 +24,8 @@ import { paintedFace } from './painted-face';
 import { inService, setText, T } from './panel-util';
 import { TrxKnob } from './trx-knob';
 
-const BOARD_POINTS: [string, string][] = [
+/** The names are also printed on the board on the bench (practice-board.json of the model) */
+export const BOARD_POINTS: [string, string][] = [
   ['tp-supply+', 'SUP+'],
   ['tp-supply-', 'SUP−'],
   ['tp-f1-in', 'F1 IN'],

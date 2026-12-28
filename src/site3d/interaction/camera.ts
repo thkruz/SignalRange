@@ -21,6 +21,8 @@ const DEG = Math.PI / 180;
 /** The eye never goes below this height (meters) */
 const FLOOR = 0.07;
 const LOOK_FOV = 30;
+/** The widest lens of a close look in a small room */
+const MAX_FOV = 60;
 /** Stands and looks are framed for this picture shape; narrower windows see a wider angle instead of losing the sides */
 const FRAMED_ASPECT = 1.6;
 
@@ -37,12 +39,27 @@ const fitFov = (fov: number, aspect: number): number => (aspect >= FRAMED_ASPECT
 
 export const standPose = (from: Vec3, to: Vec3, fov: number, aspect: number): Pose => ({ from, ...facing(from, to), fov: fitFov(fov, aspect) });
 
-/** Look at a point from direction `dir`, with `size` meters of the scene in the height of the picture */
-export function lookPose(at: Vec3, dir: Vec3, size: number, aspect: number): Pose {
-  const far = size / 2 / Math.tan((LOOK_FOV * DEG) / 2) / Math.hypot(...dir);
-  const from: Vec3 = [at[0] + dir[0] * far, Math.max(FLOOR, at[1] + dir[1] * far), at[2] + dir[2] * far];
+/** Where the eye may be: two corners of a room, a little in from its walls */
+export interface EyeRoom {
+  readonly low: Vec3;
+  readonly high: Vec3;
+}
 
-  return { ...standPose(from, at, LOOK_FOV, aspect), pivot: at };
+/** From where the eye may be to the face of a wall, and a little into it for what hangs there */
+const TO_WALL = 0.15;
+export const isInRoom = (at: Vec3, { low, high }: EyeRoom): boolean => at.every((n, i) => n > low[i] - TO_WALL && n < high[i] + TO_WALL);
+
+/**
+ * Look at a point from direction `dir`, with `size` meters of the scene in the height of the picture. In a room too small
+ * to step back that far, the eye stops at the wall and the lens is wider instead. What is outside the room is looked at from outside.
+ */
+export function lookPose(at: Vec3, dir: Vec3, size: number, aspect: number, room?: EyeRoom): Pose {
+  const free = size / 2 / Math.tan((LOOK_FOV * DEG) / 2) / Math.hypot(...dir);
+  const far = room && isInRoom(at, room) ? Math.min(free, ...dir.map((d, i) => (d === 0 ? Infinity : Math.max(0, ((d > 0 ? room.high[i] : room.low[i]) - at[i]) / d)))) : free;
+  const from: Vec3 = [at[0] + dir[0] * far, Math.max(FLOOR, at[1] + dir[1] * far), at[2] + dir[2] * far];
+  const fov = far < free && far > 0 ? Math.min(MAX_FOV, (2 * Math.atan(size / 2 / (far * Math.hypot(...dir)))) / DEG) : LOOK_FOV;
+
+  return { ...standPose(from, at, fov, aspect), pivot: at };
 }
 
 /** The pose after dragging by some yaw and pitch: around the pivot, or turning the head */

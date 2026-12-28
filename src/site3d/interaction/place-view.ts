@@ -172,8 +172,8 @@ export class PlaceView {
     const look = this.here_.look === null ? undefined : this.parts_.get(this.here_.look);
     const spot = this.place_.spots.find((s) => s.id === this.here_.spot);
     if (look?.closeup) {
-      const { at, dir, size } = look.closeup;
-      this.stage_.goTo(lookPose(at ?? middle(this.stage_.parts(look.id)), dir, size, this.aspect_), instant);
+      const { at, dir, size, room } = look.closeup;
+      this.stage_.goTo(lookPose(at ?? middle(this.stage_.parts(look.id)), dir, size, this.aspect_, room), instant);
     } else if (spot) {
       this.stage_.goTo(standPose(spot.eye, spot.look, FOV, this.aspect_), instant);
     }

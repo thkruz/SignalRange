@@ -8,6 +8,7 @@ import { Events } from '@app/events/events';
 import type { HamStationConfig } from '@app/ham/ham-station-config';
 import { HamStationManager } from '@app/ham/ham-station-manager';
 import { SLOW_TEXT } from '@app/ham/hardware/engine-controls';
+import { receiverOnScreen } from '@app/ham/ui/bench3d/bench-screen';
 import { HamSdrConsoleTab } from '@app/pages/mission-control/tabs/ham-sdr-console-tab';
 import { ScenarioManager } from '@app/scenario-manager';
 import { type EngineDiagnostics, type SdrEngine, sdrEngine } from '@app/sdr/engine/engine-client';
@@ -123,6 +124,20 @@ describe('SignalBench with the simulated wideband receiver', () => {
     expect(engine.stop).toHaveBeenCalled();
     await vi.waitFor(() => expect(engine.startSimulated).toHaveBeenCalledTimes(2), { timeout: 5000 });
     expect(vi.mocked(engine.startSimulated).mock.calls[1]?.[6]).toBe('rtlsdr');
+  });
+
+  it('shows the picked receiver on the laptop screen of the bench', () => {
+    open(true);
+    const parts = [
+      { id: 'dongle', kind: 'sdr', isOn: true },
+      { id: 'sdr', kind: 'sdr', isOn: true },
+    ] as unknown as Parameters<typeof receiverOnScreen>[0];
+    for (const id of ['sdr', 'dongle', 'sdr']) {
+      const pick = document.querySelector<HTMLSelectElement>('#ham-sdr-app-device')!;
+      pick.value = id;
+      pick.dispatchEvent(new Event('change'));
+      expect(receiverOnScreen(parts)?.id).toBe(id);
+    }
   });
 
   it('saves the LNA and VGA sliders with the station', () => {

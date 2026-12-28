@@ -63,6 +63,25 @@ describe('SignalBench receiver view', () => {
     tab.dispose();
   });
 
+  it('shows the leading digit above 1 GHz, and none below', () => {
+    document.body.innerHTML = '<div id="canvas-content"></div>';
+    const { m } = harness(baseConfig());
+    const tab = new HamSdrConsoleTab(m, 'canvas-content');
+    const shown = (): string =>
+      [...q('ham-sdr-sdr-freq').querySelectorAll<HTMLElement>('.ham-sdr-digit:not([hidden]) .ham-sdr-digit-face, .ham-sdr-dot')].map((e) => e.textContent).join('');
+    const input = q<HTMLInputElement>('ham-sdr-sdr-freq-input');
+    const tune = (mhz: string): void => {
+      input.value = mhz;
+      q('ham-sdr-sdr-freq-enter').click();
+    };
+    tune('146.55');
+    expect(shown()).toBe('146.5500');
+    tune('1296');
+    expect(m.radio('sdr')?.vfoMHz).toBe(1296);
+    expect(shown()).toBe('1296.0000');
+    tab.dispose();
+  });
+
   it('labels stored transcripts as earlier recordings and passes settings to the audio port', () => {
     document.body.innerHTML = '<div id="canvas-content"></div>';
     const { m } = harness(baseConfig());

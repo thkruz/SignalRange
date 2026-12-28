@@ -27,7 +27,7 @@ import { loadSceneProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_HACKRF_LABEL } from '@app/sdr/engine/sim/simulated-hackrf';
 import { SIM_RADIO_LABEL } from '@app/sdr/engine/sim/simulated-rtlsdr';
-import { readingFromChannel, setEngineReadingSource } from '../../engine-reading';
+import { readingFromChannel, setEngineReadingSource, setProgramReceiver } from '../../engine-reading';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort, receiverName } from '../../hardware/engine-controls';
@@ -56,8 +56,8 @@ const SIM_HACKRF_RATE_HZ = 4_000_000;
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
 /** Display span presets, Hz */
 export const SDR_SPAN_PRESETS = [25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
-/** Digit places shown, in Hz: 100 MHz down to 100 Hz */
-const PLACES = [1e8, 1e7, 1e6, 1e5, 1e4, 1e3, 1e2];
+/** Digit places shown, in Hz: 1 GHz down to 100 Hz */
+const PLACES = [1e9, 1e8, 1e7, 1e6, 1e5, 1e4, 1e3, 1e2];
 
 /** One reading the learner took with "Record reading" (history mode 'recorded') */
 export interface RecordedReading {
@@ -302,6 +302,7 @@ export class SdrApp {
 
   dispose(): void {
     setLiveReadoutSource(null);
+    setProgramReceiver(null);
     if (this.opts_.simulatedRadio?.scene) setEngineReadingSource(null);
     this.offEngine_();
     this.spectrum_.dispose();
@@ -319,6 +320,7 @@ export class SdrApp {
     if (key !== this.builtFor_) {
       this.builtFor_ = key;
       this.sdrId_ = ready ? sdr : null;
+      setProgramReceiver(this.sdrId_);
       // Receiver audio listens through the receiver the program is using
       if (ready && sdr !== this.audioDevice_) {
         this.audioDevice_ = sdr;
@@ -490,8 +492,8 @@ export class SdrApp {
     // --- Frequency display: click top half of a digit to raise it, bottom half to lower it; wheel or Up/Down steps it
     const freq = h('div', { class: 'ham-sdr-freq', id: tid('ham-sdr', id, 'freq'), 'data-testid': tid('ham-sdr', id, 'freq'), role: 'group', 'aria-label': 'Frequency' });
     const digits: { place: number; el: HTMLElement }[] = [];
-    PLACES.forEach((place, i) => {
-      if (i === 3) freq.append(h('span', { class: 'ham-sdr-dot', text: '.' }));
+    PLACES.forEach((place) => {
+      if (place === 1e5) freq.append(h('span', { class: 'ham-sdr-dot', text: '.' }));
       const stepBy = (dir: 1 | -1): void => tuneTo(stepDigit(tunedHz(), place, dir));
       const half = (dir: 1 | -1): HTMLButtonElement => {
         const b = button(
@@ -516,6 +518,8 @@ export class SdrApp {
         stepBy(e.deltaY < 0 ? 1 : -1);
       });
       freq.append(cell);
+      // Below 1 GHz there is no leading digit
+      if (place === 1e9) this.syncs_.push((r) => cell.toggleAttribute('hidden', rxTunedHz(r) < place));
       digits.push({ place, el: face });
     });
     freq.append(h('span', { class: 'ham-sdr-unit', text: 'MHz' }));

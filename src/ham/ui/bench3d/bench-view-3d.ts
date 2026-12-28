@@ -684,7 +684,14 @@ export class BenchView3d {
   private actionsOf_(actions: readonly BenchAction[]): PartAction[] {
     return actions
       .filter((a) => a.id !== 'inspect')
-      .map((a) => ({ id: a.id, label: a.label, primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`, run: () => void a.run() }));
+      .map((a) => ({
+        id: a.id,
+        label: a.label,
+        // A click on a tight connector must not pull it out
+        named: a.id === 'disconnect',
+        primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`,
+        run: () => void a.run(),
+      }));
   }
 
   private device_(id: string): PickablePart {

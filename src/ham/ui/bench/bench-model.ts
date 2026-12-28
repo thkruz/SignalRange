@@ -49,6 +49,7 @@ import {
   stepPreset,
   UndoStack,
 } from './bench-wiring';
+import { clueStamp, looseKnown, tightKnown } from './connection-state';
 import { benchSheet, jobTags, type TagTarget, tagTargets } from './job-tags';
 
 /* ---------------- Types ---------------- */
@@ -421,7 +422,7 @@ export class BenchModel {
   private pendingPin_: Point | null = null;
   private readonly undo_ = new UndoStack<UndoEntry>();
   private readonly remap_ = new Map<string, string>();
-  private readonly clues_ = new Map<string, { text: string; located: string | null }>();
+  private readonly clues_ = new Map<string, { text: string; stamp: string | null }>();
   private lastClick_: { at: number; what: BenchSelection } | null = null;
   private sig_ = '';
   private version_ = -1;
@@ -600,7 +601,7 @@ export class BenchModel {
     return JSON.stringify([
       m.location,
       this.devices().map((d) => [d.id, d.powered, d.location, m.energized(d.id)]),
-      m.connections().map((c) => [c.id, c.seated, c.a, c.b, this.looseKnown(c)]),
+      m.connections().map((c) => [c.id, c.seated, c.a, c.b, this.looseKnown(c), tightKnown(m, c)]),
       this.selection_,
       this.held_,
       jobTags.version(m),
@@ -702,7 +703,7 @@ export class BenchModel {
   }
 
   looseKnown(c: Conn): boolean {
-    return !c.seated && this.ctx_.manager.events(`inspect:${c.id}`).length > 0;
+    return looseKnown(this.ctx_.manager, c);
   }
 
   /** Every connector on view: the parts' own, then the two plugs of each authored cable */
@@ -765,7 +766,7 @@ export class BenchModel {
         looseKnown: this.looseKnown(c),
         seated: this.seatedBy(c.id) !== undefined,
         actions: this.linkActions_(c),
-        state: this.looseKnown(c) ? 'loose' : 'plugged in',
+        state: this.looseKnown(c) ? 'loose' : tightKnown(m, c) ? 'plugged in and tight' : 'plugged in',
         clue: this.clueFor(c.id),
         selected: this.selection_?.kind === 'conn' && this.selection_.id === c.id,
       }));
@@ -910,27 +911,17 @@ export class BenchModel {
     return action ? action.run() : refused(`${this.name_(targetId)} has no "${actionId}" action now.`);
   }
 
-  /** What the last close look or test found, unless a fault there has been located since */
+  /** What the last close look or test found, unless the connector or a fault there has changed since */
   clueFor(id: string): string | null {
     const c = this.clues_.get(id);
 
-    return c && (c.located === null || c.located === this.located_(id)) ? c.text : null;
-  }
-
-  private located_(target: string): string {
-    const m = this.ctx_.manager;
-
-    return m
-      .faults()
-      .filter((f) => f.target === target && f.locate)
-      .map((f) => m.faultLocated(f))
-      .join(',');
+    return c && (c.stamp === null || c.stamp === clueStamp(this.ctx_.manager, id)) ? c.text : null;
   }
 
   /** An action whose answer stays with the thing as its clue */
   private look_(a: HamAction, id: string): HamActionResult {
     const r = this.ctx_.act(a);
-    if (r.ok) this.clues_.set(id, { text: r.message, located: this.located_(id) });
+    if (r.ok) this.clues_.set(id, { text: r.message, stamp: clueStamp(this.ctx_.manager, id) });
     this.changed_();
 
     return r;
@@ -1027,7 +1018,9 @@ export class BenchModel {
 
     return [
       this.act_('inspect', 'Look closely', `Inspect connection ${name}`, tid('ham-conn', c.id, 'inspect'), () => this.look_({ type: 'inspect', targetId: c.id }, c.id)),
-      this.act_('seat', 'Tighten', `Seat connection ${name}`, tid('ham-conn', c.id, 'seat'), () => this.use({ type: 'seat', connectionId: c.id })),
+      ...(tightKnown(this.ctx_.manager, c)
+        ? []
+        : [this.act_('seat', 'Tighten', `Seat connection ${name}`, tid('ham-conn', c.id, 'seat'), () => this.use({ type: 'seat', connectionId: c.id }))]),
       this.act_('disconnect', 'Unplug', `Disconnect ${name}`, tid('ham-conn', c.id, 'disconnect'), () => this.disconnect(c.id)),
       ...this.repairs_(c.id),
     ];
@@ -1081,7 +1074,7 @@ export class BenchModel {
       const r = this.ctx_.act({ type: 'worksheet.answer', id: worksheetId, values: sheet.values });
       text = r.ok && r.data?.correct === true ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`;
     }
-    this.clues_.set(deviceId, { text, located: null });
+    this.clues_.set(deviceId, { text, stamp: null });
     this.changed_();
 
     return text;

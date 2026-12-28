@@ -123,7 +123,11 @@ export function seat(core: StationCore, connectionId: string): ActionResult {
   if (!c) return refuse('There is no such connection.', 'unknown-connection');
   const away = core.reachable(c.a.deviceId) && core.reachable(c.b.deviceId);
   if (away) return away;
-  if (c.seated) return done('That connector is already fully seated.');
+  if (c.seated) {
+    core.event(`tight:${connectionId}`);
+
+    return done('That connector is already fully seated.');
+  }
   const live = core.cfg.seatRequiresPowerOff ? [c.a.deviceId, c.b.deviceId].find((id) => core.isPowered(id)) : undefined;
   if (live) {
     if (core.device(live)?.kind === 'sdr') return refuse('The receiver is powered from the laptop. Unplug its USB cable first, then tighten the plug.', 'powered');

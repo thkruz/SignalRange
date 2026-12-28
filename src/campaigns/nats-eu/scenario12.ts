@@ -245,6 +245,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An acknowledgement (ACK) proves the spacecraft received a command, not that the command did anything. The decode is what proves PLD-ON worked, and the card is only as good as the order it was filled in. Out of order, an ACK or a line on the card proves nothing. AOS is about eighteen minutes away.',
+            reviewHint: 'Ask what an acknowledgement proves and what only the decode can show.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -289,6 +290,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The AGC (automatic gain control) no-carrier warning just means the sky is empty. It isn't a fault, and it clears when the test carrier arrives, so the no-alarms option is wrong even though the warning is harmless. An acceptance number measured with an open alarm isn't an acceptance number, because the card would have to carry the alarm as a qualifier.",
+            reviewHint: 'Think about what each receiver warning means while no satellite is in view.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -401,6 +403,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "There are two keys for two directions, and both have to be Valid before either half of the test means anything. A pattern that won't decrypt looks exactly like a payload that didn't power on, and the card can't tell the two apart afterwards. So record both as Valid before AOS, and the decode can only mean one thing.",
+            reviewHint: 'Think about which direction each key protects, and which parts of the test send data up or down.',
             pointPenalty: 5,
             documentSection: 'Readiness',
             documentLine:
@@ -445,6 +448,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The uplink is low-side, so RF = IF + LO and the modem goes to 14065 - 12600 = 1465 MHz. The 1405 MHz setting is SAR-1's command IF, and 1315 MHz is the beacon IF. The receive side is high-side (IF = LO - RF), so the two sides of this rack do their arithmetic with opposite signs, and the same 60 MHz mistake is possible on both.",
+            reviewHint: 'Check whether the uplink converter adds or subtracts its LO, using the BUC figures in the question.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -485,6 +489,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Know what sits next to your signals. The CW beacon (an unmodulated tone) and the 36 MHz test pattern are both on screen. The 1290 MHz signal off the left edge is the station hearing itself through the satellite, and it'll matter more than anything else here once you start transmitting.",
+            reviewHint: 'Work out the screen edges, then place every signal in the frequency plan against them.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -615,6 +620,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The order protects the HPA from amplifying noise with no carrier to carry, and a BUC unmuted with the modem off would put noise into the HPA the same way, at a lower level. On the way down it's the mirror image: HPA off first, then mute the BUC, then take the carrier off the air.",
+            reviewHint: 'Think about what an amplifier puts out when it has gain but nothing useful at its input.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -698,6 +704,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An acknowledgement is receipt, not effect. A pattern commanded to an unpowered payload gets an ACK just the same, which is why the checkout result is only complete once the decode is on the card.',
+            reviewHint: 'Separate what an acknowledgement shows from what still has to be seen on the downlink.',
             pointPenalty: 5,
             documentSection: 'Command',
             documentLine:
@@ -816,6 +823,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The station is hearing itself through the satellite: your carrier comes back co-polar, inside the receive band, some 50 dB above the pattern, and the video goes down with the AGC. Nothing on the receive chain is broken. It's doing exactly what an AGC does with a strong in-band signal. Take the strong signal away and the number comes back.",
+            reviewHint: 'Think about where your own uplink goes after the satellite, and how the AGC reacts to a strong signal.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -873,6 +881,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The margin alone says the link worked today, not that the payload performs as designed. A measurement that matches the model is what lets Rotterdam and the customer predict every pass after this one. A measurement with no prediction beside it's a good day, not an acceptance.",
+            reviewHint: "Think about what lets Rotterdam trust the predictions for later passes, not only today's link.",
             pointPenalty: 5,
             documentSection: 'Payload',
             documentLine:
@@ -954,6 +963,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Acceptance is a statement about what was tested, and no more. Low-elevation passes and Shetland are unproven, and so is PLD-SAFE, the command that puts the payload in safe mode. Writing down what wasn't tested is what makes the card usable when the first low pass comes in under budget. Decoding with the uplink secured is the procedure, not a risk.",
+            reviewHint: 'Claim only what was tested, then list the conditions, sites and commands this pass did not cover.',
             pointPenalty: 5,
             documentSection: 'Verdict',
             documentLine:
@@ -990,6 +1000,7 @@ export const natsEuScenario12Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The tested performance is now the contract number. Erik can task from the next pass, and the first time a pass comes in under that number, the card is what turns a complaint into a ticket with a number on it.',
+            reviewHint: 'Think about what the signed card measured and what happens if a later pass does worse.',
             pointPenalty: 5,
           },
           mustMaintain: false,

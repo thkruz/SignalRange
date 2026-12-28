@@ -219,6 +219,17 @@ export class MissionControlPage extends BasePage {
       await prefixTab.first().evaluate((el) => (el as HTMLElement).click());
     }
     await simAdvance(this.page, 100);
+    // The crypto and key readings are under the spectrum and only count while on screen: scroll as a player does, once
+    // the tab has its final height
+    if (tabId === 'rx-analysis') {
+      const card = this.page.locator('.metric-group', { has: this.page.locator('#rx-payload-dec-mode') });
+      if ((await card.count()) > 0) {
+        await this.page.waitForTimeout(300);
+        await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await expect(card.locator('#rx-payload-dec-mode')).toBeInViewport();
+        await expect(card.locator('#rx-payload-dec-key-status')).toBeInViewport();
+      }
+    }
   }
 
   /**

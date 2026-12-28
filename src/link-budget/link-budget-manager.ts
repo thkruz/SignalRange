@@ -124,6 +124,10 @@ export class LinkBudgetManager {
   };
   /** The engine's clear-sky C/N for the link, used when no expectedCNRDb is authored */
   private enginePrediction_: (() => number | null) | null = null;
+  /** Worksheet entries as typed, by field id: the page is rebuilt on every reload and station change */
+  private fields_: Record<string, string> = {};
+  /** Counts restores, so an open worksheet knows to show the restored entries */
+  private restores_ = 0;
 
   private constructor() {
     this.config_ = (ScenarioManager.getInstance().settings.linkBudget as LinkBudgetConfig | undefined) ?? null;
@@ -261,19 +265,41 @@ export class LinkBudgetManager {
     return result.compositeCNRDb;
   }
 
-  /**
-   * Checkpoint snapshot. Only the operator-committed margin: the computed C/N
-   * values are re-derived from the live chain every tick, so they are not saved.
-   */
+  get fields(): Readonly<Record<string, string>> {
+    return this.fields_;
+  }
+
+  get restores(): number {
+    return this.restores_;
+  }
+
+  setField(id: string, value: string): void {
+    this.fields_[id] = value;
+  }
+
+  /** Checkpoint snapshot: the operator's entries, the last results and the committed margin */
   getCheckpointState(): LinkBudgetSnapshot {
-    return { appliedMarginDb: this.state_.appliedMarginDb };
+    const { appliedMarginDb, computedCNRDb, computedDownlinkCNRDb, computedUplinkCNRDb, computedCompositeCNRDb } = this.state_;
+
+    return {
+      appliedMarginDb,
+      fields: { ...this.fields_ },
+      computed: { total: computedCNRDb, downlink: computedDownlinkCNRDb, uplink: computedUplinkCNRDb, composite: computedCompositeCNRDb },
+    };
   }
 
   restoreCheckpointState(snapshot: LinkBudgetSnapshot | undefined): void {
     if (!snapshot) {
       return;
     }
-    this.state_.appliedMarginDb = typeof snapshot.appliedMarginDb === 'number' && Number.isFinite(snapshot.appliedMarginDb) ? snapshot.appliedMarginDb : null;
+    const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    this.state_.appliedMarginDb = finite(snapshot.appliedMarginDb);
+    this.state_.computedCNRDb = finite(snapshot.computed?.total);
+    this.state_.computedDownlinkCNRDb = finite(snapshot.computed?.downlink);
+    this.state_.computedUplinkCNRDb = finite(snapshot.computed?.uplink);
+    this.state_.computedCompositeCNRDb = finite(snapshot.computed?.composite);
+    this.fields_ = Object.fromEntries(Object.entries(snapshot.fields ?? {}).filter(([, value]) => typeof value === 'string'));
+    this.restores_ += 1;
   }
 
   /**

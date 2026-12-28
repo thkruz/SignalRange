@@ -32,6 +32,8 @@ export interface ScenarioQuizItem {
   options: string[];
   correctIndex: number;
   explanation: string;
+  /** Shown after a wrong answer */
+  reviewHint: string;
   figure: string | null;
 }
 
@@ -109,6 +111,7 @@ export function buildQuizCondition(localId: string, opts: BuildQuizOptions = {})
     options: [...item.options],
     correctIndex: item.correctIndex,
     explanation: item.explanation,
+    reviewHint: opts.reviewHint ?? item.reviewHint,
     preserveOptionOrder: official ? true : !opts.shuffleApplied,
     character: opts.character ?? Character.RILEY_BROOKS,
     quizSource: official
@@ -119,7 +122,6 @@ export function buildQuizCondition(localId: string, opts: BuildQuizOptions = {})
   if (opts.documentLine !== undefined) params.documentLine = opts.documentLine;
   if (opts.documentSection !== undefined) params.documentSection = opts.documentSection;
   if (opts.wrongAnswerFeedback) params.wrongAnswerFeedback = opts.wrongAnswerFeedback;
-  if (opts.reviewHint) params.reviewHint = opts.reviewHint;
   if (item.figure) Object.assign(params, figureParams(item.figure));
 
   return {

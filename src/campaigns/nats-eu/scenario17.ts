@@ -293,6 +293,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "If you act before you flag, someone has to reconstruct what happened from memory later. The flag and the time you saw it are the start of the incident record, and the action is what that record justifies. SAR-1 is twenty minutes away, so there's time to do this properly.",
+            reviewHint: "Think about what Priya's rule protects for whoever has to reconstruct the night later.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -333,6 +334,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The AGC, the automatic gain control, shows a no-carrier warning because the sky is empty. That's a normal state, not a fault. The failed logins are in the audit log rather than on the alarm board, because the board watches hardware and the log watches people. You'll read both tonight.",
+            reviewHint: 'Separate what the receiver shows on an empty sky from what the security log records.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -442,6 +444,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A spray means a few attempts per account, many accounts, one source, and stopping just under the lockout. It's designed to look like three unrelated warnings, and the logger did record it as three entries. Seeing them as one pattern is the finding.",
+            reviewHint: 'Read the three entries together: compare the source, the accounts, the timing and the count.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -481,6 +484,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The order protects the record: the entry is seen and flagged first, with the time, and only then disabled with a reason attached. Disable it with no flag behind it, and nobody can explain the change at 09:00. Nobody is leaving a door open on purpose.',
+            reviewHint: 'Think about how the record reads to the next shift if the account changes before anyone notes why.',
             pointPenalty: 5,
             documentSection: 'Indicators',
             documentLine:
@@ -620,6 +624,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Doppler comes from a moving source, and everything from SAR-1 shifts together. A carrier that sits still on a pass with plenty of Doppler isn't coming from SAR-1. If it's still on the air after LOS, it isn't coming from any satellite, which puts it on the ground.",
+            reviewHint: 'Compare how signals from the satellite behave during the pass with what this carrier does.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -742,6 +747,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An incident record holds what was seen, with times. Two things happened in one night, and whether they're related is a conclusion someone can reach later from this record. A record that already contains the conclusion is no use for reaching it.",
+            reviewHint: 'Think about what belongs in a record of observations and what would be a conclusion made too early.',
             pointPenalty: 5,
             documentSection: 'Incident',
             documentLine:
@@ -785,6 +791,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A schedule lists where an antenna will point, when, and on what frequency, and a frequency plan says what to transmit on to be in band. The carrier at {{at:event:gw-ku-carrier:start|02:25}} was already in band. Whoever exported the configuration at {{at:obj:flag-the-config-export:start+25s|02:26}} could be in band on every pass from now on, which makes the export a map of the station.',
+            reviewHint: 'List what the export covers and think about how someone outside could use each item.',
             pointPenalty: 5,
             documentSection: 'Indicators',
             documentLine:
@@ -828,6 +835,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Disabling the account doesn't undo the export, but it ends the access. A door somebody has used is still a door. Because you flagged and timed it first, the disable also has a reason attached that'll make sense at 09:00 to someone who wasn't here.",
+            reviewHint: 'Separate what has already happened from what the account could still be used for.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -926,6 +934,7 @@ export const natsEuScenario17Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The spray tried an account that shouldn't have existed, and the export was made with it. Nothing at this console could have prevented the carrier or the spray, but the account could have been closed in January. That makes it the line that changes something.",
+            reviewHint: 'Ask which weakness made tonight possible and which routine change would stop it happening again.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

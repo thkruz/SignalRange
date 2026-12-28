@@ -240,6 +240,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A spoofer doesn't take satellites away. It gives you satellites that agree with each other and lie together, so the receiver has no way to know. The only thing on the panel that moves is the offset between what GNSS says the time is and what the reference has been keeping, and the GPSDO steers toward the lie because that's its job. It's twenty-two minutes to AOS.",
+            reviewHint: "Reread the brief's part on spoofing, and think about which readings a convincing fake signal keeps normal.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -280,6 +281,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's an empty sky, not a fault. The reference is locked and disciplined, the LNB is running from it, and the AGC no-carrier warning clears at AOS. The board will look exactly like this once the reference is being lied to, and that's the problem.",
+            reviewHint: 'Check each Dashboard warning and ask if an empty sky before the pass would explain it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -332,6 +334,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "It reads zero, and it should stay zero. UTC accuracy is how well the receiver thinks it knows the time, while delta-T shows whether the receiver and the oscillator agree about it. When the two disagree and the receiver still says it's sure, one of them is being lied to.",
+            reviewHint: 'Read the delta-T line itself on the GPS Timing tab, not the accuracy figure near it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -426,6 +429,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Nothing on the constellation panel changes. That's the signature: the receiver is tracking a full, consistent set of satellites, and every one of them is telling it the same wrong time. A GPSDO can't detect a lie when it has no second opinion.",
+            reviewHint: 'Look at the GNSS Constellation panel on the GPS Timing tab while the offset moves.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -465,6 +469,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Two receivers sit under the same satellites, and only one of them is being walked, so the satellites are fine. Something within radio range of Galway is louder than the satellites are and is broadcasting a different time. That's the whole diagnosis, and it took one tab.",
+            reviewHint: "Select SH-02, read its delta-T on the GPS Timing tab, and compare it with Galway's.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -506,6 +511,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The offset is hundreds of microseconds or more, and the clock shows only whole seconds. The unit believes what it hears, so its front panel cannot warn you. The delta-T and the second station did.',
+            reviewHint: 'Read each lamp and the clock on GPSDO A in Rack 1, and ask what the unit itself can know.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -623,6 +629,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Holdover doesn't know the truth either, it just stops listening to the lie. The offset on the panel now is what the reference will carry until a GNSS you trust re-disciplines it, and every frame timestamp from here carries that offset. Write the figure down, because Rotterdam corrects by it later.",
+            reviewHint: 'Think about what holdover does to the reference, and what it has no way to know.',
             pointPenalty: 5,
             documentSection: 'Reference',
             documentLine:
@@ -707,6 +714,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Frequency stability and time truth are different things. The LNB LO, the modem symbol clock and the tracker all want a reference that doesn't move, and none of them care what o'clock it is. What does care is the timestamp on every frame going to Rotterdam, which is why the frozen offset goes in the record.",
+            reviewHint: 'Think about what the modem actually uses the reference for while it decodes.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -747,6 +755,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The report covers what was seen, where, when and at what rate, what the other station saw, what was done and what it cost. GPS isn't down, because one station is being lied to, and a report that says so keeps Shetland from going to holdover for nothing. An event in progress is reported while it's in progress.",
+            reviewHint: 'Think about what Rotterdam can act on now: what was seen, when, where and what was done.',
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
@@ -877,6 +886,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The only thing that ever moved was the offset, so the only proof of an all-clear is the offset holding still while the receiver is listening. The satellite count was full throughout, so it proves nothing, and the clock tells you nothing about who's on the air.",
+            reviewHint: 'Think about which reading moved during the spoof, and what it does now with GNSS selected.',
             pointPenalty: 5,
             documentSection: 'Reference',
             documentLine:
@@ -953,6 +963,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "It's the same modem, the same C/N and the same decode. The only thing the spoof touched was the time written on each frame, and that's recoverable only because you wrote down the offset when you took the switch down.",
+            reviewHint: 'Compare when each pass was recorded: what was the reference doing for SAR-1 and for SAR-2?',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -986,6 +997,7 @@ export const natsEuScenario20Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Downlink, uplink and now time were three different inputs to the same station. Each one looked healthy on the panel that was supposed to catch it. What caught them was a reading that shouldn't have been moving, plus a second opinion. Put the reading on the sweep and keep the second opinion close.",
+            reviewHint: 'Think about which reading gave the spoof away, and what confirmed that it was local.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

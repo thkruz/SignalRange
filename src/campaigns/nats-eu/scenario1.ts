@@ -156,6 +156,7 @@ export const natsEuScenario1Data: ScenarioData = {
             options: ["Yes, I've read the brief. Starting the pre-pass sweep."],
             correctIndex: 0,
             explanation: 'The shift clock started at 13:48, which leaves fifteen minutes before the first pass starts. Use that time to make the station ready.',
+            reviewHint: "Open the shift brief, read the timing and the station's state, then confirm.",
             pointPenalty: 0,
           },
           mustMaintain: false,
@@ -198,8 +199,15 @@ export const natsEuScenario1Data: ScenarioData = {
               'LNB reference unlocked, a hardware fault with the receive chain down',
             ],
             correctIndex: 0,
+            wrongAnswerFeedback: [
+              '',
+              "There's no fault, but the board isn't clear. It still shows one warning. Read what it says about the receiver.",
+              'The GPSDO has its GPS lock, so it is not in holdover. Read the one warning on the board again.',
+              'The LNB reference is locked and the receive chain is up. Read the one warning on the board again.',
+            ],
             explanation:
-              "The one line on the board isn't a fault. The receive AGC (automatic gain control) is leveling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
+              "The one warning on the board isn't a fault. The receive AGC (automatic gain control) is leveling noise because the tracker is stowed, so there's no carrier in the beam, and the line clears when the beacon arrives. The acceptance crew left the hardware healthy, but they didn't leave a station configured for this pass.",
+            reviewHint: 'Open the GW-01 dashboard and read each alarm line, then ask whether it reports a broken part.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -260,7 +268,8 @@ export const natsEuScenario1Data: ScenarioData = {
             options: ['1414 MHz', '24786 MHz', '11686 MHz', '1370 MHz'],
             correctIndex: 0,
             explanation:
-              "This is a high-side LO, so IF = LO - RF, which gives 13100 - 11686 = 1414 MHz. Vermont was low-side, where IF = RF - LO, so it's the same arithmetic with the opposite sign. The 24786 MHz option adds the two frequencies instead of subtracting them. You'll see the main consequence in about ten minutes: the spectrum is inverted, so Doppler walks the wrong way on the analyzer.",
+              "This is a high-side LO, so IF = LO - RF, which gives 13100 - 11686 = 1414 MHz. Vermont's receiver was high-side too, so the arithmetic is the one you know, with new numbers. The 24786 MHz option adds the two frequencies instead of subtracting them. You'll see the main consequence in about ten minutes: the spectrum is inverted, so Doppler walks the wrong way on the analyzer. Vermont's satellites hardly moved, so you never saw it there.",
+            reviewHint: 'Check which side of the carrier the LNB LO sits on, then redo the subtraction.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -345,6 +354,7 @@ export const natsEuScenario1Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "At 11.7 GHz the satellite's speed toward and away from you shifts the beacon by about plus or minus 270 kHz, which is roughly 550 kHz end to end. A 200 kHz span would lose the line within a minute, while 2 MHz keeps the whole walk on screen. Watch it slide through the center at culmination.",
+            reviewHint: 'Think about how far Doppler moves the beacon over the whole pass, and compare that with the span.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -358,7 +368,7 @@ export const natsEuScenario1Data: ScenarioData = {
       nice: ['K1032', 'S0421'],
       title: 'Review the Contact Schedule',
       description:
-        'Open the Pass Schedule tab and read the AOS (acquisition of signal) time and the rise azimuth for MERIDIAN-SAR-1. The tab uses the 5 degree mask, not the geometric horizon.',
+        'Open the Pass Schedule tab and find MERIDIAN-SAR-1. AOS (acquisition of signal) is when the signal first appears at the horizon. The Above 5° columns show when and where the satellite clears the 5 degree mask, which is what the pass plan uses. Read those.',
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['analyzer-on-beacon'],
       timeLimitSeconds: 2 * 60,
@@ -379,7 +389,8 @@ export const natsEuScenario1Data: ScenarioData = {
             options: ['14:03, azimuth 000', '14:07, azimuth 294', '14:10, azimuth 224', '14:18, azimuth 130'],
             correctIndex: 0,
             explanation:
-              "SAR-1 rises due north at 14:03, culminates at 28 degrees in the west-north-west at 14:06:45, and sets south-west at 14:10. That's about seven minutes above the mask. The 14:18 entry on azimuth 130 is SAR-2, which is the next pass rather than this one.",
+              "SAR-1 clears the mask due north at 14:03, a minute after its signal appears at the horizon. It culminates at 28 degrees in the west-north-west at 14:06:45, and drops below the mask in the south-west at 14:10. That's about seven minutes above the mask. The 14:18 time at azimuth 130 is SAR-2, which is the next pass rather than this one.",
+            reviewHint: 'Open the Pass Schedule tab and read the Above 5° columns for SAR-1, not the signal times.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -484,8 +495,14 @@ export const natsEuScenario1Data: ScenarioData = {
       conditions: [
         {
           type: 'receiver-snr-threshold',
-          description: 'C/N >= 9 dB at Culmination',
+          description: 'C/N >= 9 dB',
           params: { modemNumber: 1, signalId: 'MERIDIAN-SAR-1-VIDEO', minCNRatio: 9, requiresObservation: true, observationTab: 'rx-analysis' },
+          mustMaintain: false,
+        },
+        {
+          type: 'satellite-pass-phase',
+          description: 'SAR-1 Past Culmination',
+          params: { noradId: 61701, phase: 'past-culmination' },
           mustMaintain: false,
         },
         {
@@ -504,6 +521,7 @@ export const natsEuScenario1Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "On this high-side LO, IF = LO - RF, so the positive Doppler on approach makes the RF higher and the IF lower. After culmination the satellite is moving away, the sign flips, and the beacon crosses to the other side of 1389 MHz. On a low-side plan it walks the other way. C/N peaks at culmination because that's when the satellite is closest; the high elevation comes with it, but it's the shorter range that buys the extra decibels.",
+            reviewHint: 'Think about how a high-side LO turns a rise in RF into a change at IF.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -560,6 +578,7 @@ export const natsEuScenario1Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "With the LO at 13100 MHz, the imagery is 13100 - 11730 = 1370 MHz and the beacon is 13100 - 11703 = 1397 MHz. It's a different satellite with a different carrier, but the arithmetic is the same. The 14:18 window opens about eight minutes after SAR-1 sets, while 15:50 is the pass after that.",
+            reviewHint: 'Subtract each SAR-2 frequency from the LNB LO, then check the Pass Schedule for the next window.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -663,6 +682,7 @@ export const natsEuScenario1Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The log needs the peak C/N and the elevation where it happened, because that's a number the next shift can compare against. The predicted peak was 11 dB, and anything more than 3 dB under that goes to Rotterdam as a flag. This contact matched the prediction, so the site is accepted.",
+            reviewHint: 'Think about which numbers the next shift needs to compare this contact with a later one.',
             pointPenalty: 5,
             documentSection: 'Contacts',
             documentLine:
@@ -703,7 +723,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'downconversion-plan': {
         text: `
         <p>
-          That's the arithmetic. This LNB uses a high-side LO, which means its oscillator sits above the signal frequency, so IF is LO minus RF and the whole spectrum comes out upside down compared with Vermont. Keep that in mind, because in about ten minutes the beacon is going to drift the opposite way from what you'd expect. Now tune the receiver to the imagery carrier.
+          That's the arithmetic. This LNB uses a high-side LO, which means its oscillator sits above the signal frequency, so IF is LO minus RF and the whole spectrum comes out upside down. Vermont was the same, but those satellites hardly moved, so it never showed. Keep that in mind, because in about ten minutes the beacon is going to drift the opposite way from what you'd expect. Now tune the receiver to the imagery carrier.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,
@@ -813,7 +833,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'log-first-light': {
         text: `
         <p>
-          That's the peak C/N and its elevation on record, so the next shift has a number it can hold you to. The next pass is in about ninety minutes and it's a graze, one that barely clears the horizon, so enjoy the quiet while you've got it.
+          That's the peak C/N and its elevation on record, so the next shift has a number it can hold you to. The next pass is SAR-2 again in about eighty minutes, up to twenty-three degrees, so enjoy the quiet while you've got it.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

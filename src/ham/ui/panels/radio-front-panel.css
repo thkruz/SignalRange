@@ -175,6 +175,7 @@
 .trx-key[aria-pressed='true'] { color: #1b1408; background: linear-gradient(#f2c66d, #c99634); box-shadow: 0 3px 0 #6a4b12, 0 0 12px #f2c66d66, inset 0 1px 0 #fff6; }
 .trx-key[data-value]::after { content: attr(data-value); display: block; margin-top: -3px; font-size: 0.68rem; opacity: 0.85; }
 .trx-key[data-value='simplex']::after { content: 'SIMP'; }
+.trx-key[data-value='channel']::after { content: 'CH'; }
 .trx-key[data-value='plus']::after { content: '+'; }
 .trx-key[data-value='minus']::after { content: '−'; }
 .trx-key[data-testid$='-txpower']::after { content: attr(data-value) ' W'; }

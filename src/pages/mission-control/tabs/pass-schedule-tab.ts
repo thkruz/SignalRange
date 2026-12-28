@@ -6,12 +6,13 @@ import { EventBus } from '@app/events/event-bus';
 import { Events, SimulatedTimeTickData } from '@app/events/events';
 import { SelectedStation } from '@app/pages/mission-control/selected-station';
 import { ScenarioManager } from '@app/scenario-manager';
-import { PassPlannerService, SatellitePass, scenarioMinElevation } from '@app/services/pass-planner-service';
+import { type MaskWindow, PassPlannerService, SatellitePass, scenarioMinElevation } from '@app/services/pass-planner-service';
 import { predictSatellitePasses } from '@app/services/pass-prediction';
 import { laneOrbitalSatellites } from '@app/simulation/sim-queries';
 import { getSimulatedNowMs } from '@app/simulation/sim-time';
 import { SimulationManager } from '@app/simulation/simulation-manager';
 import { SpaceEventManager } from '@app/space-events/space-event-manager';
+import type { Degrees } from 'ootk';
 import './pass-schedule-tab.css';
 
 /**
@@ -23,6 +24,8 @@ import './pass-schedule-tab.css';
  * satellites, so legacy campaigns never see it.
  */
 export class PassScheduleTab extends BaseElement {
+  private readonly maskWindows_ = new WeakMap<SatellitePass, MaskWindow | null>();
+
   /** Recompute the schedule at most this often (simulated ms) */
   private static readonly RECOMPUTE_INTERVAL_MS = 60_000;
 
@@ -96,6 +99,7 @@ export class PassScheduleTab extends BaseElement {
                       <th>SATELLITE</th>
                       <th>AOS</th>
                       <th>LOS</th>
+                      ${this.mask_ > 0 ? html`<th>ABOVE ${this.mask_}&deg;</th><th>AZ AT ${this.mask_}&deg;</th>` : ''}
                       <th>DURATION</th>
                       <th>MAX EL</th>
                       <th>MAX EL AT</th>
@@ -293,14 +297,14 @@ export class PassScheduleTab extends BaseElement {
     }
 
     if (this.satellites_.length === 0) {
-      tbody.innerHTML = html`<tr><td colspan="8" class="text-muted">No orbital satellites in this scenario.</td></tr>`;
+      tbody.innerHTML = html`<tr><td colspan="${this.mask_ > 0 ? 10 : 8}" class="text-muted">No orbital satellites in this scenario.</td></tr>`;
       return;
     }
 
     const upcoming = this.passes_.filter((pass) => pass.losMs > nowMs);
 
     if (upcoming.length === 0) {
-      tbody.innerHTML = html`<tr><td colspan="8" class="text-muted">No contacts predicted in the planning horizon.</td></tr>`;
+      tbody.innerHTML = html`<tr><td colspan="${this.mask_ > 0 ? 10 : 8}" class="text-muted">No contacts predicted in the planning horizon.</td></tr>`;
       return;
     }
 
@@ -320,11 +324,14 @@ export class PassScheduleTab extends BaseElement {
       statusClass = 'pass-status-upcoming';
     }
 
+    const above = this.maskWindow_(pass);
+
     return html`
       <tr class="${isActive ? 'pass-row-active' : ''}">
         <td class="fw-bold">${pass.satelliteName}</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.aosMs)}</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.losMs)}</td>
+        ${this.mask_ > 0 ? this.maskCells_(above) : ''}
         <td class="font-monospace">${PassScheduleTab.formatCountdown_(pass.durationS * 1000)}</td>
         <td class="font-monospace">${pass.maxEl.toFixed(1)}&deg;</td>
         <td class="font-monospace">${PassScheduleTab.formatTime_(pass.maxElMs)}</td>
@@ -332,6 +339,33 @@ export class PassScheduleTab extends BaseElement {
         <td><span class="${statusClass} font-monospace">${status}</span></td>
       </tr>
     `;
+  }
+
+  /** The mask the plan and the command window use; 0 where a mission sets none */
+  private get mask_(): Degrees {
+    return this.isBackyard_ ? (0 as Degrees) : scenarioMinElevation(ScenarioManager.getInstance().settings);
+  }
+
+  private maskCells_(above: MaskWindow | null): string {
+    if (!above) return html`<td class="font-monospace">--</td><td class="font-monospace">--</td>`;
+
+    return html`
+      <td class="font-monospace pass-above-mask">${PassScheduleTab.formatTime_(above.upMs)} &ndash; ${PassScheduleTab.formatTime_(above.downMs)}</td>
+      <td class="font-monospace">${PassPlannerService.formatAzimuth(above.upAz)}&deg;</td>
+    `;
+  }
+
+  /** Worked out once per prediction: the rows are drawn again every second */
+  private maskWindow_(pass: SatellitePass): MaskWindow | null {
+    const known = this.maskWindows_.get(pass);
+    if (known !== undefined) return known;
+
+    const satellite = this.satellites_.find((sat) => sat.noradId === pass.noradId);
+    const { observer } = this.station_;
+    const found = satellite && this.mask_ > 0 ? this.passPlanner_.maskWindow(satellite, pass, this.mask_, observer) : null;
+    this.maskWindows_.set(pass, found);
+
+    return found;
   }
 
   /** Epoch of the element set the station predicts from, for the status line. */

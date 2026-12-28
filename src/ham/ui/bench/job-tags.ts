@@ -1,13 +1,13 @@
 /**
  * @file job-tags - Job tags the learner puts on bench parts
  * @description The match worksheets ("match each part to its job") are answered on the bench: click a
- * part, pick its job in the Close-up. This store holds the picks per station manager and per worksheet
- * field; the Notebook worksheet reads them on submit, grading stays in the manager. Parts that do not
+ * part, pick its job in the Close-up. This store holds the picks per worksheet field, in the saved state of
+ * the station manager; the Notebook worksheet reads them on submit, grading stays in the manager. Parts that do not
  * correspond to a bench device (symbols, sites, services) stay as dropdowns in the worksheet.
  * Test id for a tag button: ham-tag-<worksheetId>-<fieldId>-<part slug>-<option index>.
  */
 
-import type { Worksheet, WorksheetField } from '../../ham-station-config';
+import type { Worksheet, WorksheetField, WorksheetValues } from '../../ham-station-config';
 import { tid } from '../ui-kit';
 
 export interface TagDevice {
@@ -21,7 +21,17 @@ export interface TagDevice {
 export interface TagHost {
   config: { worksheets: Worksheet[] };
   devices(): readonly TagDevice[];
-  worksheet(id: string): { correct?: boolean } | undefined;
+  worksheet(id: string): { correct?: boolean; values?: WorksheetValues } | undefined;
+}
+
+/** A host that saves the tags itself; for any other the store keeps them */
+type TagKeeper = { jobTagRecord?: () => Record<string, string> };
+
+/** The job a part has on the sheet as it was accepted */
+export function acceptedJob(host: Pick<TagHost, 'worksheet'>, ws: string, field: string, part: string): string | undefined {
+  const value = host.worksheet(ws)?.values?.[field];
+
+  return typeof value === 'object' ? value[part] : undefined;
 }
 
 export interface TagTarget {
@@ -118,7 +128,9 @@ export function benchSheet(host: TagHost, ws: Worksheet): { values: Record<strin
 type Listener = () => void;
 
 export class JobTagStore {
-  private readonly tags_ = new WeakMap<object, Map<string, string>>();
+  private readonly tags_ = new WeakMap<object, Record<string, string>>();
+  /** The record that the version was counted for: a restored station has another one */
+  private readonly seen_ = new WeakMap<object, Record<string, string>>();
   private readonly versions_ = new WeakMap<object, number>();
   private readonly listeners_ = new Set<Listener>();
 
@@ -127,31 +139,46 @@ export class JobTagStore {
   }
 
   get(host: object, ws: string, field: string, part: string): string | undefined {
-    return this.tags_.get(host)?.get(JobTagStore.key_(ws, field, part));
+    return this.record_(host)[JobTagStore.key_(ws, field, part)];
+  }
+
+  private record_(host: object): Record<string, string> {
+    const saved = (host as TagKeeper).jobTagRecord?.();
+    if (saved) return saved;
+    let own = this.tags_.get(host);
+    if (!own) this.tags_.set(host, (own = {}));
+
+    return own;
   }
 
   /** Tag a part; picking the job it already has clears it */
   set(host: object, ws: string, field: string, part: string, job: string | null): void {
-    let m = this.tags_.get(host);
-    if (!m) {
-      m = new Map();
-      this.tags_.set(host, m);
-    }
+    const next = this.version(host) + 1;
+    const tags = this.record_(host);
     const k = JobTagStore.key_(ws, field, part);
-    if (job === null || m.get(k) === job) m.delete(k);
-    else m.set(k, job);
-    this.versions_.set(host, this.version(host) + 1);
+    if (job === null || tags[k] === job) delete tags[k];
+    else tags[k] = job;
+    this.versions_.set(host, next);
     for (const l of [...this.listeners_]) l();
   }
 
   reset(host: object): void {
-    this.tags_.delete(host);
-    this.versions_.set(host, this.version(host) + 1);
+    const next = this.version(host) + 1;
+    const tags = this.record_(host);
+    for (const k of Object.keys(tags)) delete tags[k];
+    this.versions_.set(host, next);
     for (const l of [...this.listeners_]) l();
   }
 
   /** Changes whenever a tag does; fold it into render signatures */
   version(host: object): number {
+    const tags = this.record_(host);
+    const seen = this.seen_.get(host);
+    if (seen !== tags) {
+      this.seen_.set(host, tags);
+      if (seen || Object.keys(tags).length > 0) this.versions_.set(host, (this.versions_.get(host) ?? 0) + 1);
+    }
+
     return this.versions_.get(host) ?? 0;
   }
 
@@ -166,7 +193,7 @@ export class JobTagStore {
     const jobs: string[] = [];
     for (const t of tagTargets(host)) {
       if (t.deviceId !== deviceId) continue;
-      const job = this.get(host, t.worksheetId, t.fieldId, t.part);
+      const job = this.get(host, t.worksheetId, t.fieldId, t.part) ?? acceptedJob(host, t.worksheetId, t.fieldId, t.part);
       if (job) jobs.push(job);
     }
     if (jobs.length === 0) return null;

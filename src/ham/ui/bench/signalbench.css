@@ -96,6 +96,7 @@
 .ham-console .sdr-topbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 20px; background: var(--bar); border-bottom: 1px solid var(--line); }
 .ham-console .ham-sdr-freq { flex: none; display: inline-flex; align-items: baseline; font: 700 60px/0.86 var(--num); font-variant-numeric: tabular-nums; color: #fff; }
 .ham-console .ham-sdr-digit { position: relative; display: inline-block; width: 0.47em; line-height: 0.9; text-align: center; cursor: ns-resize; }
+.ham-console .ham-sdr-digit[hidden] { display: none; }
 .ham-console .ham-sdr-digit:hover { background: var(--orange); }
 .ham-console .ham-sdr-digit:focus-within { outline: 2px solid #fff; }
 .ham-console .ham-sdr-digit-half { position: absolute; left: 0; width: 100%; height: 50%; padding: 0; background: transparent; border: 0; cursor: pointer; }
@@ -160,6 +161,10 @@
 .ham-console .sdr-describe { color: var(--text-2); }
 .ham-console .sdr-earlier-note { margin-bottom: 8px; font-size: 13px; color: var(--text-2); }
 .ham-console .ham-sdr-heard { font-size: 13px; }
+.ham-console .ham-sdr-readings { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.ham-console .ham-sdr-readings[hidden] { display: none; }
+.ham-console .ham-sdr-readings strong { display: block; }
+.ham-console .ham-sdr-readings span { color: var(--text-2); }
 .ham-console .ham-sdr-heard :is(.small, .text-secondary) { font-size: 13px; color: var(--text-2) !important; }
 .ham-console .ham-rx-earlier { padding: 1px 6px; font: 12px/1.4 var(--font); color: var(--text); background: var(--control); border: 0; border-radius: 2px; }
 
@@ -170,6 +175,14 @@
 .ham-console .ham-sdr-slider { display: grid; gap: 4px; margin: 0; }
 .ham-console .ham-sdr-slider-head { display: flex; justify-content: space-between; }
 .ham-console .ham-sdr-slider-val { font-size: 13px; white-space: nowrap; }
+
+/* Overload: beside the RF gain slider and on the spectrum. Its place at the slider is kept, so nothing moves */
+.ham-console .sdr-overload { display: flex; align-items: center; gap: 6px; visibility: hidden; font: 600 13px/18px var(--font); color: var(--warn); pointer-events: none; }
+.ham-console .sdr-overload.is-on { visibility: visible; }
+.ham-console .sdr-overload-sign { flex: none; display: flex; }
+.ham-console .sdr-overload-gain { min-height: 18px; }
+.ham-console .sdr-main { position: relative; }
+.ham-console .sdr-overload-spectrum { position: absolute; z-index: 2; top: 28px; right: 12px; padding: 5px 10px; background: var(--panel-2); border: 1px solid var(--warn); border-radius: var(--radius); }
 .ham-console .sdr-display-controls { display: grid; gap: 10px; }
 .ham-console .sdr-btn-row { display: flex; gap: 4px; }
 .ham-console .sdr-btn-row .sdr-presets { flex: 1; min-width: 0; }

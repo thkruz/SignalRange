@@ -22,7 +22,7 @@ test('HPA limiting, high power trip and guarded reset', async ({ page }) => {
   await missionControl.openMissionBrief();
   await missionControl.closeMissionBrief();
   await waitForQuizToAppear(page);
-  await answerQuizByText(page, 'Read both boards before fixing either, because the order depends on the whole picture');
+  await answerQuizByText(page, 'Read both fault summaries in the brief before fixing either, because the order depends on the whole picture');
   await dismissDialogIfPresent(page);
 
   await missionControl.selectGroundStation('ME-02');

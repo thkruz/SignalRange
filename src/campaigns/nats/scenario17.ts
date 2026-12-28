@@ -223,7 +223,7 @@ export const scenario17Data: ScenarioData = {
             reviewHint: 'Consider how you would distinguish a new equipment fault from the predicted event.',
             correctIndex: 0,
             explanation:
-              "Predictable events make good cover for a hidden fault, because everyone expects alarms during them. A clean board before the window means any alarm during the window is the Sun, and any alarm still showing after it isn't.",
+              "Predictable events make good cover for a hidden fault, because everyone expects alarms during them. From a clean board you can compare each new alarm with the prediction. Sky noise, degraded margin and loss of lock on this carrier belong to the Sun. Anything else, or anything that doesn't clear as the noise falls, is a fault to check and report.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -355,7 +355,7 @@ export const scenario17Data: ScenarioData = {
             reviewHint: 'Read the pre-event C/N on the modem assigned to the customer.',
             correctIndex: 0,
             explanation:
-              'About 13 dB. QPSK 3/4 needs a Required Es/N0 of 5.0 dB on the modem. Es/N0 sits about 0.8 dB above Raw C/N and the modem wants a 0.5 dB acquisition margin, so it acquires lock from about 4.7 dB C/N and holds it down to about 3.7 dB. A 16 dB noise rise at the peak is more than that margin, which is why the carrier will drop for a couple of minutes, and why the impact record starts from this number.',
+              'About 13 dB. QPSK 3/4 needs a Required Es/N0 of 5.0 dB on the modem. Es/N0 sits about 0.8 dB above Raw C/N and the modem wants a 0.5 dB acquisition margin, so it acquires lock from about 4.7 dB C/N and holds it down to about 3.7 dB. The predicted noise rise of about 20 dB at the peak is far more than that margin, which is why the carrier will drop for about five minutes, and why the impact record starts from this number.',
             pointPenalty: 5,
             documentLine: 'Baseline before transit: RX modem 1 locked, C/N about 13 dB',
           },
@@ -668,7 +668,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'What are you specifically looking for in the post-window board check?',
             options: [
-              'Any alarm that survived the window, because the transit excuses exactly five minutes of sky noise and nothing else',
+              'Any alarm that stays after the sky noise has faded, because the transit explains the noise and the lost lock and nothing else',
               'Confirmation that the sky-noise alarm is latched, because the report needs the peak value held on the board for the record',
               'Nothing new, because recovery was already verified at the receiver and the board only repeats what RX Analysis showed',
               'Elevated BUC temperature from the solar exposure, because five minutes of full sun on the feed heats the whole chain',
@@ -676,7 +676,7 @@ export const scenario17Data: ScenarioData = {
             reviewHint: 'Compare the current board with the baseline and the predicted end time.',
             correctIndex: 0,
             explanation:
-              'The window is a clean five-minute box: healthy before, healthy after, astronomy in between. An alarm that outlives the box was never the Sun, and now is when you catch it.',
+              'The lock comes back near the end of the predicted window, and the last of the sky noise fades within about a minute after that. An alarm that is still there once the noise is gone has another cause, and now is when you catch it.',
             pointPenalty: 5,
           },
           mustMaintain: false,

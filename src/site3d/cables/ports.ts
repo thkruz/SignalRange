@@ -8,6 +8,8 @@ export interface ResolvedPort {
   readonly out: Vec3;
   readonly connector: ConnectorId;
   readonly gender: Gender;
+  /** The stiff length of the plug that is drawn on it, mm, when that is not the usual one for the connector */
+  readonly reach?: number;
 }
 /** Undefined when the reference is a fitting of the room, something outside, or a part without that connector */
 export type PortLookup = (ref: PortRef) => ResolvedPort | undefined;

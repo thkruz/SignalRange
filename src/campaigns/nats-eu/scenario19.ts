@@ -257,6 +257,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A hop set is a consumable. Once it's been used on the air, it's assumed observed and gets retired. So you hop when a fixed carrier is being denied, on a call, with both ends keyed, and you say so in the record. AOS is twenty minutes away.",
+            reviewHint: 'Read what the brief says about hop sets: their cost and when an operator should use one.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -297,6 +298,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The sky is empty, and that isn't a fault. A muted BUC is the right state for a station with nothing to send, and a loaded but inactive hop key is what the brief says it should be. The AGC no-carrier warning clears at AOS.",
+            reviewHint: 'Think about what an empty sky looks like and whether the muted and unused settings are faults.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -370,6 +372,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "On the uplink, low-side means IF = RF - LO = 14035 - 12600 = 1435. 1405 is SAR-1's, and 1370 is what you receive SAR-2 on, not what you send to it. The arithmetic is the same on any plan.",
+            reviewHint: 'Check the direction of the low-side conversion using the BUC LO and uplink figures in the question.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -548,6 +551,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An ACK means one command was received at one moment. It says nothing about the next thirty seconds, which is why you read the console before every send and not once per pass.',
+            reviewHint: 'Think about how much one acknowledgement can tell you about the next command.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -665,6 +669,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Frequency hopping is only agile to someone who doesn't have the sequence, and the key is the sequence. With it at both ends, the carrier moves and the satellite moves with it. With it at one end only, one of you is transmitting into nothing.",
+            reviewHint: 'Think about how the satellite would know where the carrier moves next.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -702,6 +707,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Agility is a way past a denial, not a cure for it. The carrier is spread over five channels that a jammer on one frequency can't cover, and the satellite follows because it has the sequence. The jammer is still transmitting, the set is now burned, and the report still has to say what was seen.",
+            reviewHint: 'Compare where your carrier went with what is still showing on the analyzer.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -768,6 +774,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A good entry has the times, what came back, what the console read and what was done, in order. "Transient" and "attack" are conclusions. The record holds the NAK reason and the key state at the moment of the NAK, which is what anyone reading it later needs.',
+            reviewHint: 'Look for times, console readings and actions in order, without guesses about cause or intent.',
             pointPenalty: 5,
             documentSection: 'Window',
             documentLine:
@@ -827,6 +834,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Uplink denial is aimed at the satellite, and downlink interference is aimed at the station. They're different attacks on different ends of the link. A receive-only pass has no uplink to deny, and a jammer on 14035 MHz at SAR-2 has no reach into what SAR-1 sends you on 11686.",
+            reviewHint: 'Compare which direction the SAR-2 denial acted on with what this pass sends and receives.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -861,6 +869,7 @@ export const natsEuScenario19Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The set that saved the window is spent now, and the switch cost {{dur:cmd:PLD-STATUS:nak..cmd:PLD-STATUS:ack|about two minutes}} of a nine-minute window because it was done for the first time under pressure. So stage the next set, rehearse the switch, and hop on a call. Hopping from AOS burns a set every pass for a denial that may not come, and the denial was aimed at the satellite, so Shetland would have been denied too.',
+            reviewHint: 'Think about what happens to a hop set after use and what slowed the switch this time.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

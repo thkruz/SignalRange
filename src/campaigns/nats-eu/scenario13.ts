@@ -261,6 +261,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Trend data separates a one-off from a drift, and each one needs its own test before it gets a cause. You test the steep pass by flying one and watching where the link fails. You test the drift by measuring the survey geometry against the survey budget. The first pass, SAR-2, rises twelve minutes after the shift starts, so the shift clock starts now.',
+            reviewHint: 'Ask whether the log alone gives a cause for either one, or what you would still have to test.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -351,6 +352,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'An elevation-over-azimuth pedestal has a keyhole at the zenith, because the azimuth rate it needs climbs without limit as the satellite crosses the top. The 0.45 degree beam then falls off the spacecraft near culmination. The earlier 73 degree pass needed only a few degrees a second and the pedestal held it, but an 89 degree pass is a different case.',
+            reviewHint: 'Think about how fast azimuth must change when a satellite passes almost straight overhead.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -457,6 +459,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Program-track never lost the orbit data. The pedestal lost the race with the satellite, so the link stays down until the pedestal catches up on the descending leg. That makes it physics and not a fault, because every elevation-over-azimuth tracker has this hole. The only ways around it are to accept the outage, use an X/Y pedestal or use a tilted axis, so wait for the link on the way down.',
+            reviewHint: 'Ask what the antenna mount had to do at the very top, and whether it could keep up.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -490,6 +493,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'This goes to the planners as an operations note because the cause is geometry, and nothing on the rack can fix geometry. The usable parts of the pass are the two legs, so the planners can plan around the outage at the top. A maintenance ticket would send someone to repair a drive that works, and a silent pass would leave the next planner to book the same geometry again.',
+            reviewHint: 'Ask what kind of cause this was, and who can plan around it for later passes.',
             pointPenalty: 5,
             documentSection: 'Anomaly 1',
             documentLine:
@@ -565,6 +569,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The worksheet predicts what a healthy station should do, and the measurement shows what this station does today, so neither number may be bent toward the other. A budget tuned to match the symptom would hide the symptom. You'll measure the real value when the pass reaches its top.",
+            reviewHint: 'Think about what the worksheet is for and how it helps you spot a problem at the station.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -643,6 +648,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Neither number is wrong. The station is no longer the station the survey measured. A 4 dB shortfall at the exact survey geometry, on a clean lock, is a finding about the station and not about the pass. There are three candidate causes: the age of the orbit data (the element set), the pointing and the receive chain, so rule out the first two next.',
+            reviewHint: 'Compare your measured C/N with the threshold, then check how much margin the commit needs.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -684,6 +690,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Stale elements would show as a pointing miss that program-track can't hold, and a pointing fault would show as a beacon off boresight. Both were clean, so the loss is between the feed and the demodulator. Shetland decoded the same satellite at budget on Thursday and Friday, and a spacecraft doesn't degrade for one site. That leaves the LNB, so read its panel next.",
+            reviewHint: 'For each candidate, ask what you would have seen on the beacon or the tracker during the pass.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -726,6 +733,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'C/N is the carrier over k T B, where T is the antenna noise plus the receiver noise, and the first stage (here the LNA) sets the receiver part. That takes the system temperature from 125 K to 315 K, which is the whole 4 dB shortfall, so the feed or the LNA has degraded. Power-cycling the LNB would start the noise temperature at twice nominal and settle back to 250 K, which is worse and then the same. This needs a maintenance ticket.',
+            reviewHint: 'Add antenna and receiver noise for the healthy and measured cases, then compare the two in dB.',
             pointPenalty: 5,
             documentSection: 'Anomaly 2',
             documentLine:
@@ -819,6 +827,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A plan that doesn't know about the derate will book collects the station can't deliver. A derated site is still a site, so Galway keeps flying routine passes at about 7 dB. It just doesn't carry a priority collect, because it no longer has the 5 dB margin those need.",
+            reviewHint: 'Think about how the shortfall affects margin for priority work and whether routine work can still decode.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -928,6 +937,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Shetland is a healthy station at its geometry, and Galway is a degraded one at its own. The difference in range explains only 0.8 dB of the 5 dB gap, so the rest is the Galway LNB. A site is underperforming only when its number is worse than its geometry predicts. Two measurements from two sites on one class of satellite make a trend report and not an opinion.',
+            reviewHint: 'Work out how much of the gap the range difference explains before you judge the station.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -965,6 +975,7 @@ export const natsEuScenario13Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'There are two anomalies, two audiences and two kinds of action. Rotterdam gets the operations note, so the planners can allow for a culmination outage on passes above 80 degrees, and the derate, so priority collects go to SH-02 until the LNB is replaced. Maintenance gets the LNB ticket with the 250 K measurement attached. That report turns a bad pass next week into a comparison instead of an argument.',
+            reviewHint: 'Sort each finding by who can act on it: the people planning passes or the people repairing hardware.',
             pointPenalty: 5,
             documentSection: 'Recommendation',
             documentLine:

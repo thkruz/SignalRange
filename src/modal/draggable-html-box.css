@@ -61,6 +61,24 @@
     }
   }
 }
+/* A mission names its document: a long name wraps beside the Close button and is never cut by it */
+#draggable-html-box-working-document {
+  .draggable-box__title-bar {
+    height: auto;
+    min-height: 32px;
+  }
+
+  .draggable-box__title {
+    justify-content: flex-start;
+    padding: 4px 6rem 4px 10px;
+  }
+
+  .draggable-box__title h3 {
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+}
+
 /* Long lines in the Working Document wrap instead of clipping behind a horizontal scrollbar (c6-s11-F8) */
 #draggable-html-box-content-working-document {
   overflow-x: hidden;

@@ -487,7 +487,8 @@ export const scenario21Data: ScenarioData = {
       id: 'verify-data-layer',
       nice: ['S0615', 'T0081'],
       title: 'Verify the Data Layer',
-      description: "On RX Analysis, read the crypto and key state and confirm both are intact (ACTIVE and Valid). That's how you tell RF denial from a breach.",
+      description:
+        "On RX Analysis, scroll down to RX Decryption. Read the crypto and key state and confirm both are intact (ACTIVE and Valid). That's how you tell RF denial from a breach.",
       groundStation: 'ME-02',
       prerequisiteObjectiveIds: ['denial-vs-intrusion-quiz'],
       timeLimitSeconds: 3 * 60,

@@ -117,6 +117,27 @@ export const KIT_MODELS: readonly string[] = [
 
 export const plugModel = (family: PortDef['family'], gender: PortDef['gender']): string | null => PLUG_MODELS[`${family} ${gender}`] ?? null;
 
+/** How far each model of a plug goes back from its mating face, to the end of its boot, mm */
+const BOOT_ENDS: Readonly<Record<string, number>> = {
+  'sdr-sma-plug-end': 29.8,
+  'sdr-sma-jack-end': 34.3,
+  'sdr-usb-plug-end': 46.2,
+  'sdr-usb-socket-end': 48.8,
+  'sdr-micro-b-end': 36.1,
+  'ham-minidin-plug-end': 44.8,
+  'ham-pp-end': 59,
+  'ham-n-plug-end': 51.2,
+  'ham-uhf-jack-end': 54.2,
+  'ham-usb-b-plug-end': 48.8,
+};
+/** The same for the UHF plug, which has no model and is drawn in code */
+export const UHF_BOOT_END = 52;
+
+/** Where the cable comes out of the plug that is drawn, mm from the mating face; undefined for a plug the cable router draws */
+export function bootEnd({ model, family, gender }: { model?: string; family: PortDef['family']; gender?: PortDef['gender'] }): number | undefined {
+  return BOOT_ENDS[model ?? plugModel(family, gender) ?? ''] ?? (family === 'UHF' ? UHF_BOOT_END : undefined);
+}
+
 const vec = (v: readonly number[]): Vec3 => [v[0], v[1], v[2]];
 
 export interface KitModel {

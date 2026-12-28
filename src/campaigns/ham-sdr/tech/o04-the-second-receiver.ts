@@ -63,6 +63,7 @@ bench.devices.push(
     location: 'bench',
     profileId: 'wideband-sdr',
     powered: true,
+    inspectNote: 'Riley’s tag says: "ANTENNA input: -5 dBm at most. Antennas only. NEVER a transmitter." The whole tag is in Reference cards.',
     radio: { ...radio, spanHz: 1_000_000, lnaDb: 0, vgaDb: 0 },
   },
   { id: 'usb', kind: 'usb-cable', label: 'USB cable', location: 'bench' }
@@ -278,7 +279,8 @@ export const hamSdrO04Data: ScenarioData = {
         id: 'read-the-tag',
         nice: ['K0925'],
         title: 'Read the Tag',
-        description: 'Read the tag Riley tied to the receiver, and answer the questions before you connect the antenna.',
+        description:
+          'Read the tag Riley tied to the receiver. Inspect the receiver, or open Reference cards beside the Logbook. Then answer the questions before you connect the antenna.',
         points: 15,
         conditions: [
           locatedAt(worksheetCorrect('o04-tag', 'Input limit understood'), 'Logbook > Worksheets', 'kit:logbook'),

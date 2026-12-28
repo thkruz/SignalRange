@@ -32,6 +32,14 @@ export interface SatellitePass {
   durationS: number;
 }
 
+/** The part of a pass above an elevation mask */
+export interface MaskWindow {
+  upMs: number;
+  downMs: number;
+  /** Azimuth where the satellite climbs through the mask */
+  upAz: Degrees;
+}
+
 export interface PassPlannerOptions {
   /** How far ahead to search, in hours. Default: 12 */
   horizonHours?: number;
@@ -63,6 +71,9 @@ export interface PassPlannerOptions {
 
 /** Bisection refinement iterations for AOS/LOS edges (~30s / 2^6 < 1s accuracy) */
 const REFINE_ITERATIONS = 6;
+
+/** Halvings for a search over half a pass (minutes, not one 30 s step): well under a second */
+const MASK_REFINE_ITERATIONS = 14;
 
 /**
  * Elevation mask a scenario gets by declaring `contactTimeline` without naming
@@ -155,14 +166,31 @@ export class PassPlannerService {
   }
 
   /**
+   * When a pass is above `maskEl`, and where it climbs through it. A pass starts and stops at the receivable horizon;
+   * plans and command windows use the station's mask further up. Null when the pass never gets above the mask.
+   */
+  maskWindow(satellite: OrbitalSatellite, pass: SatellitePass, maskEl: Degrees, from?: OrbitalObserver): MaskWindow | null {
+    const observer = from ? groundObjectFor(from) : satellite.groundObserver;
+    const ootkSat = satellite.predictionSatellite;
+    const elAt = (timeMs: number): number => ootkSat.rae(observer, new Date(timeMs))?.el ?? -90;
+    if (pass.maxEl <= maskEl) return null;
+
+    const upMs = elAt(pass.aosMs) >= maskEl ? pass.aosMs : this.refineCrossing_(elAt, pass.aosMs, pass.maxElMs, maskEl, true, MASK_REFINE_ITERATIONS);
+    const downMs = elAt(pass.losMs) >= maskEl ? pass.losMs : this.refineCrossing_(elAt, pass.maxElMs, pass.losMs, maskEl, false, MASK_REFINE_ITERATIONS);
+    const upRae = ootkSat.rae(observer, new Date(upMs));
+
+    return upRae ? { upMs, downMs, upAz: upRae.az } : null;
+  }
+
+  /**
    * Bisect the horizon crossing between two sample times.
    * @param rising true when refining an AOS (el crosses upward)
    */
-  private refineCrossing_(elAt: (timeMs: number) => number, belowMs: number, aboveMs: number, minEl: number, rising: boolean): number {
+  private refineCrossing_(elAt: (timeMs: number) => number, belowMs: number, aboveMs: number, minEl: number, rising: boolean, steps = REFINE_ITERATIONS): number {
     let lo = belowMs;
     let hi = aboveMs;
 
-    for (let i = 0; i < REFINE_ITERATIONS; i++) {
+    for (let i = 0; i < steps; i++) {
       const mid = (lo + hi) / 2;
       const isUp = elAt(mid) > minEl;
       if (isUp === rising) {

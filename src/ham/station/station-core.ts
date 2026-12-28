@@ -10,7 +10,7 @@ import { type BoardState, CircuitBoard } from '../dc/circuit-board';
 import { DcPowerSystem, type DcSystemState, SUPPLY_LIMIT_A } from '../dc/dc-power-system';
 import { type MeterState, Multimeter } from '../dc/multimeter';
 import type { EngineReadingSource } from '../engine-reading';
-import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig } from '../ham-station-config';
+import { HAM_STATION_SCHEMA, type HamDeviceConfig, type HamFaultConfig, type HamStationConfig, type WorksheetValues } from '../ham-station-config';
 import type { HamConnection, HamLocationId, HamMeasurement, LocalPosition, OnAirEmission, PortDef, ReceptionResult, TxIntent } from '../ham-types';
 import { fsplDb } from '../ops/hf-propagation';
 import type { SatGeometry } from '../ops/satellite-link';
@@ -64,10 +64,15 @@ export interface HamStationState {
   air: OnAirEmission[];
   latest: Record<string, ReceptionResult[]>;
   transcripts: Record<string, { text: string; intelligibility: number }>;
+  /** What each radio's speaker said, oldest first. Absent in older saves and until something is heard. */
+  heard?: HeardLine[];
   /** Station settings outlive the bounded evidence log. Absence denotes an older save or an unused feature. */
   driverInstalled?: boolean;
   channelStartS?: number;
-  worksheets: Record<string, { attempts: number; correct: boolean; correctAtS?: number }>;
+  /** `values` are those of the accepted try */
+  worksheets: Record<string, { attempts: number; correct: boolean; correctAtS?: number; values?: WorksheetValues }>;
+  /** Jobs the player tied to parts for the match worksheets (ui/bench/job-tags.ts names the keys) */
+  jobTags?: Record<string, string>;
   log: StationLogState;
   ops: StationOpsState;
   resetCounts: Record<string, number>;
@@ -76,6 +81,17 @@ export interface HamStationState {
   built?: BuiltDevice[];
   buildSeq?: number;
 }
+
+/** One transmission as a radio reproduced it. Without a `sourceId` it is a notice from the radio itself. */
+export interface HeardLine {
+  deviceId: string;
+  emissionId?: string;
+  sourceId?: string;
+  text: string;
+  intelligibility: number;
+}
+
+const MAX_HEARD = 40;
 
 export interface BuiltDevice {
   /** Full device config, ports are regenerated from it through `portsFor` */
@@ -154,6 +170,20 @@ export class StationCore {
     this.ops = new StationOps(cfg, this.hears_.bind(this), () => this.state.revision);
     this.applyFaultEffects_();
     for (const [id, dc] of this.dcSystems) this.state.resetCounts[id] = dc.state.resetCount;
+  }
+
+  /** Write down what a radio said. The same transmission keeps one line, with its best copy. */
+  noteHeard(line: HeardLine): void {
+    this.state.heard ??= [];
+    const heard = this.state.heard;
+    const same = line.emissionId ? heard.find((x) => x.deviceId === line.deviceId && x.emissionId === line.emissionId) : undefined;
+    if (same) {
+      if (line.intelligibility > same.intelligibility) Object.assign(same, line);
+
+      return;
+    }
+    heard.push(line);
+    if (heard.length > MAX_HEARD) heard.splice(0, heard.length - MAX_HEARD);
   }
 
   // ---- lookup ----

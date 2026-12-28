@@ -45,12 +45,12 @@ import { c1TransponderPhysics, spindrift10Satellite, tidemark1Satellite, VERMONT
  * published ephemeris predates the burn, so program-track points at a
  * station-kept bird: the gap opens from zero at the ~0800 node through the
  * morning (~0.4 deg at 0915, opening ~0.6 deg/h in the sim: DriftingEphemerisSatellite).
- * Pointing loss ~12 (gap/HPBW)^2 dB: ~6 dB now (beacon 28 dB, carrier still
- * locked near 7 dB), carrier lock lost near 0.55-0.6 deg, about one beamwidth
- * (in about twenty minutes; nats-r4-s18-F1, Phase 30 D16).
- * MAX_GAP_DEG (0.5 deg) is a playability clamp: it holds the gap short of
- * lock loss in the sim, so the player never sees the carrier actually drop;
- * the quiz text describes what program-track would do if left alone.
+ * Pointing loss ~12 (gap/HPBW)^2 dB with an HPBW of 0.51 deg at 4.18 GHz: ~7 dB
+ * now (beacon 27-28 dB, carrier still locked near 6-7 dB). Run on program-track
+ * in the headless station of nats-step-track-validation.test.ts, the carrier
+ * loses lock 7.5 minutes in, at a gap of 0.46 deg and a loss of 9.4 dB.
+ * MAX_GAP_DEG (0.5 deg) is a playability clamp: a slow player sees the carrier
+ * drop, but keeps a beacon of about 23 dB to step-track from.
  * Program-track is bleeding C/N. The operator (covering ME-02) must recognize
  * the signature, transition to step-track, hold the link, and feed the
  * spacecraft team ground-side observations - while staying inside the ground
@@ -471,7 +471,7 @@ export const scenario18Data: ScenarioData = {
             reviewHint: 'Check the age of the pointing data and how the ACU calculates target error.',
             correctIndex: 0,
             explanation:
-              'A 9-meter C-band dish has a beamwidth of about 0.6°, so a few tenths of a degree of ephemeris error puts the bird on the shoulder of the beam, present but degraded. At 0.4 deg off, the beacon loses about 6 dB. Program-track LOCKED only means the dish is where the ephemeris said it should be, not where the satellite is.',
+              'A 9-meter C-band dish has a beamwidth of about 0.5°, so a few tenths of a degree of ephemeris error puts the bird on the shoulder of the beam, present but degraded. At 0.4 deg off, the beacon loses about 7 dB. Program-track LOCKED only means the dish is where the ephemeris said it should be, not where the satellite is.',
             pointPenalty: 5,
             preserveOptionOrder: true,
           },
@@ -497,9 +497,9 @@ export const scenario18Data: ScenarioData = {
           params: {
             character: Character.SYSTEM,
             question:
-              "The ephemeris predates the burn, so program-track points at a station-kept bird while the real one swings through its daily ±1.3° figure-8. The gap is about 0.4° now (beacon ~6 dB down) and opens about 0.6° an hour, which sheds a few tenths of a dB a minute. The ACU's half-power beamwidth (HPBW) is ~0.6°. What does that mean for program-track?",
+              "The ephemeris predates the burn, so program-track points at a station-kept bird while the real one swings through its daily ±1.3° figure-8. The gap is about 0.4° now (beacon ~7 dB down) and opens about 0.6° an hour, which sheds a few tenths of a dB a minute. The ACU's half-power beamwidth (HPBW) is ~0.5°. What does that mean for program-track?",
             options: [
-              'Borrowed time - in about twenty minutes the gap reaches about one beamwidth (~0.55-0.6°) and the carrier would drop out of lock',
+              'Borrowed time - in under ten minutes the gap gets close to one beamwidth (~0.5°) and the carrier would drop out of lock',
               'Fine for the shift - ±1.3° is the size of the figure-8, not the pointing error, and program-track already follows the figure-8',
               'Fine with more gain - a few dB of LNB gain covers the pattern loss, and the strategy holds until Halifax publishes a fix',
               'Self-correcting - program-track refines its ephemeris from the beacon as the gap grows, and converges before Halifax publishes a fix',
@@ -507,7 +507,7 @@ export const scenario18Data: ScenarioData = {
             reviewHint: 'Compare the time to drift one remaining beamwidth fraction with the expected update time.',
             correctIndex: 0,
             explanation:
-              "Pointing loss grows with the square of the error, about 12 x (gap / beamwidth)² dB. At 0.4° the loss is ~6 dB, which is what the ACU shows: beacon 28 dB, carrier still locked. At 0.6° an hour the gap reaches about one beamwidth (~0.55-0.6°) in about twenty minutes, the loss would climb to ~10-12 dB and the carrier would fall out of lock. By 1.3° it's tens of dB and the bird is off the beam entirely. The ephemeris knows nothing about the burn, so program-track keeps pointing at the old slot while the gap opens. No gain knob recovers pointing loss, because the LNB lifts the noise along with the signal, so the fix is to track the satellite itself. That's what the beacon is for.",
+              "Pointing loss grows with the square of the error, about 12 x (gap / beamwidth)² dB. At 0.4° the loss is ~7 dB, which is what the ACU shows: beacon about 27 dB, carrier still locked but with little margin. At 0.6° an hour the gap passes 0.45° in under ten minutes, the loss climbs to ~9 dB and the carrier falls out of lock. By 1.3° it's tens of dB and the bird is off the beam entirely. The ephemeris knows nothing about the burn, so program-track keeps pointing at the old slot while the gap opens. No gain knob recovers pointing loss, because the LNB lifts the noise along with the signal, so the fix is to track the satellite itself. That's what the beacon is for.",
             pointPenalty: 5,
           },
           mustMaintain: false,

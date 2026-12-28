@@ -157,17 +157,17 @@ export const s11Station: HamStationConfig = {
     {
       id: 's11-pass-card',
       title: 'Pass card',
-      body: 'CUBEHOP-UV, one pass. Uplink 435.900 MHz FM with a 67.0 Hz tone. Downlink 145.900 MHz FM. Doppler is about 3.4 kHz at 2 m and 10 kHz at 70 cm. Use the Yagi: point it at the rise, then follow the satellite. Receive first, transmit second, and keep the power low.',
+      body: 'CUBEHOP-UV, one pass. Uplink 435.900 MHz FM with a 67.0 Hz tone. Downlink 145.900 MHz FM. Doppler is about 3.4 kHz at 2 m and 10 kHz at 70 cm. Observations on the laptop gives the rise time and direction (AOS, AOS AZ) and the highest elevation (MAX EL). Point the Yagi at the rise, then follow the satellite with Satellite tracker. Receive first, transmit second, and keep the power low.',
     },
     {
       id: 's11-exchange',
       title: 'Exchange card',
-      body: 'Listen to the beacon first. Then send a short CQ with your call sign K0XQW. When W0GRD answers with a grid square, reply and identify. Your own signal is a quick check, not the contact.',
+      body: 'Listen to the beacon first. Then send a short CQ (a general call that any station may answer) with your call sign K0XQW. When W0GRD answers with a grid square, reply and identify. Your own signal is a quick check, not the contact.',
     },
   ],
   hints: {
     'read-pass-card': [
-      'Open the Pass card in the Reference cards, then the pass worksheet in the Logbook, under Worksheets.',
+      'Open the Pass card in the Reference cards, then the pass worksheet in the Logbook, under Worksheets. Observations on the laptop has the pass times: AOS is the rise, LOS is the set.',
       'The uplink is what you send and the downlink is what you hear. The access tone is on the uplink row.',
       'Multiply 145.9 MHz by 0.000023 and convert to kilohertz. For the direction, think of a siren that comes toward you and then goes away.',
     ],

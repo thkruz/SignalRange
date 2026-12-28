@@ -212,6 +212,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Path loss goes as the square of the range, so 1040 km instead of 761 km adds nearly 3 dB. At 18 degrees the signal also crosses several times more atmosphere than it does near the zenith, which is why the margin over threshold shrinks from nearly seven decibels to about four. The receiver will still lock, but the margin the commit needs exists only near max elevation. AOS is about seventeen minutes away.',
+            reviewHint: 'Think about how range and the path through the air change when the pass stays low.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -256,6 +257,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The receiver's automatic gain control (AGC) is reporting no carrier because it's looking at empty sky, so that's not a fault. Nothing else is tripped, but that doesn't mean the chain is set the way the tasking needs it. The morning maintenance run changed the BUC and the modem, and you'll find both in the next few steps.",
+            reviewHint: 'Open the GW-01 dashboard and read each line, then ask whether it reports a hardware problem.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -336,6 +338,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Clear-sky gaseous loss at 12 GHz is about a tenth of a dB straight up. It grows roughly with one over the sine of the elevation, so at 18 degrees the path is about three times longer than at the zenith, and the loss is a couple of tenths more than on the higher acceptance passes. On a pass with about four decibels of margin, a few tenths of a dB belong on the card.',
+            reviewHint: 'Ask which loss on this card changes when the satellite stays this low in the sky.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -383,6 +386,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'EIRP is a sum, and the back-off is only one term. The card\'s "4 dB" assumes the BUC delivers its rated 16 dBm. At 18 dB of gain it delivers 11 dBm, and a fixed-gain HPA passes the shortfall straight through: a third of a watt instead of one. That 5 dB shortfall equals running 9 dB of back-off on a correct chain, with nothing alarming. So read the chain from the modem outward before you set the number at the end of it.',
+            reviewHint: 'With fixed gain, follow a weaker drive through the HPA and add up what reaches the dish.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -429,6 +433,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An amplifier driven past its linear region makes new frequencies out of the ones it was given. Those go out through the same dish, into channels that belong to somebody else. That's why 4 dB is the number: it gives 6 dB more EIRP and still leaves 1 dB before the 3 dB limit.",
+            reviewHint: 'Think about what an overdriven amplifier creates, and where those extra signals end up.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -605,6 +610,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Elevation is range. Near the zenith a pass spends minutes within a few percent of its closest range, but at 18 degrees it's close for only a minute or two. So the margin the commit needs exists at culmination, the moment of max elevation, and nowhere else on the curve.",
+            reviewHint: 'Watch how the range changes through a low pass, and how long it stays near its shortest.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -681,6 +687,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Exceptions are set for one pass and cleared after it. A chain left at 4 dB doesn't match the card the next operator is working from, and on a normal pass it radiates 6 dB over the coordinated level. The station standard is what the card, the coordination filing and the next shift all assume, so leave the chain the way the paperwork says it is.",
+            reviewHint: 'Think about why 4 dB was chosen, and what that level would do on a normal pass.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -714,6 +721,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A log line is the next person's evidence, so it needs the command, the exception and the measurement. The C/N goes in with the geometry it was measured at. The EIRP exception matters most: without it, a 4 dB back-off found on the chain next week is a mystery, and with it, it's a finding.",
+            reviewHint: 'Think about what someone reading the log next week needs to explain the chain and the result.',
             pointPenalty: 5,
             documentSection: 'Tasking',
             documentLine:
@@ -750,6 +758,7 @@ export const natsEuScenario10Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Four decibels over threshold is a clean decode, not a degraded one, so the frames are as good as any. What Erik needs to know is that 18 degrees is about the lowest pass this station will close, so a box further north is a Shetland job or a wait for a better orbit.',
+            reviewHint: 'Compare the measured C/N with the threshold, then think about what a lower pass would mean for Erik.',
             pointPenalty: 5,
           },
           mustMaintain: false,

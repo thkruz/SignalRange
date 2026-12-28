@@ -53,7 +53,7 @@ const SCENARIO_16_OBJECTIVES: Scenario16Objective[] = [
     id: 'review-mission-brief',
     title: 'Review Incident Brief',
     type: 'quiz',
-    correctAnswer: 'Triage all three alarms first, then act in priority order: RF safety, customer impact, equipment health',
+    correctAnswer: 'Triage all three faults first, then act in priority order: RF safety, customer impact, equipment health',
   },
 
   // ============================================================
@@ -220,13 +220,13 @@ const SCENARIO_16_OBJECTIVES: Scenario16Objective[] = [
     id: 'final-alarm-sweep',
     title: 'Final Dashboard Sweep',
     type: 'quiz',
-    correctAnswer: 'All three faults cleared - BUC thermal normal, LNB locked, HPA within back-off - link operational',
+    correctAnswer: 'All three faults cleared - BUC below its trip temperature and cooling, LNB locked, HPA within back-off - link operational',
   },
   {
     id: 'customer-notification',
     title: 'Notify the Customer',
     type: 'quiz',
-    correctAnswer: 'Three faults found and cleared in priority order. The link is operational, and a written report follows within the hour.',
+    correctAnswer: 'Your dropouts traced to three faults, now cleared in priority order. The link is operational, and a written report follows within the hour.',
   },
   {
     id: 'log-cascade-event',

@@ -6,6 +6,7 @@
 
 import type { BufferGeometry, InstancedMesh, Object3D } from 'three';
 import type { Spot } from '../layout/site-layout';
+import type { EyeRoom } from './camera';
 import type { MenuItem, MenuModel } from './menu';
 import type { Vec3 } from './projection';
 
@@ -27,6 +28,8 @@ export interface PartAction {
   confirm?: string;
   /** What a plain click does. The first action that is not under "More" when none says so. */
   primary?: boolean;
+  /** Only by its name in the menu or the panel, never by a plain click */
+  named?: boolean;
   /** Listed under "More" */
   more?: boolean;
   run: (at: ClickPoint) => void;
@@ -40,6 +43,8 @@ export interface CloseLook {
   dir: Vec3;
   /** What to look at; the middle of the part when left out */
   at?: Vec3;
+  /** The room the eye must stay in */
+  room?: EyeRoom;
 }
 
 export interface PickablePart {
@@ -104,7 +109,7 @@ export function clickOn(place: Place, part: PickablePart, here: Here): Command |
     return { kind: 'look', part: part.id };
   }
   const actions = part.actions?.() ?? [];
-  const action = actions.find((a) => a.primary) ?? actions.find((a) => !a.more);
+  const action = actions.find((a) => a.primary) ?? actions.find((a) => !a.more && !a.named);
 
   return action && !action.disabled && !action.confirm ? { kind: 'run', action } : 'menu';
 }

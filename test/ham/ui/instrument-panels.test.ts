@@ -53,6 +53,44 @@ const boardDevices = () => [
 ];
 
 describe('MeterPanel', () => {
+  const points = (q: (id: string) => HTMLElement): string[] => ['red', 'black', 'series'].map((id) => (q(`ham-meter-dmm1-${id}`) as HTMLSelectElement).value);
+
+  it('keeps the probes where they were put when the player leaves the meter and comes back', () => {
+    const h = harness(baseConfig({ devices: boardDevices() }));
+    const p = new MeterPanel();
+    const first = mount(p, h.m);
+    setSel(first.q('ham-meter-dmm1-target'), 'board');
+    setSel(first.q('ham-meter-dmm1-red'), 'tp-r1-a');
+    setSel(first.q('ham-meter-dmm1-black'), 'tp-r1-b');
+    p.dispose();
+    expect(points(mount(new MeterPanel(), h.m).q)).toEqual(['tp-r1-a', 'tp-r1-b', '']);
+  });
+
+  it('keeps the probes through a reload, also after a reading of the current', () => {
+    const h = harness(baseConfig({ devices: boardDevices() }));
+    const { q } = mount(new MeterPanel(), h.m);
+    setSel(q('ham-meter-dmm1-target'), 'board');
+    setSel(q('ham-meter-dmm1-red'), 'tp-r1-a');
+    setSel(q('ham-meter-dmm1-black'), 'tp-gnd');
+    setSel(q('ham-meter-dmm1-series'), 'led-branch');
+    q('ham-meter-dmm1-mode-DCA').click();
+    setSel(q('ham-meter-dmm1-socket'), 'A');
+    q('ham-meter-dmm1-read').click();
+    expect(h.m.lastMeasurement({ instrument: 'multimeter' })?.placement).toEqual({ target: 'board', series: 'led-branch' });
+
+    const later = harness(baseConfig({ devices: boardDevices() }));
+    later.m.restoreState(h.m.getState());
+    expect(points(mount(new MeterPanel(), later.m).q)).toEqual(['tp-r1-a', 'tp-gnd', 'led-branch']);
+  });
+
+  it('starts at the supply with a save that has no probe positions', () => {
+    const h = harness(baseConfig({ devices: boardDevices() }));
+    const old = h.m.getState() as unknown as { meter: Record<string, unknown> };
+    old.meter = { mode: 'DCV', redSocket: 'VΩ', targetId: 'board' };
+    h.m.restoreState(old as never);
+    expect(points(mount(new MeterPanel(), h.m).q)).toEqual(['tp-supply+', 'tp-supply-', '']);
+  });
+
   it('reads 12 V DC across the supply on the board', () => {
     const h = harness(baseConfig({ devices: boardDevices() }));
     const p = new MeterPanel();

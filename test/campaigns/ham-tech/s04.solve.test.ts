@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hamTechS04Data } from '../../../src/campaigns/ham-sdr/tech/s04-i-can-hear-them';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
+import { frontReadout } from '../../../src/ham/ui/panels/radio-front-panel';
 import { harness } from '../../ham/manager/harness';
 import { practical, quizIds } from './solve-utils-a';
 
@@ -75,6 +76,53 @@ describe('S4 I Can Hear Them solve', () => {
       h.advance(index === 2 ? 14 : 4);
     }
     expect(ok('explore-digital-memory')).toBe(true);
+  });
+
+  it('shows where the radio transmits while the key is down (#549)', () => {
+    const h = harness(config());
+    h.advance(3);
+    act(h, FREQ);
+    expect(frontReadout(h.m, 'ht')?.digits).toBe('146.940.00');
+    act(h, { type: 'ptt', deviceId: 'ht', intent: { kind: 'cq' }, holdS: 3 });
+    expect(frontReadout(h.m, 'ht')?.digits).toBe('146.340.00');
+    h.advance(8);
+    expect(frontReadout(h.m, 'ht')?.digits).toBe('146.940.00');
+  });
+
+  it('writes down the operator’s answer after the relay of your own call (#549)', () => {
+    const h = harness(config());
+    h.advance(3);
+    act(h, FREQ);
+    act(h, TONE);
+    act(h, { type: 'ptt', deviceId: 'ht', intent: { kind: 'call', target: 'N0CLB' }, holdS: 3 });
+    h.advance(10);
+    const heard = h.m.heardOn('ht').map((x) => x.text);
+    expect(heard.some((x) => x.includes('K0XQW'))).toBe(true);
+    expect(heard).not.toContain('(courtesy tone)');
+    expect(heard.some((x) => x.includes('N0CLB') && x.includes('K0XQW'))).toBe(true);
+    const again = harness(config());
+    again.m.restoreState(JSON.parse(JSON.stringify(h.m.getState())));
+    expect(again.m.heardOn('ht').map((x) => x.text)).toEqual(heard);
+  });
+
+  it('shows the settings of the digital channel and why a call failed (#549)', () => {
+    const h = harness(config());
+    h.advance(3);
+    const said: string[] = [];
+    for (const index of [0, 1]) {
+      act(h, { type: 'radio.dmrChannel', deviceId: 'dmr-ht', index });
+      said.push(frontReadout(h.m, 'dmr-ht')?.digital ?? '');
+      act(h, { type: 'ptt', deviceId: 'dmr-ht', intent: { kind: 'call', target: 'KD2XQZ' }, holdS: 2 });
+      expect(frontReadout(h.m, 'dmr-ht')?.digits).toBe('447.100.00');
+      h.advance(4);
+      said.push(h.m.heardOn('dmr-ht').at(-1)?.text ?? '');
+    }
+    expect(said).toEqual([
+      'CC 2  TS 2  TG 31337',
+      'CH1: No talk permit: the repeater ignored you (check color code).',
+      'CC 1  TS 1  TG 31337',
+      'CH2: Talkgroup not routed on this slot.',
+    ]);
   });
 
   it('negative: fixing only the frequency does not satisfy the tone objective', () => {

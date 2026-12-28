@@ -264,6 +264,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's what the counter is for. A replay proves the adversary can capture and re-transmit your command traffic, but not that they can read it or make their own. The bird says no, and both ends log that it said no. You have twenty-four minutes until AOS.",
+            reviewHint: "Reread the brief's part on the authentication counter and what it does with a frame it has seen.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -304,6 +305,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's an empty sky, not a fault. A staged spare is what a key store is for, and a muted BUC is correct for a station with nothing to send yet. The board will read exactly like this at any quiet moment.",
+            reviewHint: 'Check each Dashboard warning and ask if an empty sky before the pass would explain it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -377,6 +379,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The log is quiet, and now it's signed off as quiet. KG-01 writes to this log only when it has something to say, and it hasn't yet. The sign-off matters because the next KG-01 line can't be mistaken for background.",
+            reviewHint: 'Read the Security console log line by line, and check the state of the staged key.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -564,6 +567,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Encryption hides the content, not the transmission. Anyone under the uplink can capture a frame on the air, and the transponder repeats your uplink to everyone under the downlink. That's why the counter exists, and why what happens next shouldn't surprise you.",
+            reviewHint: 'Think about who can receive your uplink, and what encryption does and does not hide.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -602,6 +606,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "You sent one HK-DUMP, and it was acknowledged at {{at:cmd:HK-DUMP:ack|09:25}}. Three more arrived at the bird that you didn't send, under your key, and the bird threw them out because their counter was old. That's a replay, and the key worked exactly as designed at both ends.",
+            reviewHint: 'Compare the number of rejected frames with what you sent, and read why the bird refused them.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -719,6 +724,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The key is fine; its history is the problem. Rotation retires the traffic they recorded and costs only a pause in the window, which is seconds on the console. Zeroize would have cost you the key, the unit and the evidence. A proportionate response is the whole skill.',
+            reviewHint: 'Think about what someone holding your old frames can still do while the key stays the same.',
             pointPenalty: 5,
             documentSection: 'Rotation',
             documentLine:
@@ -759,6 +765,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "There are two locks on the same door. The counter would have held on its own, and the rotation makes the recording useless even if it hadn't. That's what the pause bought you.",
+            reviewHint: 'Think about both checks a recorded frame must pass now: the counter and the key.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -891,6 +898,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The report gives the times, what was sent, what came back, what the key did, what was done and what was kept. "Compromised" is wrong, and "resolved" is a conclusion rather than a finding. The report carries the counter state and the KG-01 line because the next reader needs them.',
+            reviewHint: 'Look for the line that states only logged facts: times, frames, the key and what you did.',
             pointPenalty: 5,
             documentSection: 'Report',
             documentLine:
@@ -913,6 +921,7 @@ export const natsEuScenario21Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Recorded traffic is the threat, not the key. Stage the spare before a commanding pass, rotate after a contested window, and treat the unit log as something you'll be asked for. Four inputs have been probed in ten days, so the report is now a pattern, and that's Priya's next shift.",
+            reviewHint: 'Think about what was really at risk tonight, and which habits protect the next commanding pass.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

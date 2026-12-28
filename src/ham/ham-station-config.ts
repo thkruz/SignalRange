@@ -150,6 +150,9 @@ export interface WorksheetField {
   tolerance?: number;
 }
 
+/** What the player gave for each field of a worksheet, by field id */
+export type WorksheetValues = Record<string, string | number | Record<string, string>>;
+
 export interface Worksheet {
   id: string;
   title: string;

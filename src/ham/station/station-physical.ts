@@ -123,7 +123,11 @@ export function seat(core: StationCore, connectionId: string): ActionResult {
   if (!c) return refuse('There is no such connection.', 'unknown-connection');
   const away = core.reachable(c.a.deviceId) && core.reachable(c.b.deviceId);
   if (away) return away;
-  if (c.seated) return done('That connector is already fully seated.');
+  if (c.seated) {
+    core.event(`tight:${connectionId}`);
+
+    return done('That connector is already fully seated.');
+  }
   const live = core.cfg.seatRequiresPowerOff ? [c.a.deviceId, c.b.deviceId].find((id) => core.isPowered(id)) : undefined;
   if (live) {
     if (core.device(live)?.kind === 'sdr') return refuse('The receiver is powered from the laptop. Unplug its USB cable first, then tighten the plug.', 'powered');
@@ -149,7 +153,7 @@ export function inspect(core: StationCore, targetId: string): ActionResult {
   const note = core.cfg.devices.find((d) => d.id === targetId)?.inspectNote;
   if (conn && !conn.seated) return done('The connector is not fully home: you can see thread showing.');
 
-  return done(note ?? 'Nothing looks wrong.');
+  return done(note ?? (conn ? 'Nothing looks wrong. The connector is tight.' : 'Nothing looks wrong.'));
 }
 
 /** Pull, look at, or refit the inline fuse of a DC supply or battery. */

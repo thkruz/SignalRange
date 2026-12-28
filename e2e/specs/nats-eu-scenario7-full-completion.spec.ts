@@ -152,7 +152,7 @@ test.describe('nats-eu Scenario 7 Full Completion', () => {
     await missionControl.selectTab('rx-analysis');
     await advanceMissionClockToUtc(page, '2027-03-15T14:05:40Z');
     await simAdvance(page, 2500);
-    await advanceMissionClockToUtc(page, '2027-03-15T14:06:40Z');
+    await advanceMissionClockToUtc(page, '2027-03-15T14:07:00Z');
     await answerSystemQuiz(page, 'Climbs steadily with elevation');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Decode the Baseline Pass', 60000);

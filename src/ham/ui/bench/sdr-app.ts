@@ -27,13 +27,14 @@ import { loadSceneProgramme } from '@app/sdr/engine/sim/sim-programme-loader';
 import type { SimRadioScene } from '@app/sdr/engine/sim/sim-scene';
 import { SIM_HACKRF_LABEL } from '@app/sdr/engine/sim/simulated-hackrf';
 import { SIM_RADIO_LABEL } from '@app/sdr/engine/sim/simulated-rtlsdr';
-import { readingFromChannel, setEngineReadingSource } from '../../engine-reading';
+import { readingFromChannel, setEngineReadingSource, setProgramReceiver } from '../../engine-reading';
 import type { HamStationManager } from '../../ham-station-manager';
-import type { RadioSettings } from '../../ham-types';
+import type { HamMeasurement, RadioSettings } from '../../ham-types';
 import { buildEngineControls, EngineAudioPort, receiverName } from '../../hardware/engine-controls';
 import { rxTunedHz } from '../../radio/radio-settings';
 import type { StationGeometry } from '../../rf/station-antenna-term';
 import { profileOf } from '../../station/station-devices';
+import { ABOVE_NOISE } from '../../station/station-record';
 import { antennaLevels } from '../../station-antenna-levels';
 import { SpectrumPanel } from '../panels/spectrum-panel';
 import { DEFAULT_DISPLAY, type DisplaySettings } from '../sdr/display-controls';
@@ -44,6 +45,7 @@ import { voiceTimingOf } from '../sdr/voice-timing';
 import type { PanelContext } from '../station-panel';
 import { button, emitterLabel, h, isFocused, tid, transcriptList } from '../ui-kit';
 import { sdrsOnLaptop } from './bench-model';
+import { OverloadNote } from './overload-note';
 import { defaultStepHz, effectiveStepHz, formatStep, parseFrequencyEntry, readEngineMeter, stepTune, TUNING_STEPS_HZ } from './sdr-app-tuning';
 import { createBandRibbon } from './sdr-band-ribbon';
 import { SdrDisplayControls } from './sdr-display-controls';
@@ -56,8 +58,8 @@ const SIM_HACKRF_RATE_HZ = 4_000_000;
 export const SDR_FILTER_PRESETS = [500, 2400, 3000, 6000, 9000, 12500, 15000, 25000];
 /** Display span presets, Hz */
 export const SDR_SPAN_PRESETS = [25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
-/** Digit places shown, in Hz: 100 MHz down to 100 Hz */
-const PLACES = [1e8, 1e7, 1e6, 1e5, 1e4, 1e3, 1e2];
+/** Digit places shown, in Hz: 1 GHz down to 100 Hz */
+const PLACES = [1e9, 1e8, 1e7, 1e6, 1e5, 1e4, 1e3, 1e2];
 
 /** One reading the learner took with "Record reading" (history mode 'recorded') */
 export interface RecordedReading {
@@ -302,6 +304,7 @@ export class SdrApp {
 
   dispose(): void {
     setLiveReadoutSource(null);
+    setProgramReceiver(null);
     if (this.opts_.simulatedRadio?.scene) setEngineReadingSource(null);
     this.offEngine_();
     this.spectrum_.dispose();
@@ -319,6 +322,7 @@ export class SdrApp {
     if (key !== this.builtFor_) {
       this.builtFor_ = key;
       this.sdrId_ = ready ? sdr : null;
+      setProgramReceiver(this.sdrId_);
       // Receiver audio listens through the receiver the program is using
       if (ready && sdr !== this.audioDevice_) {
         this.audioDevice_ = sdr;
@@ -490,8 +494,8 @@ export class SdrApp {
     // --- Frequency display: click top half of a digit to raise it, bottom half to lower it; wheel or Up/Down steps it
     const freq = h('div', { class: 'ham-sdr-freq', id: tid('ham-sdr', id, 'freq'), 'data-testid': tid('ham-sdr', id, 'freq'), role: 'group', 'aria-label': 'Frequency' });
     const digits: { place: number; el: HTMLElement }[] = [];
-    PLACES.forEach((place, i) => {
-      if (i === 3) freq.append(h('span', { class: 'ham-sdr-dot', text: '.' }));
+    PLACES.forEach((place) => {
+      if (place === 1e5) freq.append(h('span', { class: 'ham-sdr-dot', text: '.' }));
       const stepBy = (dir: 1 | -1): void => tuneTo(stepDigit(tunedHz(), place, dir));
       const half = (dir: 1 | -1): HTMLButtonElement => {
         const b = button(
@@ -516,6 +520,8 @@ export class SdrApp {
         stepBy(e.deltaY < 0 ? 1 : -1);
       });
       freq.append(cell);
+      // Below 1 GHz there is no leading digit
+      if (place === 1e9) this.syncs_.push((r) => cell.toggleAttribute('hidden', rxTunedHz(r) < place));
       digits.push({ place, el: face });
     });
     freq.append(h('span', { class: 'ham-sdr-unit', text: 'MHz' }));
@@ -819,6 +825,8 @@ export class SdrApp {
       const wide = (engine.active && engine.source === 'hackrf') || (this.opts_.simulatedRadio !== undefined && this.simModel_() === 'hackrf');
       rfGain.style.display = wide ? 'none' : '';
     });
+    const overload = new OverloadNote();
+    rfGain.append(overload.atGain);
     const sliders = h(
       'div',
       { class: 'ham-sdr-sliders' },
@@ -913,7 +921,9 @@ export class SdrApp {
       const best = bestLive(live);
       const audioState = canPlay ? (audioOn ? 'on' : 'off') : undefined;
       const scene = this.opts_.simulatedRadio?.scene;
-      const fromEngine = scene && !best && sdrEngine().active ? engineStatus(r, mm.receiveEngineReading(id), scene.stations, { describe, audio: audioState }) : null;
+      // A transmission elsewhere in the band is not what this receiver is tuned to
+      const elsewhere = !best || (!best.audible && Math.abs(best.offsetHz) > r.filterHz);
+      const fromEngine = scene && elsewhere && sdrEngine().active ? engineStatus(r, mm.receiveEngineReading(id), scene.stations, { describe, audio: audioState }) : null;
       const st =
         fromEngine ??
         liveStatus(r, live, (e) => emitterLabel(mm, e), {
@@ -1004,7 +1014,9 @@ export class SdrApp {
       'Record a signal reading'
     );
     const heard = h('div', { class: 'ham-sdr-heard', 'data-testid': tid('ham-sdr', id, 'heard') });
+    const readings = h('ol', { class: 'ham-sdr-readings', 'data-testid': tid('ham-sdr', id, 'readings'), 'aria-label': 'Your readings', hidden: true });
     this.syncs_.push((_r, mm) => {
+      renderReadings(readings, mm.measurements({ instrument: 'receiver', quantity: ABOVE_NOISE, placement: { receiver: id } }));
       const describe = this.opts_.descriptions ? this.opts_.descriptions.get() : this.describe_;
       if (this.opts_.history === 'recorded') this.renderRecorded_(heard, describe);
       else transcriptList(mm, heard, 'Nothing recorded yet.', { historical: true, percent: describe });
@@ -1129,6 +1141,10 @@ export class SdrApp {
       }
       if (mission && engine.simulated && engine.source === 'rtlsdr' && engine.config.tunerGainDb !== this.missionGainDb_()) engine.setTunerGain(this.missionGainDb_());
       engineControls?.sync();
+      // Beside the gain that the running receiver uses
+      const gains = engineControls && engine.active && engine.source === 'hackrf' ? engineControls.gains : rfGain;
+      if (overload.atGain.parentElement !== gains) gains.append(overload.atGain);
+      overload.sync(engineControls?.overloadAdvice() ?? null, engine.active);
       this.followEngineAudio_();
       const engineOn = engine.active;
       // Training aids belong to the station's model; the running receiver has none of them
@@ -1197,7 +1213,8 @@ export class SdrApp {
       h('div', { class: 'ham-sdr-tool-label', text: captionLabel }),
       caption,
       describeRow,
-      record
+      record,
+      readings
     );
     const channels = m.config.channelScan?.receiver === id ? this.channels_(id) : null;
     const side = h(
@@ -1214,7 +1231,7 @@ export class SdrApp {
     );
     this.el.append(
       h('div', { class: 'sdr-topbar' }, freq, h('div', { class: 'ham-sdr-type-row' }, typed, enter), stepRow, modes, chip('Filter', filterVal), chip('Span', spanVal), level),
-      h('div', { class: 'sdr-work' }, h('div', { class: 'sdr-main' }, specHost, waterfallStrip, ribbon.el), side)
+      h('div', { class: 'sdr-work' }, h('div', { class: 'sdr-main' }, specHost, overload.onSpectrum, overload.status, waterfallStrip, ribbon.el), side)
     );
     this.spectrum_.mount(specHost, this.ctx_);
     this.spectrumMounted_ = true;
@@ -1224,6 +1241,41 @@ export class SdrApp {
 }
 
 const SDR_EMPTY_RECORDED = 'Nothing recorded yet.';
+
+/** Readings in view under "Record reading": enough to compare a start and a few changes */
+const READINGS_SHOWN = 8;
+const PLACE_WORDS: Readonly<Record<string, string>> = { bench: 'on the bench', sill: 'on the sill', mast: 'on the mast' };
+
+/** How the antenna stood when a reading was taken, as the player set it */
+function antennaWords(c: HamMeasurement['context'] = {}): string {
+  const words: string[] = [];
+  if (c.armACm !== undefined) words.push(c.armACm === c.armBCm ? `${c.armACm} cm arms` : `arms ${c.armACm} and ${c.armBCm} cm`);
+  if (c.armACm !== undefined && c.orientation !== undefined) words.push(c.orientation === 'horizontal' ? 'level' : 'upright');
+  const place = PLACE_WORDS[String(c.place)];
+  if (place) words.push(place);
+
+  return words.join(', ');
+}
+
+/** The readings the player took, newest last, so one change can be compared with the next */
+function renderReadings(host: HTMLElement, taken: readonly HamMeasurement[]): void {
+  const sig = `${taken.length}|${taken.at(-1)?.id ?? ''}`;
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  host.hidden = taken.length === 0;
+  host.replaceChildren(
+    ...taken
+      .slice(-READINGS_SHOWN)
+      .map((x) =>
+        h(
+          'li',
+          {},
+          h('strong', { text: `${x.value} dB above noise` }),
+          h('span', { text: [`${Number(x.context?.tunedMHz).toFixed(3)} MHz ${x.context?.mode}`, antennaWords(x.context)].filter(Boolean).join(' · ') })
+        )
+      )
+  );
+}
 
 /** A part of the side column that its heading folds away; `folded` keeps the choice when the program is built again */
 function foldingSection(key: string, label: string, folded: Set<string>, kids: HTMLElement[]): HTMLElement {

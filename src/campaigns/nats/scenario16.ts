@@ -179,9 +179,9 @@ export const scenario16Data: ScenarioData = {
           description: 'Take the Lead',
           params: {
             character: Character.SYSTEM,
-            question: 'Three alarms are active on VT-01 and SeaLink is on the line. How do you proceed?',
+            question: 'Three faults are active on VT-01 and SeaLink is on the line. How do you proceed?',
             options: [
-              'Triage all three alarms first, then act in priority order: RF safety, customer impact, equipment health',
+              'Triage all three faults first, then act in priority order: RF safety, customer impact, equipment health',
               'Clear the alarms in order of effort: easiest fault first to bring the alarm count down, then the hard ones',
               'Report to Dana first, then act on her direction, with no equipment changes until she gives the order',
               'Power cycle the whole RF chain first, resetting the BUC, LNB and HPA at once, then triage whatever is left',
@@ -244,7 +244,7 @@ export const scenario16Data: ScenarioData = {
           description: 'Identify Concurrent Faults',
           params: {
             character: Character.SYSTEM,
-            question: 'Which alarms are active on VT-01 right now?',
+            question: 'Which faults do the alarms on VT-01 show right now?',
             options: [
               'BUC over-temperature, LNB reference unlocked, HPA overdriven',
               'BUC reference unlocked and high current, LNB over-temperature, HPA output disabled',
@@ -254,7 +254,7 @@ export const scenario16Data: ScenarioData = {
             reviewHint: 'Read the active alarm list at Vermont and match each entry to a unit.',
             correctIndex: 0,
             explanation:
-              "Three unrelated alarms are active at once. The BUC and HPA conditions threaten the equipment and the uplink spectrum, while the LNB condition degrades the customer's receive side because its free-running LO costs the TIDEMARK-1 carrier about 3 dB of Es/N0. Es/N0 is the signal-to-noise ratio per symbol.",
+              "Three unrelated faults are active at once, and one fault can raise more than one alarm. The BUC and HPA conditions threaten the equipment and the uplink spectrum, while the LNB condition degrades the customer's receive side because its free-running LO costs the TIDEMARK-1 carrier about 3 dB of Es/N0. Es/N0 is the signal-to-noise ratio per symbol.",
             pointPenalty: 10,
           },
           mustMaintain: false,
@@ -778,7 +778,7 @@ export const scenario16Data: ScenarioData = {
         },
         {
           type: 'buc-temperature-normal',
-          description: 'BUC Thermal Normal',
+          description: 'BUC Below Its Trip Temperature',
           params: { maxTemperature: 70 },
           mustMaintain: true,
         },
@@ -805,8 +805,8 @@ export const scenario16Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'Which statement describes VT-01 after the recovery?',
             options: [
-              'All three faults cleared - BUC thermal normal, LNB locked, HPA within back-off - link operational',
-              'Two faults cleared - BUC thermal normal, HPA within back-off, LNB still degraded - link returned to service',
+              'All three faults cleared - BUC below its trip temperature and cooling, LNB locked, HPA within back-off - link operational',
+              'Two faults cleared - BUC below its trip temperature and cooling, HPA within back-off, LNB still degraded - link returned to service',
               'One fault cleared - HPA within back-off, BUC still warm, LNB still unlocked - link marked partial recovery',
               'No faults cleared - BUC still hot, LNB still unlocked, HPA still overdriven - link down, escalate to Dana',
             ],

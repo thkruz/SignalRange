@@ -47,6 +47,34 @@ describe('PendingQuizIndicator', () => {
     });
   });
 
+  describe('Place', () => {
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+
+    it('steps aside when a window opens under it, and returns when the window closes', () => {
+      const el = document.querySelector<HTMLElement>('.pending-quiz-indicator') as HTMLElement;
+      vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(rect(400, 96, 200, 50));
+      vi.stubGlobal('innerWidth', 1000);
+      eventBus.emit(Events.QUIZ_PENDING, { objectiveId: 'o', conditionIndex: 0 });
+      vi.runAllTimers();
+      expect(el.style.left).toBe('');
+
+      const paper = document.createElement('div');
+      paper.className = 'draggable-box';
+      paper.getBoundingClientRect = () => rect(450, 90, 300, 400);
+      document.body.appendChild(paper);
+      document.body.click();
+      vi.runAllTimers();
+      // Right edge 8 px left of the paper
+      expect(el.style.left).toBe('342px');
+
+      paper.remove();
+      document.body.click();
+      vi.runAllTimers();
+      expect(el.style.left).toBe('');
+      vi.unstubAllGlobals();
+    });
+  });
+
   describe('DOM Creation', () => {
     it('should create indicator element on instantiation', () => {
       const indicatorElement = document.querySelector('.pending-quiz-indicator');

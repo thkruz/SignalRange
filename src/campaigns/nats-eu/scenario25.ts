@@ -116,6 +116,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'There are four segments, and the operator sits in one of them. Rotterdam flies the satellite from the ground, and the analysts use the product rather than the station, so they’re the user segment. The link segment is where the fortnight happened, because the carrier, the replay and the denial were all attacks on the link, seen from the ground.',
+            reviewHint: 'For each item, ask if it is in orbit, on the ground, the radio path, or the user of the data.',
             pointPenalty: 5,
             documentLine: 'Stop 1: segments - ground (GW-01, Rotterdam ops), space (MERIDIAN), link (Ku up/down), user (imagery analysts).',
           },
@@ -148,6 +149,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The order follows the satellite’s life: the station is the first thing a new satellite talks to, spends most of its time on routine operations and anomaly response, and sends the disposal commands at the end. Routine operations and anomaly response are what the fortnight was made of. The other lists skip a phase or put commissioning before launch.',
+            reviewHint: "Follow a satellite's life from its first day in orbit to its last, and check no phase is skipped.",
             pointPenalty: 5,
             documentLine: 'Stop 2: lifetime - LEOP, commissioning, routine ops, anomaly response, end of life.',
           },
@@ -181,6 +183,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The operator owns what happens at the console in the next minute and proposes everything else. A decision with a cost the site can’t undo belongs to the level that can, which is why one night a key was nearly zeroized on principle and this stop exists. The other answers hand all four calls to one person.',
+            reviewHint: 'For each decision, ask how much it costs if wrong, and who has the authority to accept that.',
             pointPenalty: 5,
             documentLine:
               'Stop 3: decision ownership - operator (console, proposes), site lead (holds), constellation ops (concurs), CSIRT (zeroize, compromise), Group (regulator).',
@@ -214,6 +217,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The ground is where the attack surface is, because the ground is where everything else is, including the only path to the satellite. A failed-login burst, a contractor account, a config export, a carrier from 24 km away and a replay of our own frames all needed nothing in orbit.',
+            reviewHint: 'Think about what each April event touched, and what an attacker can reach from the ground.',
             pointPenalty: 5,
             documentLine: 'Stop 4: the ground is the soft target - people, accounts, vendors, an outside edge, open RF; the bird is reached through it.',
           },
@@ -247,6 +251,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The effect is what the attacker gets, not what the incident looked like on the analyzer. The carrier dented the video, so it degraded the link, and the false time reference deceived. The jammed uplink denied. A replayed frame and an exported config are both exploitation, because they use our own command path, or our knowledge of it, against us.',
+            reviewHint: 'For each incident, ask what the attacker gained: a blocked, weaker, false or borrowed service.',
             pointPenalty: 5,
             documentLine: 'Stop 5: effects - carrier = degrade, spoof = deceive, uplink jam = deny, replay = exploit, config export = exploit.',
           },
@@ -279,6 +284,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'C/N is the symptom on our side of the wall. The consequence is on the customer’s side: a product not delivered, a decision made without it, and a window that doesn’t come back. The report says that first and then says when the next opportunity is, which is the following pass.',
+            reviewHint: 'Describe the loss as the customer sees it, not as a reading on your receiver.',
             pointPenalty: 5,
             documentLine: 'Stop 6: consequence framing - state the product not delivered and the decision affected, then the next opportunity; C/N is the symptom.',
           },
@@ -314,6 +320,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'One segment carries every command that moves the dish, tunes the LNB, sets the modems and disciplines the reference, and the Security console watches that segment. That’s why the audit log is the most useful screen on the station, and why the boundary of the segment is the thing to defend.',
+            reviewHint: 'Follow a command from your workstation to each unit, and note which network carries it.',
             pointPenalty: 5,
             documentLine: 'Stop 7: M&C path - workstation -> M&C segment -> ACU / RF front end / modems / GPSDO management ports; console watches the segment.',
           },
@@ -346,6 +353,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Operational equipment is judged by whether the pass happens, so an unplanned update, or a scanning agent that can stall a control loop, is a risk to the mission and not a fix. Security on it means maintenance windows, verified images, logging and a boundary, not an agent and a reboot on a Tuesday.',
+            reviewHint: 'Think about what matters most on equipment that must work at a fixed pass time.',
             pointPenalty: 5,
             documentLine: 'Stop 8a: OT is not IT - availability first, vendor-qualified firmware, changes in windows from verified images, logged.',
           },
@@ -366,6 +374,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'There are two boundaries, each with a short list of what crosses it, and nothing on the M&C segment reaches the internet directly. A vendor session that arrives on the M&C segment from the internet has crossed both without appearing on either list, which is what the fourth drill covers.',
+            reviewHint: 'Think about each network between the units and the internet, and what really needs to cross.',
             pointPenalty: 5,
             documentLine: 'Stop 8b: boundaries - M&C | corporate (monitoring out only), corporate | internet (jump host, ticketed vendor access).',
           },
@@ -399,6 +408,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The gain outside the mainlobe is small but it isn’t zero. The sidelobe envelope sits tens of dB below the peak in every direction, and the nulls between sidelobes are narrow, so no direction is deaf. A strong emitter nearby doesn’t need much gain to get in. The mainlobe answer fails because the emitter was south-west of a dish pointed north.',
+            reviewHint: "Think about the dish's antenna pattern: does its gain drop to zero outside the main beam?",
             pointPenalty: 5,
             documentLine:
               'Stop 9: pattern - mainlobe ~1 deg, sidelobe envelope tens of dB down in every direction, narrow nulls; a strong nearby emitter enters through a sidelobe.',
@@ -433,6 +443,7 @@ export const natsEuScenario25Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The carrier arrived at the highest point of a pass whose time somebody knew, so the schedule is targeting information and the config export is a map. The station also gives itself away: a dish pointed at the sky, a BUC keyed up and a beacon locked are all observable from outside, so a pass is a public event to anyone watching. The list is short, and the discipline is to keep it that way.',
+            reviewHint: 'Ask what someone planning to disrupt a pass could learn from each item that leaves the site.',
             pointPenalty: 5,
             documentLine:
               'Stop 10: OPSEC - schedule, frequency plan/config, key dates, staffing/vendor visits stay inside; the station’s own emissions and pointing are observable.',

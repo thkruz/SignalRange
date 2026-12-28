@@ -314,6 +314,8 @@ export interface SimulationSettings {
     /** COMSEC key ids shown on the TT&C card; confirming a rotation swaps keyId for rotatedKeyId (Phase 35 E5) */
     keyId?: string;
     rotatedKeyId?: string;
+    /** Id of the traffic key on the payload panels, for a mission that has it as separate material from the command key */
+    trafficKeyId?: string;
     /** Days of key life after a confirmed rotation (default 90; panel floors, so N shows N-1) */
     rotatedKeyValidDays?: number;
     /** Initial command key status; 'Pending Rotation' starts with a key that needs rotating (default 'Valid') */

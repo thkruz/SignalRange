@@ -24,6 +24,7 @@ import { hamSdrO05Data, O05_HIGH_HZ, O05_LOW_HZ, O05_SCENE, O05_SEED, O05_TOLERA
 import { hamSdrO06Data, O06_ARM_CM, O06_BEACON_HZ, O06_LEVEL_SNR_DB, O06_SHORT_M } from '../../../src/campaigns/ham-sdr/tech/o06-length-direction-place';
 import { evaluateWith } from '../../../src/ham/ham-conditions';
 import { HamStationManager } from '../../../src/ham/ham-station-manager';
+import { ABOVE_NOISE } from '../../../src/ham/station/station-record';
 import type { ScenarioData } from '../../../src/ScenarioData';
 import { isScenarioLocked } from '../../../src/scenario-manager';
 import { wideSpans } from '../../../src/sdr/engine/engine-math';
@@ -459,6 +460,27 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(level - long).toBeGreaterThan(long - start + 3);
     expect(long - start).toBeGreaterThan(sill - level + 1);
 
+    // The same three changes as the player's own recorded readings show them: no tie, and never another station
+    const recorded = (
+      [
+        [O06_SHORT_M, 'vertical', 'bench'],
+        [right, 'vertical', 'bench'],
+        [right, 'horizontal', 'bench'],
+        [right, 'horizontal', 'sill'],
+      ] as const
+    ).map(([arm, orientation, place]) => {
+      set(arm, orientation, place);
+      const said = h.actOk({ type: 'rx.record', deviceId: 'sdr', emitterId: 'club-net-1' }).message;
+      expect(said).toMatch(/^Recorded: 144\.290 MHz, \d+ dB above noise\.$/u);
+      const last = h.m.lastMeasurement({ quantity: ABOVE_NOISE });
+      expect(last?.context).toMatchObject({ armACm: Math.round(arm * 1000) / 10, orientation, place });
+
+      return last?.value as number;
+    });
+    const [byLength, byTurning, bySill] = [1, 2, 3].map((i) => recorded[i] - recorded[i - 1]);
+    expect(byTurning).toBeGreaterThan(byLength + 3);
+    expect(byLength).toBeGreaterThan(bySill + 2);
+
     // No two of the three are enough for the last step, and no other pair reaches the one before it
     expect(set(right, 'vertical', 'sill')).toBeLessThan(O06_LEVEL_SNR_DB);
     expect(h.ok('move-to-the-sill')).toBe(false);
@@ -466,7 +488,7 @@ describe('the opening missions', { timeout: 120_000 }, () => {
     expect(h.ok('move-to-the-sill')).toBe(false);
     expect([start, long, level, sill].map((x) => Math.round(x))).toMatchInlineSnapshot(`
       [
-        -1,
+        -6,
         11,
         31,
         38,

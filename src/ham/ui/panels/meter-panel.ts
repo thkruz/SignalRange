@@ -5,7 +5,8 @@
  * socket, a rotary switch for each probe (the target circuit's test points on the practice board or DC
  * system), a rotary switch for the series break-point for current readings and a Read button. Each
  * rotary switch drives a real select that reads out the position (and keeps the keyboard and test ids
- * working). Probes are placed and read in one step on Read (meter.place then meter.read).
+ * working). A probe stays where it is put: each move is kept in the station (meter.place), so it is there again
+ * after the player leaves the meter or reloads. Read places the probes and reads in one step.
  *
  * Test ids (<dmm> = multimeter device id):
  *   ham-meter-<dmm>-mode-{OFF|DCV|DCA|OHM|CONT}, -socket, -target, -red, -black, -series, -read,
@@ -23,7 +24,8 @@ import { paintedFace } from './painted-face';
 import { inService, setText, T } from './panel-util';
 import { TrxKnob } from './trx-knob';
 
-const BOARD_POINTS: [string, string][] = [
+/** The names are also printed on the board on the bench (practice-board.json of the model) */
+export const BOARD_POINTS: [string, string][] = [
   ['tp-supply+', 'SUP+'],
   ['tp-supply-', 'SUP−'],
   ['tp-f1-in', 'F1 IN'],
@@ -166,7 +168,10 @@ export class MeterPanel implements StationPanel {
       this.targets_.map((t) => ({ value: t.id, label: t.label })),
       t0?.id ?? ''
     );
-    this.targetEl_.addEventListener('change', () => this.fillPoints_());
+    this.targetEl_.addEventListener('change', () => {
+      this.fillPoints_();
+      this.keepProbes_();
+    });
     this.redEl_ = select(T('ham-meter', d, 'red'), 'Red probe', [], '');
     this.blackEl_ = select(T('ham-meter', d, 'black'), 'Black probe', [], '');
     this.seriesEl_ = select(T('ham-meter', d, 'series'), 'Insert in series at', [], '');
@@ -174,11 +179,14 @@ export class MeterPanel implements StationPanel {
     const rotary = (label: string, sel: HTMLSelectElement, legend: string): { slot: HTMLElement; field: HTMLElement } => {
       const slot = h('div', { class: 'meter-knob-slot' });
       this.probeSlots_.push({ sel, slot, legend });
-      sel.addEventListener('change', () => this.probeKnobs_.find((k) => k.sel === sel)?.knob.show(sel.selectedIndex));
+      sel.addEventListener('change', () => {
+        this.probeKnobs_.find((k) => k.sel === sel)?.knob.show(sel.selectedIndex);
+        this.keepProbes_();
+      });
 
       return { slot, field: h('div', { class: 'meter-rotary' }, h('label', { class: 'form-label', for: sel.id, text: label }), sel) };
     };
-    this.fillPoints_();
+    this.showKept_(m);
 
     const field = (label: string, el: HTMLElement): HTMLElement => h('div', {}, h('label', { class: 'form-label', for: el.id, text: label }), el);
     const read = button(T('ham-meter', d, 'read'), 'READ', () => this.read_(), 'pf-key pf-read pf-round', 'Read');
@@ -244,6 +252,30 @@ export class MeterPanel implements StationPanel {
     this.buildProbeKnobs_();
   }
 
+  /** The circuit and the points the probes were left at */
+  private showKept_(m: HamStationManager): void {
+    const { targetId, placement } = m.meterState();
+    const isKept = this.targets_.some((t) => t.id === targetId);
+    if (isKept && targetId) this.targetEl_.value = targetId;
+    this.fillPoints_();
+    if (!isKept) return;
+    const { red, black, series } = placement ?? {};
+    for (const [sel, value] of [
+      [this.redEl_, red],
+      [this.blackEl_, black],
+      [this.seriesEl_, series],
+    ] as const) {
+      const at = [...sel.options].findIndex((o) => o.value === value);
+      if (at >= 0) sel.selectedIndex = at;
+    }
+  }
+
+  /** Straight to the station: a message at each click of a knob would cover the names of the points and the last reading */
+  private keepProbes_(): void {
+    const t = this.target_();
+    if (t) this.ctx_.manager.act({ type: 'meter.place', targetId: t.id, red: this.redEl_.value, black: this.blackEl_.value, series: this.seriesEl_.value || undefined });
+  }
+
   /** One rotary switch per probe select, sized to the circuit's list of points */
   private buildProbeKnobs_(): void {
     for (const k of this.probeKnobs_) k.knob.dispose();
@@ -262,6 +294,7 @@ export class MeterPanel implements StationPanel {
         format: (v) => sel.options[v]?.textContent ?? '',
         onTurn: (v) => {
           sel.selectedIndex = v;
+          this.keepProbes_();
         },
       });
       knob.show(sel.selectedIndex);
@@ -296,6 +329,8 @@ export class MeterPanel implements StationPanel {
         mode: this.mode_,
         socket: this.socket_,
       };
+    // The reading names only the points it used; the station keeps all of them
+    this.keepProbes_();
     this.render_();
   }
 

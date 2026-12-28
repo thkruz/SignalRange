@@ -40,7 +40,7 @@ export const hamTechS07Data: ScenarioData = {
         nice: ['T0237', 'K0761'],
         title: 'Reproduce the Reset Safely',
         description:
-          'With the dummy load connected, key the radio for a short test and watch it reset. The station log records the supply and radio voltages at the moment of the reset.',
+          'With the dummy load connected, key the radio for a short test and watch it reset. The Station log in the Logbook records the supply voltage, the radio voltage and the current just before the reset. Look at them under Measurements.',
         points: 15,
         conditions: [
           dummyLoadUsed({ radioId: 'mobile' }, 'Short test transmitted into the dummy load'),
@@ -85,7 +85,7 @@ export const hamTechS07Data: ScenarioData = {
         id: 'repair-lead',
         nice: ['T1589', 'S0594'],
         title: 'Repair the Isolated Lead',
-        description: 'Inspect the lead, power the supply off, replace the lead and keep the fuse. Then power the supply and the radio back on.',
+        description: 'Switch the supply off first. Then check the lead, replace it and keep the fuse. Afterward, power the supply and the radio back on.',
         points: 20,
         conditions: [
           eventHappened('inspect:psu', {}, 'Lead inspected'),

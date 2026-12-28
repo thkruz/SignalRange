@@ -234,6 +234,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Persistence is a fact for the report, not a verdict for the console. The call is still made on the evidence in front of you; what a second appearance changes is how carefully that evidence is kept. SAR-2 rises in eighteen minutes.',
+            reviewHint: "Think about what a repeat can show on its own and what you still have to judge from today's evidence.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -274,6 +275,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'It’s an empty sky, not a fault. The analyzer doesn’t raise alarms and the notch filter is powered and idle; the only thing on the board is the AGC no-carrier warning, and it clears at AOS.',
+            reviewHint: 'Think about what the station reads before a satellite rises and which items can raise alarms.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -479,6 +481,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'A radar sweeps in seconds, a thermal cycle drifts, and an accident is continuous or random. A minute-scale cadence that repeats to the second is a switch, so it argues intent. It goes in the report as a measured number (first seen, period, on-time), not as a conclusion.',
+            reviewHint: 'Compare a repeating on and off pattern with how accidents, faults and radar scans usually behave.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -620,6 +623,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'You receive on the frequency the satellite transmits on, so there’s nowhere to retune to. The notch is the surgical tool: it takes 2 MHz out of your 36, costs you a fraction of a dB, and is reversible the moment they stop.',
+            reviewHint: 'Think about which frequency the satellite sends on and what a filter does to the wanted signal.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -660,6 +664,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The line the regulator can act on has numbers, times and a second station in it. “Same as Monday” and “deliberate” are conclusions, and the report carries the measurements those conclusions will be drawn from.',
+            reviewHint: 'Pick the line with measured numbers and times, and no conclusion that you cannot support.',
             pointPenalty: 5,
             documentSection: 'Events',
             documentLine:
@@ -790,6 +795,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'You changed frequency between passes because the plan said to, and the carrier changed with you, to a frequency inside the new band, at the right time. That’s the configuration export from Monday night, in use. It’s an indicator of capability and of intent. It isn’t attribution, and the report doesn’t say who.',
+            reviewHint: 'Think about what someone needs to know to move with your retune, and what that leaves unproven.',
             pointPenalty: 5,
             documentSection: 'Events',
             documentLine:
@@ -827,6 +833,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The package is evidence, not conclusion: what was received, at what settings, when, at which sites, and with what effect. Attribution belongs to the regulator and to whoever has direction-finding equipment. The security incident is a separate record with a separate reader.',
+            reviewHint: 'Think about what a regulator can check for itself and what is only your conclusion.',
             pointPenalty: 5,
             documentSection: 'Regulator',
             documentLine:
@@ -863,6 +870,7 @@ export const natsEuScenario18Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Notch 1 was set for 1374 and the carrier arrived at 1410. You knew the plan, and so did they. Tomorrow the notches are staged before the pass, and the plan is assumed compromised until it’s reissued. That’s the line that changes something; Shetland isn’t a fix for Galway.',
+            reviewHint: 'Ask what the second event showed about the preparation before the pass, and how to fix that.',
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

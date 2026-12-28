@@ -83,7 +83,7 @@ const audioCauseSheet: Worksheet = {
     },
   ],
   explanation:
-    'Overdrive follows the gain: it shows at any power and clears when you lower the gain. RF feedback follows the power: the voice is fine, the carrier carries hum, and a choke on the feed line (or more distance) cures it. Turning the gain down does nothing for feedback.',
+    'Overdrive follows the gain: it shows at any power and clears when you lower the gain. RF feedback follows the power: the voice is fine, the carrier carries hum, and a choke on the feed line (or more distance) cures it. A choke goes on the cable that carries the stray energy. Here that is the feed line, which runs beside the microphone cable. At another station it may be the microphone cable itself, so change one cable at a time and test again. Turning the gain down does nothing for feedback.',
   wrongFeedback: {
     'follows-gain': 'Compare the two reports. Which problem stayed when you cut the power?',
     'follows-power': 'This symptom appeared only at high power and went away at low power.',

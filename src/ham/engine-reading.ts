@@ -48,6 +48,17 @@ export function setEngineReadingSource(s: EngineReadingSource | null): void {
   source_ = s;
 }
 
+/** The receiver the SDR program is showing now. The laptop screen on the bench shows the same one */
+let programReceiver_: string | null = null;
+
+export function setProgramReceiver(receiverId: string | null): void {
+  programReceiver_ = receiverId;
+}
+
+export function programReceiver(): string | null {
+  return programReceiver_;
+}
+
 export function engineReading(receiverId: string): EngineReading | null {
   return source_?.(receiverId) ?? null;
 }

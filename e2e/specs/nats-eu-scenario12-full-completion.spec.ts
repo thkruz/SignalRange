@@ -88,7 +88,7 @@ test.describe('nats-eu Scenario 12 Full Completion', () => {
   test('[review-mission-brief] reads the test plan and why the order matters', async () => {
     await missionControl.openMissionBrief();
     await missionControl.closeMissionBrief();
-    await answerSystemQuiz(page, 'Each step is evidence for the next');
+    await answerSystemQuiz(page, 'Each step rests on the one before');
     await dismissDialogIfPresent(page);
     await waitForObjectiveComplete(missionControl, 'Read the Test Plan');
   });

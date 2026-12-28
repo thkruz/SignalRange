@@ -85,7 +85,7 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     id: 'transit-geometry-quiz',
     title: 'Transit Geometry',
     type: 'quiz',
-    correctAnswer: 'The Sun (about 20,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged',
+    correctAnswer: 'The Sun (about 56,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged',
   },
   {
     id: 'transit-predictability-quiz',
@@ -195,7 +195,7 @@ const SCENARIO_17_OBJECTIVES: Scenario17Objective[] = [
     id: 'post-event-sweep',
     title: 'Post-Event Alarm Sweep',
     type: 'quiz',
-    correctAnswer: 'Any alarm that survived the window, because the transit excuses exactly five minutes of sky noise and nothing else',
+    correctAnswer: 'Any alarm that stays after the sky noise has faded, because the transit explains the noise and the lost lock and nothing else',
   },
   {
     id: 'marcus-confirm',

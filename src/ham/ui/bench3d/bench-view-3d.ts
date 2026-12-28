@@ -13,7 +13,7 @@ import { cableClient, type Laid } from '@app/site3d/cables/cable-client';
 import type { PlacedInput } from '@app/site3d/cables/placed-input';
 import { between, spread } from '@app/site3d/cables/quick-form';
 import type { CableEnd } from '@app/site3d/cables/route-cables';
-import type { Pose } from '@app/site3d/interaction/camera';
+import { isInRoom, type Pose } from '@app/site3d/interaction/camera';
 import type { CloseLook, PartAction, PickablePart } from '@app/site3d/interaction/place';
 import { PlaceView } from '@app/site3d/interaction/place-view';
 import { unit } from '@app/site3d/layout/pose';
@@ -203,7 +203,7 @@ export class BenchView3d {
     private readonly place_: BenchPlace
   ) {
     this.ctx_ = this.telling_(ctx);
-    this.model_ = new BenchModel(this.ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at) });
+    this.model_ = new BenchModel(this.ctx_, { space: 'room', clamp: (_id, to) => this.space_.clamp(to), settle: (id, at) => this.settle_(id, at), rest: (id) => this.rest_(id) });
     this.model_.sync();
     const input = readBench(this.model_, this.ctx_.manager);
     this.space_ = new BenchSpace(place_, BenchSpace.takenBy(place_, input.parts));
@@ -579,6 +579,23 @@ export class BenchView3d {
     this.view_?.lookAt(devPick(id));
   }
 
+  /** What hangs on a side wall is looked at from the middle of the room over the chair and below the window, all else from the front and above */
+  private deviceLook_(id: string, size: Vec3, isCable: boolean): CloseLook {
+    const at = this.state_.parts.find((p) => p.id === id)?.at;
+    const { eyeRoom } = this.place_;
+    const x = at?.[0] ?? 0;
+    if (at && eyeRoom && (x < eyeRoom.low[0] || x > eyeRoom.high[0]) && isInRoom(at, eyeRoom))
+      return { size: Math.max(...size) * 1.4, dir: [-Math.sign(x), 0.65, 0.1], at: [x, at[1] - 0.43, at[2]] };
+
+    // Near and from above, so that all that is printed on it can be read, and to the left of the panel
+    if (at && this.ctx_.manager.device(id)?.kind === 'circuit-board') return { size: Math.max(...size) * 1.2, dir: [0.05, 0.9, 0.45], at: [at[0] + 0.027, at[1], at[2] + 0.012] };
+
+    // Under the bench: from low in front, or the edge of the bench hides the front of it
+    if (at && eyeRoom && !isCable && at[1] < 0.6 && at[2] < -0.6) return { size: Math.max(...size) * 1.7, dir: [0.12, 0.2, 0.97] };
+
+    return { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] };
+  }
+
   /** Far enough from the antenna to see it from tip to tip, wherever it stands */
   private antennaLook_(id: string): CloseLook | undefined {
     const part = this.state_.parts.find((p) => p.id === id);
@@ -684,7 +701,14 @@ export class BenchView3d {
   private actionsOf_(actions: readonly BenchAction[]): PartAction[] {
     return actions
       .filter((a) => a.id !== 'inspect')
-      .map((a) => ({ id: a.id, label: a.label, primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`, run: () => void a.run() }));
+      .map((a) => ({
+        id: a.id,
+        label: a.label,
+        // A click on a tight connector must not pull it out
+        named: a.id === 'disconnect',
+        primary: a.id === 'seat' || a.id === `program:${SDR_PROGRAM}`,
+        run: () => void a.run(),
+      }));
   }
 
   private device_(id: string): PickablePart {
@@ -694,6 +718,7 @@ export class BenchView3d {
     const size = this.state_.parts.find((p) => p.id === id)?.model.size ?? [0.2, 0.1, 0.2];
     const antenna = this.antennaAt_(id);
     const isDipole = this.state_.parts.find((p) => p.id === id)?.model.dipole != null;
+    const look = isLaptop ? undefined : isDipole || antenna ? this.antennaLook_(id) : this.deviceLook_(id, size, isCable);
 
     return {
       id: devPick(id),
@@ -714,18 +739,16 @@ export class BenchView3d {
             id: `job:${job.fieldId}:${option}`,
             label: `${job.part}: ${option}`,
             checked: job.chosen === option,
-            more: true,
+            // The laptop has no close look, so its menu is the only way to them
+            more: !isLaptop,
+            named: true,
             run: () => model.tagJob(job, option),
           }))
         ),
       ],
       // A click on the laptop starts its program, one on the antenna kit picks it up; the rest is in the menu. The arms of a
       // dipole are above the picture of the bench, so a click there steps back to see all of it, with its actions beside it
-      closeup: isLaptop
-        ? undefined
-        : isDipole || antenna
-          ? this.antennaLook_(id)
-          : { size: Math.max(0.16, Math.max(...size) * 1.7), dir: isCable ? [0, 0.8, 0.6] : [0.12, 0.62, 0.78] },
+      closeup: look && { ...look, room: this.place_.eyeRoom },
       controls: isDipole && !this.ctx_.manager.config.outside3d?.includes(id) ? this.controlsOf_(id) : undefined,
       attrs: () => ({ 'data-testid': tid('ham-bench-dev', id), 'data-dev': id, 'data-kind': model.thing(id)?.kind ?? '' }),
     };
@@ -1130,7 +1153,9 @@ export class BenchView3d {
     const own = this.state_.parts.find((p) => p.id === id);
     if (!own) return at;
     const others = this.state_.parts.filter((p) => p.id !== id && !this.model_.seats().has(p.id));
+    const isReceiver = this.model_.thing(id)?.kind === 'sdr';
     const isFree = (p: Point): boolean =>
+      (!isReceiver || this.space_.isClear(id, p, this.model_.seats())) &&
       others.every((o) => Math.hypot(o.at[0] - p.x, o.at[2] - p.y) > (size(own) + size(o)) * 0.85) &&
       this.space_.hasCableRoom(id, p, (x) => (this.model_.seats().has(x) ? undefined : this.model_.thing(x)?.kind));
     for (let r = 0; r < 0.5; r += 0.03) {
@@ -1142,6 +1167,13 @@ export class BenchView3d {
     }
 
     return at;
+  }
+
+  /** Where a receiver that came off has to go, null when it lies clear of everything */
+  private rest_(id: string): Point | null {
+    const at = this.model_.thing(id)?.kind === 'sdr' ? this.space_.where(id) : null;
+
+    return !at || this.space_.isClear(id, at, this.model_.seats()) ? null : this.settle_(id, at);
   }
 
   private readonly onClick_ = (ev: MouseEvent): void => {

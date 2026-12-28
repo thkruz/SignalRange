@@ -156,6 +156,12 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's right. The budget is arithmetic on known geometry and hardware, so you can do it now and spend the pass measuring instead of calculating. The measurement has to wait, because the receiver has nothing to read until the satellite rises. AOS is eighteen minutes away.",
+            reviewHint: 'Sort each step by whether it needs a signal from the satellite or only numbers you already have.',
+            wrongAnswerFeedback: [
+              '',
+              'The receiver reads C/N only from a signal, and there is none until the satellite rises.',
+              'One of the three is arithmetic. It needs the link budget numbers, not the satellite.',
+            ],
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -205,6 +211,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A carrier radiated on a pass nobody tasked you on breaks the flight rules, and an HPA that's enabled with nothing driving it amplifies its own noise into the feed. The downlink budget uses the satellite's EIRP, not the HPA's output, and the BUC doesn't feed the LNB's reference, so the lock and the link budget are unaffected either way. Today the station only listens, and the log has to show that it only listens. The transmit half of the license belongs to a later card.",
+            reviewHint: 'Think about what an amplifier can radiate on a shift where nobody tasked you to transmit.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -271,6 +278,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Everything in front of the first amplifier (the LNA) adds noise: the sky the beam looks through, the atmosphere at that elevation, the warm ground its sidelobes pick up, and the feed and OMT, the part that separates transmit from receive. Tsys is the sum of those, referenced to the LNA input. That's why the same LNB gives a different Tsys at a different elevation, and why the GPSDO and the survey rounding don't belong in the sum.",
+            reviewHint: 'Think about everything the signal passes through before it reaches the first amplifier.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -346,6 +354,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Path loss goes with the square of the range, so the change is 20 log10(2270 / 761) = 9.5 dB. That takes the 11 dB at culmination down to about 1.5 dB at the mask. Using 10 log instead of 20 log gives only 4.7 dB, and using 40 log gives 19 dB, and neither matches free-space loss. That one number is why the acceptance window is the middle of the pass and why nobody decodes at the horizon.',
+            reviewHint: 'Free-space loss follows the square of the range. Redo the decibel sum with the two distances.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -385,6 +394,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Culmination is the shortest range of the pass, so it gives the best C/N the station will see on this geometry, and the card is written against that number. AOS and LOS sit at the 5 degree mask, where the path loss is highest. The 14:22 culmination belongs to SAR-2, which isn't on the card.",
+            reviewHint: 'Think about where in a pass the range is shortest, and check which satellite the card names.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -518,6 +528,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The same elevation means the same slant range, the same path loss and the same sky noise, so C/N on a pass is a function of geometry. That means reading one leg predicts the other. A difference between the two legs would point to a fault, not to physics.',
+            reviewHint: 'Think about what sets path loss and sky noise at a given point in the pass.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -555,6 +566,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'The card records the prediction, the measurement, the margin over the 4.2 dB demodulator threshold, and the two leg readings that prove the curve. Margin is measured against the threshold, not against the prediction and not against the 8 dB service line. Written that way, Rotterdam can check the card tomorrow against a different pass.',
+            reviewHint: 'Read the test card objective again, and check what each margin is measured against.',
             pointPenalty: 5,
             documentSection: 'Measurement',
             documentLine:
@@ -601,6 +613,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A second satellite on a second geometry tests the model instead of leaning on one lucky measurement. A 25 degree pass at 828 km should come in around 10 dB, and if it does, the model holds across the constellation. The pass doesn't earn billing and it isn't exercise for the modem; it only checks that the first number repeats.",
+            reviewHint: 'Think about what one good result proves, and what a second geometry adds to it.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -663,6 +676,7 @@ export const natsEuScenario2Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "That's right. A good measurement from a broken model is luck, not acceptance. Agreement between the model and the measurement is what lets you predict tomorrow's pass, and every pass after it. With the two agreeing, GW-01 is accepted.",
+            reviewHint: 'Ask what a good number tells you if nobody knew beforehand what it should be.',
             pointPenalty: 5,
             documentSection: 'Verdict',
             documentLine:

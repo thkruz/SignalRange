@@ -161,7 +161,7 @@ test.describe('Scenario 17 Late Onset Regression', () => {
     await missionControlPage.selectTab('dashboard');
     await answerQuiz(page, 'Anything odd after the window opens gets blamed on the Sun, so a hidden fault only shows if the board was clean first');
     await dwell(page, 100); // transit-geometry-quiz: 120 s
-    await answerQuiz(page, 'The Sun (about 20,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged');
+    await answerQuiz(page, 'The Sun (about 56,000 K at C-band) passes through the beam behind the satellite, so noise soars and C/N collapses; the signal is unchanged');
     await dwell(page, 100); // transit-predictability-quiz: 120 s
     await answerQuiz(page, 'Twice a year near the equinoxes, a few minutes a day for several days, at times you can compute years ahead');
 

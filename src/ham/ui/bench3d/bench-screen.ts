@@ -4,6 +4,7 @@
  * receiver it says so, and nothing is drawn as a signal that the engine does not hear now.
  */
 
+import { programReceiver } from '@app/ham/engine-reading';
 import type { HamStationManager } from '@app/ham/ham-station-manager';
 import { rxTunedHz } from '@app/ham/radio/radio-settings';
 import { sdrEngine } from '@app/sdr/engine/engine-client';
@@ -57,6 +58,13 @@ function mark(g: CanvasRenderingContext2D): void {
   for (const y of [30, 40]) g.fillRect(43, y, 5, 5);
 }
 
+/** With two receivers on the laptop: the one the program is showing */
+export function receiverOnScreen(parts: readonly BenchPartInput[]): BenchPartInput | undefined {
+  const receivers = parts.filter((p) => p.kind === 'sdr' && p.isOn);
+
+  return receivers.find((p) => p.id === programReceiver()) ?? receivers[0];
+}
+
 export class BenchScreen {
   readonly canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   shows: ScreenShows = 'off';
@@ -77,12 +85,12 @@ export class BenchScreen {
     const g = this.canvas.getContext('2d');
     if (!g) return false;
     const isOn = parts.some((p) => p.kind === 'laptop' && p.isOn);
-    const receiver = parts.find((p) => p.kind === 'sdr' && p.isOn);
+    const receiver = receiverOnScreen(parts);
     const radio = receiver && manager.radio(receiver.id);
     const engine = sdrEngine();
     const shows: ScreenShows = !isOn ? 'off' : !radio ? 'no-receiver' : engine.state === 'running' ? 'live' : 'idle';
     const tuned = radio && isOn ? `${(rxTunedHz(radio) / 1e6).toFixed(3)} MHz` : '';
-    const said = `${shows} ${tuned}`;
+    const said = `${shows} ${receiver?.id ?? ''} ${tuned}`;
     const isNew = said !== this.said_;
     if (!isNew && (shows !== 'live' || engine.spectrumSeq === this.seq_)) return false;
     this.shows = shows;

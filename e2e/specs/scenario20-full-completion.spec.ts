@@ -34,7 +34,7 @@ const SCENARIO_20_OBJECTIVES: Scenario20Objective[] = [
     id: 'review-mission-brief',
     title: 'Review the Incident Brief',
     type: 'quiz',
-    correctAnswer: 'Read both boards before fixing either, because the order depends on the whole picture',
+    correctAnswer: 'Read both fault summaries in the brief before fixing either, because the order depends on the whole picture',
   },
 
   // PHASE 1: VERMONT - START THE SLOW RECOVERY

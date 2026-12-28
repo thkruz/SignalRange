@@ -205,7 +205,8 @@ export const hamTechS03Data: ScenarioData = {
         case 'exchange-signal-report':
           return {
             ...objective,
-            description: 'Choose Reply, send a signal report, release the key and listen for Sam.',
+            description:
+              'Choose Reply, send a signal report, release the key and listen for Sam. “Five by nine” is a report: the first number is how well you understand him, from 1 to 5. The second is how strong he is, from 1 to 9.',
             conditions: [contactItems('sam', ['report'], 'Signal report exchanged'), keyReleased('Key released')],
           };
         case 'close-the-contact':
@@ -236,7 +237,7 @@ export const hamTechS03Data: ScenarioData = {
     ),
     objectives: {
       'listen-before-calling': riley('Ten quiet seconds. Call Sam now, then let go of the key and listen.', Emotion.CONFIDENT),
-      'make-first-call': riley('Sam answered. Send him one signal report and give him time to reply.'),
+      'make-first-call': riley('Sam answered, so your call got through. Give him time to finish before you key again.'),
       'close-the-contact': riley('You signed off and released the key. Put the contact in your logbook.'),
       'log-contact': riley('You started by copying the club net. Now you have a contact of your own in the log. Nicely done.', Emotion.HAPPY),
     },

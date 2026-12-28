@@ -164,7 +164,7 @@ test.describe('nats-eu Scenario 11 Full Completion', () => {
   test('[beacon-level] reads the beacon level near culmination and logs it', async () => {
     await advanceMissionClockToUtc(page, '2027-03-22T09:14:30Z');
     await missionControl.selectTab('rx-analysis');
-    await answerSystemQuiz(page, 'A level against the prediction is the transmitter');
+    await answerSystemQuiz(page, "A number against the prediction tests the transmitter's health");
     await dismissDialogIfPresent(page);
     await closeWorkingDocumentIfOpen(page);
     await waitForObjectiveComplete(missionControl, 'Beacon Level', 60000);

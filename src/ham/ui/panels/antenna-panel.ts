@@ -209,16 +209,19 @@ export class AntennaPanel implements StationPanel {
   }
 
   private feedSnr_(m: HamStationManager, antennaId: string): string {
-    for (const rx of m.devices()) {
+    const fed = m.devices().filter((rx) => {
       const f = rx.radio?.vfoMHz;
-      if (!f || rx.spare || rx.removed) continue;
-      if (m.rfPath(rx.id, f).antennaDeviceId !== antennaId) continue;
+
+      return Boolean(f) && !rx.spare && !rx.removed && m.rfPath(rx.id, f as number).antennaDeviceId === antennaId;
+    });
+    // Behind a duplexer the antenna also feeds the radio that sends: the one to aim by is the receiver
+    const byUse = [...fed.filter((rx) => rx.kind === 'sdr'), ...fed.filter((rx) => rx.kind !== 'sdr')];
+    for (const rx of byUse) {
       const live = m.liveReception(rx.id);
-      if (live.length === 0) return `no signal on ${rx.label}`;
-      return `${fmt(Math.max(...live.map((e) => e.snrDb)), 1)} dB (${rx.label})`;
+      if (live.length > 0) return `${fmt(Math.max(...live.map((e) => e.snrDb)), 1)} dB (${rx.label})`;
     }
 
-    return 'no receiver connected';
+    return byUse.length > 0 ? `no signal on ${byUse[0].label}` : 'no receiver connected';
   }
 
   update(m: HamStationManager): void {

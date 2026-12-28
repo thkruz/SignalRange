@@ -7,12 +7,13 @@
  * the engine layer by test/campaigns/nats-eu-mechanics.test.ts.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GroundStation } from '../../../../src/assets/ground-station/ground-station';
 import { natsEuSandboxData } from '../../../../src/campaigns/nats-eu/sandbox';
 import { CommandingManager } from '../../../../src/commanding/commanding-manager';
 import { ContactScheduleManager } from '../../../../src/contact-schedule/contact-schedule-manager';
 import { EventBus } from '../../../../src/events/event-bus';
+import { Events } from '../../../../src/events/events';
 import { LinkBudgetManager } from '../../../../src/link-budget/link-budget-manager';
 import { CommandingTab } from '../../../../src/pages/mission-control/tabs/commanding-tab';
 import { ContactScheduleTab } from '../../../../src/pages/mission-control/tabs/contact-schedule-tab';
@@ -92,7 +93,7 @@ describe('LinkBudgetTab (M1)', () => {
   it('commits the C/N the operator was shown, not the frame under the click', () => {
     // The 1 s LEO position throttle drops one low frame into every second of a
     // pass. A click that sampled it would fail the commit on a reading nobody
-    // saw; Accept Link must commit the displayed value instead.
+    // saw; Commit Link must commit the displayed value instead.
     let liveSnrDb = 12;
     const station = {
       receivers: [
@@ -119,6 +120,61 @@ describe('LinkBudgetTab (M1)', () => {
     expect(LinkBudgetManager.getInstance().state.appliedMarginDb).toBeCloseTo(7.8, 6);
     expect(document.getElementById('lb-margin-badge')?.textContent).toBe('LINK GO');
 
+    tab.dispose();
+  });
+
+  it('shows the entries and the result again after a reload and after a station change', () => {
+    const entries = { 'lb-eirp': '50', 'lb-fspl': '180.7', 'lb-rxgain': '44.5', 'lb-noisetemp': '120', 'lb-bandwidth': '36', 'lb-miscloss': '2' };
+    const type = (id: string, value: string): void => {
+      setInput(id, value);
+      document.getElementById(id)?.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const shown = (): Record<string, string> => Object.fromEntries(Object.keys(entries).map((id) => [id, (document.getElementById(id) as HTMLInputElement).value]));
+    const newPage = (): LinkBudgetTab => {
+      document.body.innerHTML = '<div id="canvas-content"></div>';
+
+      return new LinkBudgetTab(stubGroundStation(12), 'canvas-content');
+    };
+
+    let tab = newPage();
+    for (const [id, value] of Object.entries(entries)) type(id, value);
+    click('lb-compute');
+    const result = document.getElementById('lb-computed-cnr')?.textContent;
+    expect(result).toMatch(/dB$/u);
+    // Typed after the compute: kept as an entry, not in the result
+    type('lb-up-eirp', '60');
+    tab.dispose();
+
+    // Another station and back: the manager lives on
+    tab = newPage();
+    expect(shown()).toEqual(entries);
+    expect(document.getElementById('lb-computed-cnr')?.textContent).toBe(result);
+    tab.dispose();
+
+    // Reload: the save is JSON, the manager is new, and the restore can come before or after the page
+    const saved = JSON.parse(JSON.stringify(LinkBudgetManager.getInstance().getCheckpointState()));
+    for (const pageFirst of [false, true]) {
+      LinkBudgetManager.destroy();
+      if (pageFirst) tab = newPage();
+      LinkBudgetManager.getInstance().restoreCheckpointState(saved);
+      if (!pageFirst) tab = newPage();
+      vi.spyOn(Date, 'now').mockReturnValue(8.64e14);
+      EventBus.getInstance().emit(Events.UPDATE, 16 as never);
+      vi.restoreAllMocks();
+      expect(shown()).toEqual(entries);
+      expect((document.getElementById('lb-up-eirp') as HTMLInputElement).value).toBe('60');
+      expect(document.getElementById('lb-computed-cnr')?.textContent).toBe(result);
+      expect(document.getElementById('lb-accept-badge')?.textContent).toBe('IN FAMILY');
+      tab.dispose();
+    }
+
+    // A save from an older version has only the margin
+    LinkBudgetManager.destroy();
+    LinkBudgetManager.getInstance().restoreCheckpointState({ appliedMarginDb: 7.8 });
+    tab = newPage();
+    expect(document.getElementById('lb-applied-margin')?.textContent).toBe('7.8 dB');
+    expect(document.getElementById('lb-accept-badge')?.textContent).toBe('NO SOLUTION');
+    expect((document.getElementById('lb-miscloss') as HTMLInputElement).value).toBe('0');
     tab.dispose();
   });
 

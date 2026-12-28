@@ -18,10 +18,10 @@
 import { getAssetUrl } from '@app/utils/asset-url';
 import type { HamStationManager } from '../../ham-station-manager';
 import type { HamCapabilityProfile, HamMode, OffsetDirection, RadioSettings, TxIntent } from '../../ham-types';
-import { CTCSS_TONES_HZ } from '../../radio/radio-settings';
+import { CTCSS_TONES_HZ, txFrequencyMHz } from '../../radio/radio-settings';
 import { profileOf } from '../../station/station-devices';
 import type { PanelContext } from '../station-panel';
-import { fmt, h, isFocused, tid, transcriptList } from '../ui-kit';
+import { fmt, h, heardList, isFocused, tid } from '../ui-kit';
 import { TrxKnob } from './trx-knob';
 import './radio-front-panel.css';
 
@@ -81,6 +81,7 @@ export function frontReadout(m: HamStationManager, id: string) {
   const keyed = m.keyed()?.deviceId === id;
   const mem = r.activeMemory !== null ? r.memories.find((x) => x.slot === r.activeMemory) : undefined;
   const channel = profile?.features.dmr && (d.radio?.codeplug.length ?? 0) > 0;
+  const digital = r.mode === 'DMR' && r.activeDmrChannel !== null ? r.codeplug[r.activeDmrChannel] : undefined;
   // While keyed the receiver hears nothing (the engine reports -200): show TX, not the sentinel
   const live = keyed ? [] : m.liveReception(id).filter((x) => x.rssiDbm > HEARD_FLOOR_DBM);
   // The meter reads power inside the receive filter (signal plus filter noise), not the emitter's total power
@@ -92,12 +93,15 @@ export function frontReadout(m: HamStationManager, id: string) {
     keyed,
     // As on a real display: nothing while it listens to a quiet channel
     status: keyed ? 'TX' : live.some((x) => x.squelchOpen) ? 'BUSY' : '',
-    digits: vfdDigits(r.vfoMHz),
+    // Keyed, a real radio shows where it transmits
+    digits: vfdDigits(keyed ? txFrequencyMHz(r) : r.vfoMHz),
     vfo: mem ? `M${mem.slot} ${mem.name}` : channel ? (r.activeDmrChannel !== null ? `CH${r.activeDmrChannel + 1}` : 'CH--') : 'VFO',
     mode: r.mode,
     filter: r.filterHz >= 1000 ? `${r.filterHz / 1000}k` : `${r.filterHz}`,
     shift: r.offset === 'plus' ? `+${r.offsetKHz / 1000}` : r.offset === 'minus' ? `-${r.offsetKHz / 1000}` : '',
     tone: r.rxToneHz !== null ? `TSQ ${r.rxToneHz}` : r.txToneHz !== null ? `T ${r.txToneHz}` : '',
+    // The channel's own settings, as the radio's channel details show them
+    digital: digital ? `CC ${digital.colorCode}  TS ${digital.timeSlot}  TG ${digital.talkgroup}` : '',
     rit: r.ritOn ? `RIT ${r.ritHz > 0 ? '+' : ''}${r.ritHz}` : '',
     lock: r.keyLock ? 'LOCK' : '',
     monitor: r.monitor ? 'MON' : '',
@@ -418,11 +422,12 @@ export class TransceiverFront {
     if (canTx) {
       const order: OffsetDirection[] = ['simplex', 'plus', 'minus'];
       const shift = this.key_('offset', 'SHIFT', () => {
-        const cur = (shift.dataset.value ?? 'simplex') as OffsetDirection;
+        const cur = this.ctx_.manager.radio(this.id)?.offset ?? 'simplex';
         this.set_({ offset: order[(order.indexOf(cur) + 1) % order.length] });
       });
       this.syncs_.push((r) => {
-        shift.dataset.value = r.offset;
+        // A digital channel brings its own transmit frequency
+        shift.dataset.value = r.mode === 'DMR' ? 'channel' : r.offset;
         shift.setAttribute('aria-label', `SHIFT, repeater shift: ${r.offset}`);
       });
       fn.append(shift);
@@ -847,7 +852,7 @@ export class TransceiverFront {
     get('mode').textContent = shown.mode;
     get('filter').textContent = shown.filter;
     get('shift').textContent = shown.shift;
-    get('tone').textContent = shown.tone;
+    get('tone').textContent = shown.digital || shown.tone;
     get('rit').textContent = shown.rit;
     get('lock').textContent = shown.lock;
     get('mon').textContent = shown.monitor;
@@ -870,6 +875,6 @@ export class TransceiverFront {
     const micStatus = this.domCache_.get('micStatus');
     if (micStatus) micStatus.textContent = shown.keyed ? 'ON AIR' : '';
     this.domCache_.get('ptt')?.classList.toggle('is-keyed', shown.keyed);
-    transcriptList(m, get('rxlog'));
+    heardList(m, get('rxlog'), this.id);
   }
 }

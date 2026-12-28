@@ -174,7 +174,7 @@ export async function readLiveCnr(page: Page): Promise<number> {
 }
 
 /**
- * Press Accept Link on the Link Analysis tab once the live C/N clears the
+ * Press Commit Link on the Link Analysis tab once the live C/N clears the
  * margin the objective asks for, and expect the LINK GO badge.
  */
 export async function commitLinkWithMargin(page: Page, missionControl: MissionControlPage, minLiveCnrDb: number, timeoutMs = 60000): Promise<void> {

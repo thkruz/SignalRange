@@ -295,6 +295,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "There's one command, one window, and a bird that's warming up. Priority means every other item on the board is ranked by whether it can stop that command going up, and only by that. AOS is twenty-two minutes away.",
+            reviewHint: 'Reread the brief for the one command due tonight and how it says to rank everything else.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -335,6 +336,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "An empty sky isn't a fault. The spacecraft's thermal problem is in the log and on Rotterdam's screen, not on this station's alarm panel, and the element set is still current for another fourteen minutes.",
+            reviewHint: "Check which warnings come from this station's own equipment, not from the spacecraft or the log.",
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -437,6 +439,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A forecast isn't a denial, so the lesson from the last jamming hasn't changed. If they don't jam, the set stays for next time; if they do, you hop on the call with the store one click away. The first command of the pass still goes on the fixed carrier. What's different tonight is that everything else is going to happen at once.",
+            reviewHint: 'Recall the rule from the last jamming about when a hop set is used, and what using it costs.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -475,6 +478,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Two things are true and one is only expected. The spoof and the burn are on the panels now, and the jammer is a warning about the future. Deal with what's on the board, in the order it can cost the pass.",
+            reviewHint: 'Read the delta-T and constellation on GPS Timing, the Pass Schedule entry, and the carrier.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -587,6 +591,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A position error along the orbit becomes a pointing error at LEO range. Program-track doesn't search; it points where the set says. Load the post-burn set and the slew is immediate.",
+            reviewHint: 'Think about how a burn changes the orbit, and how program-track decides where to point.',
             pointPenalty: 5,
             documentSection: 'Surge',
             documentLine:
@@ -631,6 +636,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               'Both faults cost something, but on different clocks. The spoof charges by the second at 2 us/s, so even four minutes is 480 us, under a millisecond. The stale set charges once, and the bill is the pass. When both are on the board, the one that loses the pass goes first.',
+            reviewHint: 'Compare what each fault could cost you if you left it a few more minutes.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -756,6 +762,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "The RF chain needs a stable reference, not a true one, and only the timestamps carry the offset. The command went up on a reference that was fed false time for a few minutes and then told to stop listening. That's a dark pass, and it works.",
+            reviewHint: 'Think about what the command link used the reference for, and what an ACK can show.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -875,6 +882,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Two denials on the same carrier are a pattern, not two events. The response is still a called hop, but staged earlier, expected sooner and written into the pre-pass sweep. Hopping from AOS would burn a set on every pass that isn't denied.",
+            reviewHint: 'Think about how often this carrier has now been denied, and how you would prepare for that.',
             pointPenalty: 5,
           },
           mustMaintain: false,
@@ -912,6 +920,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "A dark pass is one where every automatic input has been taken away and the pass still happens, because each input was replaced with something the adversary couldn't touch. Here that was a post-burn element set loaded by hand, an oscillator they couldn't reach, and a hop sequence they didn't have. That's what the last eight days were for.",
+            reviewHint: 'For each input under attack, check what you replaced it with before you sent the command.',
             pointPenalty: 5,
             documentSection: 'Window',
             documentLine:
@@ -967,6 +976,7 @@ export const natsEuScenario23Data: ScenarioData = {
             correctIndex: 0,
             explanation:
               "Each of the three had been met once, alone, and tonight was the exam: all three, eight minutes, one command. The order is the lesson. The report wasn't a mistake either, because HOP-SAR2-05 was already staged when the surge came.",
+            reviewHint: "Look for the line that records tonight's lesson about order, without claiming more than happened.",
             pointPenalty: 5,
             documentSection: 'Debrief',
             documentLine:

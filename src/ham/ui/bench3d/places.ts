@@ -3,6 +3,7 @@
  * @description A mission names one in its station config (`bench3d`); without one it is the shack.
  */
 
+import type { EyeRoom } from '@app/site3d/interaction/camera';
 import type { PartsCatalog, SiteLayout, Spot, Vec3 } from '@app/site3d/layout/site-layout';
 import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
 import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -22,6 +23,8 @@ export interface BenchPlace {
     /** Faces of the walls around the bench: the one behind it (z), those at its sides (x, either way), and the ceiling (y) */
     walls: { back: number; side: number; top: number };
   } | null;
+  /** Where the eye may be when it looks closely at something in the room. Left out: there are no walls. */
+  eyeRoom?: EyeRoom;
   /** The jack the lead of an antenna in the yard comes in at. Null: the antennas are here, and their cables go to them. */
   outside: { part: string; port: string } | null;
   /** The room with a place for each of these models that the layout itself has none for */
@@ -64,7 +67,7 @@ export interface FurnishedRoom {
 const CLOSE_TO_BENCH: Spot = { id: 'work', name: 'Work at the bench', room: 'shack', eye: [0.27, 1.3, -0.28], look: [0.27, 0.8, -0.86] };
 
 /** The shelf under the bench, where the supplies and the battery stand */
-const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.86, 0.12], look: [0.5, 0.46, -0.9] };
+const UNDER_BENCH: Spot = { id: 'under-bench', name: 'Under the bench', room: 'shack', eye: [0.5, 0.66, 0.12], look: [0.5, 0.44, -0.9] };
 
 /** Where the leads of the antennas in the yard come in, right of the bench */
 const WALL_PLATE: Spot = { id: 'wall-plate', name: 'Wall plate', room: 'shack', eye: [0.72, 1.42, -0.55], look: [1.08, 1.14, -1.28] };
@@ -77,6 +80,9 @@ export const EQUIPMENT = 'equipment-';
 
 /** From the yard, looking up at the mast: its own antenna on top, and the bracket for the carried one at its side */
 const MAST_TOP: Spot = { id: 'mast-top', name: 'Top of the mast', room: 'yard', eye: [0.9, 1.55, -4.6], look: [1.5, 3.35, -6.4] };
+
+/** The shack without the last hand's width before its walls, floor and ceiling */
+const SHACK_AIR: EyeRoom = { low: [-1.48, 0.1, -1.18], high: [1.48, 2.18, 1.18] };
 
 const PLACES = {
   /** Riley's back yard: a folding table, and the antennas standing on the grass behind it */
@@ -101,6 +107,7 @@ const PLACES = {
         mast: { ...seats.mast, wall: { part: 'wall-plate', port: 'Antenna C' } },
         walls: { back: -1.28, side: 1.33, top: 2.3 },
       },
+      eyeRoom: SHACK_AIR,
       outside: { part: 'wall-plate', port: 'Antenna B' },
       equip: withEquipment,
       spare: ['sdr-transceiver', 'antenna-tripod'],

@@ -448,7 +448,7 @@ export const scenario22Data: ScenarioData = {
             reviewHint: 'Read C/N on the receive modem tuned to AURORA-7.',
             correctIndex: 0,
             explanation:
-              "About 14 dB, which is more than 9 dB above where QPSK 3/4 acquires lock. The modem shows Required Es/N0 5.0 dB, and Es/N0 runs about 0.8 dB above Raw C/N, so lock comes from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB offset). The transponder is fine. What's fading is the beacon, and with it the ability to track an inclined satellite, and that's the point the report has to make.",
+              "About 14 dB, which is about 9 dB above where QPSK 3/4 acquires lock. The modem shows Required Es/N0 5.0 dB, and Es/N0 runs about 0.8 dB above Raw C/N, so lock comes from about 4.7 dB C/N (Required 5.0 plus a 0.5 dB acquisition margin, less the 0.8 dB offset). The transponder is fine. What's fading is the beacon, and with it the ability to track an inclined satellite, and that's the point the report has to make.",
             pointPenalty: 5,
           },
           mustMaintain: false,

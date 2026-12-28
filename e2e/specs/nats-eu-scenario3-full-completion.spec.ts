@@ -142,6 +142,7 @@ test.describe('nats-eu Scenario 3 Full Completion', () => {
     await missionControl.selectTab('commanding');
     await answerSystemQuiz(page, 'Out of window, so wait for 14:03:40');
     await dismissDialogIfPresent(page);
+    await advanceMissionClockToUtc(page, '2027-03-15T14:03:45Z');
     await waitForObjectiveComplete(missionControl, 'Wait for the Window');
   });
 
@@ -160,7 +161,6 @@ test.describe('nats-eu Scenario 3 Full Completion', () => {
   });
 
   test('[disable-hpa] brings the HPA down first', async () => {
-    await advanceMissionClockToUtc(page, '2027-03-15T14:10:30Z');
     await disableHpa(page, missionControl);
     await answerSystemQuiz(page, 'The HPA. Kill the amplifier');
     await dismissDialogIfPresent(page);

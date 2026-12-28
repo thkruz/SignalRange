@@ -128,8 +128,6 @@ test('ham-tech-s01 is played to the end with the keyboard only', async ({ page }
     await keys.to(id('ham-bench-dev-laptop'), 'the laptop');
     await page.keyboard.press('Shift+F10');
     const item = (name: string): Locator => page.locator('.pp-menu-item', { hasText: name });
-    await keys.arrowTo(item('More'), 'More');
-    await page.keyboard.press('Enter');
     await keys.arrowTo(item('Shows the waterfall and plays the audio'), 'the job of the laptop');
     await picture('03-menu');
     await page.keyboard.press('Enter');

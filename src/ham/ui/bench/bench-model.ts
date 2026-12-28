@@ -49,6 +49,7 @@ import {
   stepPreset,
   UndoStack,
 } from './bench-wiring';
+import { clueStamp, looseKnown, tightKnown } from './connection-state';
 import { benchSheet, jobTags, type TagTarget, tagTargets } from './job-tags';
 
 /* ---------------- Types ---------------- */
@@ -88,6 +89,8 @@ export interface BenchGeometry {
   clamp?(deviceId: string, to: Point): Point;
   /** The nearest free place to where a part was put down; null keeps it where it is */
   settle?(deviceId: string, at: Point): Point | null;
+  /** Where a part that came off has to go because something stands where it would lie; null leaves it there */
+  rest?(deviceId: string): Point | null;
   /** Which part is held up by which (child id to seat). Without it the model works it out from part sizes. */
   seats?(): ReadonlyMap<string, SeatLink>;
   /** Whether an instrument or program applies in this mission; without it all of a device's tools are offered */
@@ -421,7 +424,7 @@ export class BenchModel {
   private pendingPin_: Point | null = null;
   private readonly undo_ = new UndoStack<UndoEntry>();
   private readonly remap_ = new Map<string, string>();
-  private readonly clues_ = new Map<string, { text: string; located: string | null }>();
+  private readonly clues_ = new Map<string, { text: string; stamp: string | null }>();
   private lastClick_: { at: number; what: BenchSelection } | null = null;
   private sig_ = '';
   private version_ = -1;
@@ -600,7 +603,7 @@ export class BenchModel {
     return JSON.stringify([
       m.location,
       this.devices().map((d) => [d.id, d.powered, d.location, m.energized(d.id)]),
-      m.connections().map((c) => [c.id, c.seated, c.a, c.b, this.looseKnown(c)]),
+      m.connections().map((c) => [c.id, c.seated, c.a, c.b, this.looseKnown(c), tightKnown(m, c)]),
       this.selection_,
       this.held_,
       jobTags.version(m),
@@ -702,7 +705,7 @@ export class BenchModel {
   }
 
   looseKnown(c: Conn): boolean {
-    return !c.seated && this.ctx_.manager.events(`inspect:${c.id}`).length > 0;
+    return looseKnown(this.ctx_.manager, c);
   }
 
   /** Every connector on view: the parts' own, then the two plugs of each authored cable */
@@ -765,7 +768,7 @@ export class BenchModel {
         looseKnown: this.looseKnown(c),
         seated: this.seatedBy(c.id) !== undefined,
         actions: this.linkActions_(c),
-        state: this.looseKnown(c) ? 'loose' : 'plugged in',
+        state: this.looseKnown(c) ? 'loose' : tightKnown(m, c) ? 'plugged in and tight' : 'plugged in',
         clue: this.clueFor(c.id),
         selected: this.selection_?.kind === 'conn' && this.selection_.id === c.id,
       }));
@@ -910,27 +913,17 @@ export class BenchModel {
     return action ? action.run() : refused(`${this.name_(targetId)} has no "${actionId}" action now.`);
   }
 
-  /** What the last close look or test found, unless a fault there has been located since */
+  /** What the last close look or test found, unless the connector or a fault there has changed since */
   clueFor(id: string): string | null {
     const c = this.clues_.get(id);
 
-    return c && (c.located === null || c.located === this.located_(id)) ? c.text : null;
-  }
-
-  private located_(target: string): string {
-    const m = this.ctx_.manager;
-
-    return m
-      .faults()
-      .filter((f) => f.target === target && f.locate)
-      .map((f) => m.faultLocated(f))
-      .join(',');
+    return c && (c.stamp === null || c.stamp === clueStamp(this.ctx_.manager, id)) ? c.text : null;
   }
 
   /** An action whose answer stays with the thing as its clue */
   private look_(a: HamAction, id: string): HamActionResult {
     const r = this.ctx_.act(a);
-    if (r.ok) this.clues_.set(id, { text: r.message, located: this.located_(id) });
+    if (r.ok) this.clues_.set(id, { text: r.message, stamp: clueStamp(this.ctx_.manager, id) });
     this.changed_();
 
     return r;
@@ -1027,7 +1020,9 @@ export class BenchModel {
 
     return [
       this.act_('inspect', 'Look closely', `Inspect connection ${name}`, tid('ham-conn', c.id, 'inspect'), () => this.look_({ type: 'inspect', targetId: c.id }, c.id)),
-      this.act_('seat', 'Tighten', `Seat connection ${name}`, tid('ham-conn', c.id, 'seat'), () => this.use({ type: 'seat', connectionId: c.id })),
+      ...(tightKnown(this.ctx_.manager, c)
+        ? []
+        : [this.act_('seat', 'Tighten', `Seat connection ${name}`, tid('ham-conn', c.id, 'seat'), () => this.use({ type: 'seat', connectionId: c.id }))]),
       this.act_('disconnect', 'Unplug', `Disconnect ${name}`, tid('ham-conn', c.id, 'disconnect'), () => this.disconnect(c.id)),
       ...this.repairs_(c.id),
     ];
@@ -1046,11 +1041,23 @@ export class BenchModel {
   /** Take a connection apart; on a free-wiring bench this can be undone */
   disconnect(connId: string): HamActionResult {
     const c = this.ctx_.manager.connection(connId);
+    const wasOn = new Set(this.seats().keys());
     const r = this.ctx_.act({ type: 'disconnect', connectionId: connId });
     if (r.ok && c && this.build) this.undo_.push({ label: 'unplug', ops: [{ op: 'disconnect', a: c.a, b: c.b }] });
+    const seats = this.seats();
+    const freed = r.ok && c ? [c.a.deviceId, c.b.deviceId].filter((id) => wasOn.has(id) && !seats.has(id)) : [];
     this.changed_();
+    for (const id of freed) this.rest_(id);
 
     return r;
+  }
+
+  /** A part that came off lies where it was before; when something stands there now, beside it */
+  private rest_(id: string): void {
+    const at = this.geo_.rest?.(id);
+    if (!at) return;
+    this.pins.set(id, at);
+    this.changed_();
   }
 
   /* ---------------- Job tags ---------------- */
@@ -1079,9 +1086,9 @@ export class BenchModel {
     let text = `Not checked yet: pick a job for the ${sheet.missing.join(', ')} first.`;
     if (sheet.missing.length === 0) {
       const r = this.ctx_.act({ type: 'worksheet.answer', id: worksheetId, values: sheet.values });
-      text = r.ok && r.data?.correct === true ? `Correct. ${r.message}` : `${r.message} Look again at: ${sheet.wrong.join(', ')}.`;
+      text = r.ok && r.data?.correct === true ? `Correct. ${r.message}` : r.message;
     }
-    this.clues_.set(deviceId, { text, located: null });
+    this.clues_.set(deviceId, { text, stamp: null });
     this.changed_();
 
     return text;
@@ -1634,6 +1641,9 @@ export class BenchModel {
       const r = this.ctx_.act({ type: 'connect', a: mate.own, b: mate.target });
       if (r.ok) {
         ops.push({ op: 'connect', a: mate.own, b: mate.target });
+        // The way to the connector is not a place it was put: unplugged, it goes back to where it lay
+        if (drop.from) this.pins.set(id, drop.from);
+        else this.pins.delete(id);
         if (this.build) this.undo_.push({ label: `plug in the ${name(id)}`, ops });
         const msg = `Plugged the ${name(id)} into the ${this.connectorLabel(mate.target)}.`;
         this.announce(msg);
@@ -1666,6 +1676,7 @@ export class BenchModel {
     if (box) this.pins.set(id, { x: box.x, y: box.y + box.h + 30 });
     const r = this.dropPart({ id, from, seat, pulled: true, mate: null });
     this.changed_();
+    if (r?.ok) this.rest_(id);
     this.emit_({ type: 'focus', focus: { at: 'device', id } });
 
     return r;

@@ -66,10 +66,14 @@ for (const sc of design.scenarios) {
       options: it.options,
       correctIndex: idx(it.answer),
       explanation: it.explanation,
+      reviewHint: it.reviewHint,
       figure: it.figure ?? null,
     });
   }
 }
+
+const unhinted = items.filter((i) => !i.reviewHint?.trim()).map((i) => i.localId);
+if (unhinted.length > 0) fail(`items without a reviewHint: ${unhinted.join(', ')}`);
 
 const officialUnique = new Set(items.filter((i) => i.kind === 'official').map((i) => i.officialId));
 const checks = [

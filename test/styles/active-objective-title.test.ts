@@ -28,12 +28,12 @@ const contrast = (a: string, b: string): number => {
 };
 
 /** The title of the active objective inside `html`, with the page of `campaign` around it */
-function title(campaign: string, html: (list: string) => string): { color: string; background: string } {
+function title(campaign: string, html: (list: string) => string, hud = 'mc-minimal-hud'): { color: string; background: string } {
   const list = '<div class="objectives-checklist"><ul><li class="objective-item active"><div class="objective-header"><strong>Title</strong></div></li></ul></div>';
   document.head.innerHTML = ['src/objectives/objectives-manager.css', 'src/pages/mission-control/tabs/clipboard/clipboard-shell.css', 'src/ham/ui/panels/logbook.css']
     .map((f) => `<style>${sheet(f)}</style>`)
     .join('');
-  document.documentElement.className = 'mc-minimal-hud';
+  document.documentElement.className = hud;
   document.body.className = `campaign-${campaign}`;
   document.body.innerHTML = html(list);
   const style = getComputedStyle(document.querySelector('strong') as HTMLElement);
@@ -50,8 +50,8 @@ describe('the title of the active objective', () => {
     document.head.innerHTML = document.body.innerHTML = document.body.className = document.documentElement.className = '';
   });
 
-  it('can be read in the checklist window of Campaign 3', () => {
-    expect(contrast(title('ham-sdr', box).color, WINDOW)).toBeGreaterThan(4.5);
+  it.each(['ham-sdr', 'frontline'])('can be read in the checklist window of %s', (campaign) => {
+    expect(contrast(title(campaign, box).color, WINDOW)).toBeGreaterThan(4.5);
   });
 
   it('can be read on the notebook page', () => {
@@ -59,7 +59,7 @@ describe('the title of the active objective', () => {
     expect(contrast(page.color, PAPER)).toBeGreaterThan(4.5);
   });
 
-  it('keeps its color in the other campaigns', () => {
-    expect(title('frontline', box).color).toBe('rgb(31, 31, 31)');
+  it('keeps its dark color on the orange block of the full window', () => {
+    expect(title('nats-eu', box, '').color).toBe('rgb(31, 31, 31)');
   });
 });

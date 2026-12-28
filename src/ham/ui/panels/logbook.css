@@ -738,7 +738,7 @@
 }
 
 /* The dark title is for the orange block, which is gone here */
-.mc-minimal-hud .campaign-ham-sdr #draggable-html-box-checklist .objectives-checklist .objective-item.active strong {
+.mc-minimal-hud #draggable-html-box-checklist .objectives-checklist .objective-item.active strong {
   color: #f4f6f8;
 }
 

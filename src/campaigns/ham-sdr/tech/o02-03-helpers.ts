@@ -17,6 +17,7 @@ interface OpeningItem {
   options?: string[];
   correctIndex?: number;
   explanation: string;
+  reviewHint: string;
 }
 
 export const OPENING_QUIZ_ITEMS = opening.items as OpeningItem[];
@@ -37,6 +38,7 @@ export function openingQuiz(localId: string): Condition {
       options: [...(official?.options ?? item.options ?? [])],
       correctIndex: official?.correctIndex ?? item.correctIndex,
       explanation: item.explanation,
+      reviewHint: item.reviewHint,
       preserveOptionOrder: true,
       character: Character.RILEY_BROOKS,
       quizSource: official ? { kind: 'official', questionId: official.id, group: official.group, poolRevision: POOL_REVISION, localId } : { kind: 'applied', localId },

@@ -17,6 +17,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Higher frequency means shorter wavelength because radio waves travel at the same speed in free space. A higher frequency doesn't make the wave travel faster.",
+      "reviewHint": "A radio wave travels at a fixed speed. Think about how much distance it covers during each cycle as cycles come faster.",
       "figure": null
     },
     {
@@ -35,6 +36,7 @@
       ],
       "correctIndex": 1,
       "explanation": "VHF spans 30 to 300 MHz, so the 146.550 MHz training signal is in VHF.",
+      "reviewHint": "The V stands for very high. It sits one step above HF, which ends at 30 MHz.",
       "figure": null
     },
     {
@@ -53,6 +55,7 @@
       ],
       "correctIndex": 0,
       "explanation": "The keypad or VFO knob sets the operating frequency. Volume and squelch control what you hear, but they don't move the receiver to another frequency.",
+      "reviewHint": "Think about which controls you touch to move to another station, not ones that change what you hear.",
       "figure": null
     },
     {
@@ -71,6 +74,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Squelch mutes audio when a qualifying signal isn't present. It doesn't amplify a weak signal, and a threshold set too high can hide one.",
+      "reviewHint": "Think about what you hear from an open FM set when nobody is talking.",
       "figure": null
     },
     {
@@ -89,6 +93,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A filter matched to the mode can reject unwanted noise and nearby signals while retaining the wanted signal. A narrower filter isn't always better because it can remove part of the wanted modulation.",
+      "reviewHint": "A filter passes a slice of spectrum. Ask what else gets through when that slice is wider than the signal.",
       "figure": null
     },
     {
@@ -107,6 +112,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Selectivity describes separating the wanted signal from other signals. Sensitivity describes detecting weak signals, which is a different receiver property.",
+      "reviewHint": "The word you want is about picking one signal out from its neighbors, not about hearing faint ones.",
       "figure": null
     },
     {
@@ -125,6 +131,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Sensitivity describes the receiver's ability to detect a signal. Raising the speaker volume doesn't improve that detection ability.",
+      "reviewHint": "The word you want is about how faint a signal can be and still be noticed.",
       "figure": null
     },
     {
@@ -143,6 +150,7 @@
       ],
       "correctIndex": 2,
       "explanation": "A typical VHF repeater FM voice signal occupies about 10 to 15 kHz. A very narrow filter, such as one for Morse code (CW), would cut away much of that signal rather than make the voice clearer.",
+      "reviewHint": "FM voice on repeaters is much wider than SSB, yet far narrower than broadcast FM radio.",
       "figure": null
     },
     {
@@ -165,6 +173,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Lowering the threshold lets the existing signal open the audio path. Raising volume won't help while squelch is muting the receiver.",
+      "reviewHint": "The audio stays muted until the signal is stronger than the threshold. Decide which of those two you can change.",
       "figure": null
     },
     {
@@ -187,6 +196,7 @@
       ],
       "correctIndex": 0,
       "explanation": "The 15 kHz filter can pass the supplied FM signal's occupied bandwidth. The narrower settings remove needed information rather than just unwanted noise.",
+      "reviewHint": "Compare the width of the filter with the width of the signal it has to pass.",
       "figure": null
     },
     {
@@ -205,6 +215,7 @@
       ],
       "correctIndex": 2,
       "explanation": "A schematic uses standard symbols to show an electrical circuit. A picture of where parts sit on the bench isn't necessarily a schematic.",
+      "reviewHint": "Look for the name of a drawing that shows how parts connect electrically, not where they physically sit.",
       "figure": null
     },
     {
@@ -223,6 +234,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Component 1 in the supplied official T-1 figure is the resistor. Identify its symbol and connections rather than assuming the number represents a value.",
+      "reviewHint": "Find the label 1 in the figure and match its symbol with the standard component symbols.",
       "figure": "figure-T1.jpg"
     },
     {
@@ -241,6 +253,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A resistor opposes current flow in a DC circuit. A capacitor stores energy in an electric field, which is a different function.",
+      "reviewHint": "The part is named for exactly this job: holding back current.",
       "figure": null
     },
     {
@@ -259,6 +272,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A capacitor stores energy in an electric field. An inductor stores energy in a magnetic field, so the two components aren't interchangeable.",
+      "reviewHint": "Think of two conducting plates separated by an insulator, holding charge between them.",
       "figure": null
     },
     {
@@ -277,6 +291,7 @@
       ],
       "correctIndex": 2,
       "explanation": "A diode normally conducts readily in one direction and restricts current in the other. A resistor doesn't provide that directional behavior.",
+      "reviewHint": "Think of a one-way valve for current, and which part behaves like that.",
       "figure": null
     },
     {
@@ -295,6 +310,7 @@
       ],
       "correctIndex": 2,
       "explanation": "A transistor can act as an electronically controlled switch. A fixed resistor alone cannot switch a circuit in response to a control signal.",
+      "reviewHint": "Look for a semiconductor part where a small signal at one lead controls current through the others.",
       "figure": null
     },
     {
@@ -313,6 +329,7 @@
       ],
       "correctIndex": 0,
       "explanation": "A relay is an electrically controlled switch. Its switching contacts serve a different function from a transformer's voltage conversion.",
+      "reviewHint": "Energizing its coil moves contacts that open or close another circuit.",
       "figure": null
     },
     {
@@ -331,6 +348,7 @@
       ],
       "correctIndex": 0,
       "explanation": "A regulator controls a supply's output voltage. A rectifier converts AC to a varying DC signal but doesn't by itself guarantee a stable output voltage.",
+      "reviewHint": "Look for the circuit that holds a supply output steady even when the input or load changes.",
       "figure": null
     },
     {
@@ -353,6 +371,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Current is voltage divided by resistance, so 12 divided by 120 gives 0.10 A. The resistor dissipates 1.2 W, which is why the exercise specifies a suitably rated part.",
+      "reviewHint": "Use Ohm's law: current equals voltage divided by resistance.",
       "figure": null
     },
     {
@@ -376,6 +395,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Resistance mode can check the isolated switch's continuity with the circuit unpowered. Current mode across a powered source would create a dangerous short rather than this measurement.",
+      "reviewHint": "Continuity is tested with power off, using the meter function that sends its own small test current.",
       "figure": null
     },
     {
@@ -394,6 +414,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The license entry in the FCC ULS database is evidence that the grant has been issued. Passing paperwork from an exam session isn't the same as the issued grant.",
+      "reviewHint": "Think about where the FCC keeps the official record that anyone can look up.",
       "figure": null
     },
     {
@@ -412,6 +433,7 @@
       ],
       "correctIndex": 2,
       "explanation": "For a first license, independent transmitting can begin when the operator/station grant appears in the FCC license database. Finishing this simulated contact or passing an in-game quiz doesn't grant that authority.",
+      "reviewHint": "Your authority starts with the FCC's own official record, not with exam paperwork or mail.",
       "figure": null
     },
     {
@@ -430,6 +452,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The control operator's license class determines the station's transmitting privileges. Owning a radio capable of other bands doesn't expand those privileges.",
+      "reviewHint": "Privileges come with a person's license, so ask whose license governs the transmissions.",
       "figure": null
     },
     {
@@ -448,6 +471,7 @@
       ],
       "correctIndex": 3,
       "explanation": "146.52 MHz is within the 2-meter amateur band. The wavelength name is approximate, so it isn't a claim that every frequency in the band has exactly a two-meter wavelength.",
+      "reviewHint": "Divide 300 by the frequency in MHz to get the approximate wavelength in meters.",
       "figure": null
     },
     {
@@ -466,6 +490,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Simplex operation uses the same frequency for transmitting and receiving. An ordinary repeater contact uses separate input and output frequencies instead.",
+      "reviewHint": "Look for the term meaning one shared frequency, with the stations taking turns to talk.",
       "figure": null
     },
     {
@@ -484,6 +509,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Identification is required at least every ten minutes during a communication and at its end. A name or location report doesn't replace the assigned call sign.",
+      "reviewHint": "The rule sets a longest gap between identifications and also covers the moment a communication finishes.",
       "figure": null
     },
     {
@@ -502,6 +528,7 @@
       ],
       "correctIndex": 0,
       "explanation": "On-air tests still require station identification. A short test doesn't become exempt merely because no conversation follows.",
+      "reviewHint": "Ask which basic rule applies to any signal you put on the air, even a brief test.",
       "figure": null
     },
     {
@@ -520,6 +547,7 @@
       ],
       "correctIndex": 1,
       "explanation": "The station licensee is responsible for ensuring people aren't exposed above the FCC limits. Buying an approved radio doesn't establish compliance for every antenna installation.",
+      "reviewHint": "Think about who holds the authority to run that equipment and answers for how it operates.",
       "figure": null
     },
     {
@@ -542,6 +570,7 @@
       ],
       "correctIndex": 0,
       "explanation": "For a first license, the issued grant must appear before independent transmitting begins. Low power and an invented call sign don't replace the required grant.",
+      "reviewHint": "For a first license, check what must exist in the FCC records before you transmit on your own.",
       "figure": null
     },
     {
@@ -563,6 +592,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The rule requires identification at least every ten minutes during a communication and at its end. A long uninterrupted conversation doesn't postpone the ten-minute requirement.",
+      "reviewHint": "Count ten minutes from the last identification, and remember the rule about the end of a communication.",
       "figure": null
     },
     {
@@ -581,6 +611,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Repeater offset is the difference between its transmit and receive frequencies. It isn't the access-tone frequency or a correction for an inaccurate display.",
+      "reviewHint": "A repeater listens on one frequency and talks on another. The term describes how those two relate.",
       "figure": null
     },
     {
@@ -599,6 +630,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Plus or minus 600 kHz is a common 2-meter repeater offset. Use the actual repeater entry because the common value doesn't establish every local channel plan.",
+      "reviewHint": "On this band the gap is well under 1 MHz. Look for the usual value in kHz.",
       "figure": null
     },
     {
@@ -617,6 +649,7 @@
       ],
       "correctIndex": 3,
       "explanation": "CTCSS adds a sub-audible tone that can open an appropriately configured receiver's squelch. It doesn't encrypt the conversation or provide privacy.",
+      "reviewHint": "The letters stand for a coded squelch system that uses a continuous low tone below your voice.",
       "figure": null
     },
     {
@@ -635,6 +668,7 @@
       ],
       "correctIndex": 3,
       "explanation": "An offset, tone or access-setting problem can prevent access even while the output is audible. A working receive path alone doesn't prove that the repeater can receive your transmission.",
+      "reviewHint": "Check each listed problem on its own: could it stop a repeater from accepting your signal?",
       "figure": null
     },
     {
@@ -653,6 +687,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Reverse lets you listen on the repeater's input frequency. It can help check whether the other station is directly audible, but it doesn't repair a faulty uplink.",
+      "reviewHint": "A repeater uses two frequencies. Think about which one you would check to hear the other station directly.",
       "figure": null
     },
     {
@@ -671,6 +706,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Giving your call sign followed by 'listening' is a customary way to seek a repeater contact. Repeated long CQ calls are unnecessary on a channel people are already monitoring.",
+      "reviewHint": "Keep it short: say who you are and that you are available, without a long general call.",
       "figure": null
     },
     {
@@ -689,6 +725,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A DMR code plug is the radio's configuration data for channels, repeaters and talkgroups. It isn't an encryption key or a physical connector.",
+      "reviewHint": "The nickname refers to a file of channel and network settings, not to any hardware.",
       "figure": null
     },
     {
@@ -707,6 +744,7 @@
       ],
       "correctIndex": 0,
       "explanation": "A DMR color code is an access setting that must match the repeater. It is separate from a talkgroup identifier, so matching one doesn't guarantee the other is correct.",
+      "reviewHint": "Think of it as a number your radio needs to match before a DMR repeater responds.",
       "figure": null
     },
     {
@@ -729,6 +767,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Subtracting 0.600 MHz from 146.940 MHz gives 146.340 MHz. The output frequency is what you receive, not the uplink frequency for this repeater.",
+      "reviewHint": "A negative offset means you subtract it from the output frequency to find where you transmit.",
       "figure": null
     },
     {
@@ -751,6 +790,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The transmitted tone must match the repeater's stated access requirement. Changing a correct offset would introduce a second fault without correcting the tone.",
+      "reviewHint": "Compare what the radio sends with what the repeater requires, and fix only that setting.",
       "figure": null
     },
     {
@@ -769,6 +809,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Approximate wavelength in meters is 300 divided by frequency in MHz. Using frequency in hertz with that same constant would give the wrong scale.",
+      "reviewHint": "Radio waves cover about 300 million meters each second, and MHz means millions of cycles per second.",
       "figure": null
     },
     {
@@ -787,6 +828,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Shortening a dipole raises its resonant frequency. Lengthening it would move resonance in the opposite direction.",
+      "reviewHint": "A higher resonant frequency means a shorter wavelength. Think about what that asks of the antenna.",
       "figure": null
     },
     {
@@ -805,6 +847,7 @@
       ],
       "correctIndex": 3,
       "explanation": "A half-wave dipole's strongest radiation is broadside to its length. Pointing an end toward the other station doesn't aim its strongest lobe there.",
+      "reviewHint": "Picture the doughnut pattern around a dipole wire: the weakest directions follow the wire itself.",
       "figure": null
     },
     {
@@ -823,6 +866,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Cross-polarization reduces received strength on a line-of-sight VHF or UHF path. Changing audio volume cannot recover the RF power lost through that mismatch.",
+      "reviewHint": "Think about what happens when the receiving antenna is turned at right angles to the wave's electric field.",
       "figure": null
     },
     {
@@ -841,6 +885,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Antenna gain compares strength in a particular direction with a reference antenna. It redistributes radiation rather than creating additional transmitter power.",
+      "reviewHint": "Gain adds no power. It compares how one antenna concentrates energy against a standard antenna.",
       "figure": null
     },
     {
@@ -859,6 +904,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The installation must allow a falling antenna to remain at least ten feet from power wires. Measuring only the distance from the upright antenna misses the fall hazard.",
+      "reviewHint": "Think about where the antenna and mast could end up if they toppled.",
       "figure": null
     },
     {
@@ -877,6 +923,7 @@
       ],
       "correctIndex": 3,
       "explanation": "RF exposure depends on multiple station and operating factors, including power, frequency, antenna behavior and the exposure geometry. A wattage reading alone doesn't establish a safe installation.",
+      "reviewHint": "Consider each listed item: does it change how strong the RF field is where a person stands?",
       "figure": null
     },
     {
@@ -895,6 +942,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Changing transmitter or antenna-system items calls for re-evaluating RF safety compliance. A previous assessment isn't automatically valid after the station changes.",
+      "reviewHint": "A safety evaluation describes one particular setup. Think about when it stops being accurate.",
       "figure": null
     },
     {
@@ -916,6 +964,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Shortening the dipole raises its resonant frequency. Power and microphone settings don't change the antenna's resonant length.",
+      "reviewHint": "Resonant frequency rises as a dipole gets smaller. Keep both sides matched.",
       "figure": null
     },
     {
@@ -938,6 +987,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Matching polarization reduces cross-polarization loss on this line-of-sight path. The unchanged frequency means the radio wavelength didn't change during the comparison.",
+      "reviewHint": "Only the antenna's orientation changed. Think about how it should compare with the other antenna's orientation.",
       "figure": null
     },
     {
@@ -956,6 +1006,7 @@
       ],
       "correctIndex": 0,
       "explanation": "A dummy load lets you test a transmitter without intentionally radiating through an antenna. It must still suit the frequency, power and duration of the test.",
+      "reviewHint": "It turns transmitter power into heat. Think about why that helps while you are testing.",
       "figure": null
     },
     {
@@ -974,6 +1025,7 @@
       ],
       "correctIndex": 2,
       "explanation": "An SWR of 1:1 indicates a matched load at the measurement point. It doesn't prove that an antenna is radiating efficiently, since a dummy load can also present a good match.",
+      "reviewHint": "SWR is written as a ratio. The best possible case has no reflected power at all.",
       "figure": null
     },
     {
@@ -992,6 +1044,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Many solid-state transmitters reduce output to protect their output transistors when mismatch becomes excessive. The lower reading can therefore be a consequence of a feed-line or antenna fault.",
+      "reviewHint": "Power reflected by a mismatch stresses the parts that produce the transmit signal.",
       "figure": null
     },
     {
@@ -1010,6 +1063,7 @@
       ],
       "correctIndex": 3,
       "explanation": "An SWR of 4:1 indicates an impedance mismatch. It doesn't by itself identify whether the cause is the antenna, cable or connection.",
+      "reviewHint": "SWR is a ratio about matching, not a figure in decibels. Compare 4 with the ideal value.",
       "figure": null
     },
     {
@@ -1028,6 +1082,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A loose antenna or feed-line connection can make SWR change erratically. A steady mismatched antenna can produce high SWR without that same intermittent behavior.",
+      "reviewHint": "Erratic means it jumps around. Look for a fault that can change from moment to moment.",
       "figure": null
     },
     {
@@ -1046,6 +1101,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Resistance measurements require the circuit to be unpowered. The ohmmeter supplies its own test current, so an external voltage can corrupt the result or damage the meter.",
+      "reviewHint": "An ohmmeter supplies its own test current. Think about what other sources in the circuit would do.",
       "figure": null
     },
     {
@@ -1064,6 +1120,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Moisture contamination can cause coaxial cable failure. An intact outdoor weather seal helps prevent that failure rather than merely improving appearance.",
+      "reviewHint": "Think about what can creep in through a damaged jacket or a poorly sealed outdoor connector.",
       "figure": null
     },
     {
@@ -1082,6 +1139,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Coaxial feed-line loss generally increases with frequency. A cable that performs adequately at HF can therefore waste more power at UHF.",
+      "reviewHint": "Cable ratings list attenuation per 100 feet at several frequencies. Compare a low one with a high one.",
       "figure": null
     },
     {
@@ -1104,6 +1162,7 @@
       ],
       "correctIndex": 1,
       "explanation": "The long coax and its connectors are the added elements in the failing test. The antenna isn't connected in either dummy-load test, so those results don't implicate it.",
+      "reviewHint": "Compare the two tests and ask what was added between the one that passed and the one that failed.",
       "figure": null
     },
     {
@@ -1126,6 +1185,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The reading establishes a good impedance match at the measurement point. A dummy load turns power into heat, demonstrating why match alone doesn't prove radiation performance.",
+      "reviewHint": "SWR only measures how well the load matches the line, not where the power goes afterward.",
       "figure": null
     },
     {
@@ -1144,6 +1204,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Short, heavy DC leads reduce resistance and the voltage drop during transmission. Longer or thinner leads can leave the supply reading normal while the radio receives too little voltage.",
+      "reviewHint": "Wire has resistance, and sending draws a large current. Apply Ohm's law to the power leads.",
       "figure": null
     },
     {
@@ -1162,6 +1223,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Current is measured in amperes. Voltage is measured in volts, so a current reading and a voltage reading describe different quantities.",
+      "reviewHint": "The unit is named after a French scientist, and fuses are rated in it.",
       "figure": null
     },
     {
@@ -1180,6 +1242,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Voltage across a resistance equals current multiplied by resistance. That relationship explains why a resistive connection produces a larger drop when transmit current increases.",
+      "reviewHint": "This is Ohm's law solved for voltage, using current and resistance.",
       "figure": null
     },
     {
@@ -1198,6 +1261,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Multiplying 13.8 V by 10 A gives 138 W of DC electrical power. That isn't automatically the RF output because some input power becomes heat and supports other circuits.",
+      "reviewHint": "DC power in watts is volts multiplied by amps.",
       "figure": null
     },
     {
@@ -1216,6 +1280,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A voltmeter measures the potential difference across a component, so it connects in parallel. Putting it in series changes the measurement arrangement and doesn't measure that applied voltage correctly.",
+      "reviewHint": "A voltmeter compares two points, so think about how its leads reach both ends of the part.",
       "figure": null
     },
     {
@@ -1234,6 +1299,7 @@
       ],
       "correctIndex": 2,
       "explanation": "An oversized fuse may allow wiring to overheat before it opens. Replace a fuse with the specified rating after addressing the fault instead of increasing its rating.",
+      "reviewHint": "A fuse protects the wiring by opening. Think about what happens if it opens too late.",
       "figure": null
     },
     {
@@ -1252,6 +1318,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Battery ampere-hours divided by average current gives an idealized runtime estimate. Peak transmit current alone doesn't describe a station that spends much of its time receiving.",
+      "reviewHint": "Match the units: a battery rated in amp-hours, a load in amps, and an answer in hours.",
       "figure": null
     },
     {
@@ -1270,6 +1337,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Doubling power from 5 W to 10 W is approximately a 3 dB increase. It isn't a tenfold increase, which would be 10 dB.",
+      "reviewHint": "The power exactly doubles. Remember that ten times the power is 10 dB.",
       "figure": null
     },
     {
@@ -1292,6 +1360,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The lead drop is current times resistance: 8 multiplied by 0.30 equals 2.4 V. A healthy reading at the source doesn't include that downstream drop.",
+      "reviewHint": "Use Ohm's law on the lead itself: current multiplied by resistance.",
       "figure": null
     },
     {
@@ -1313,6 +1382,7 @@
       ],
       "correctIndex": 0,
       "explanation": "The weighted average is 0.20 times 8 A plus 0.80 times 1 A, which equals 2.4 A. An unweighted average would assume equal time in both states.",
+      "reviewHint": "Weight each current by the fraction of time the radio spends drawing it, then add.",
       "figure": null
     },
     {
@@ -1331,6 +1401,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Several mechanisms can cause radio interference, including unwanted emissions and receiver problems. Naming the symptom doesn't locate the source, so controlled tests are needed.",
+      "reviewHint": "Consider each listed item on its own: can it put unwanted energy into another receiver?",
       "figure": null
     },
     {
@@ -1349,6 +1420,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Do all three: check your own station, work with your neighbor, and politely explain the FCC rule.",
+      "reviewHint": "Weigh each choice separately: cooperation, checking your own station and explaining the rules each have a place.",
       "figure": null
     },
     {
@@ -1367,6 +1439,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Radio direction finding uses received signals to help locate a source. One signal-strength reading at one location doesn't establish its exact position.",
+      "reviewHint": "The method uses the signal itself to work out which way it is coming from.",
       "figure": null
     },
     {
@@ -1385,6 +1458,7 @@
       ],
       "correctIndex": 1,
       "explanation": "A directional antenna produces a useful change with bearing during a transmitter hunt. Reflections can complicate the bearing, so confirm it with further observations.",
+      "reviewHint": "On a hunt you need to learn which way the signal comes from, not how much power you send.",
       "figure": null
     },
     {
@@ -1403,6 +1477,7 @@
       ],
       "correctIndex": 3,
       "explanation": "A band-reject filter can reduce a strong unwanted commercial FM signal reaching a 2-meter receiver. More receiver gain can make overload worse instead of fixing it.",
+      "reviewHint": "The trouble is a strong signal from outside your band. Look for something that keeps it out.",
       "figure": null
     },
     {
@@ -1421,6 +1496,7 @@
       ],
       "correctIndex": 0,
       "explanation": "First verify your own station and compare reception of the affected channel locally. A complaint identifies a problem to investigate, not proof that either party has already found its cause.",
+      "reviewHint": "Start at your own end: check your equipment before doing anything drastic.",
       "figure": null
     },
     {
@@ -1439,6 +1515,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Speaking farther from the microphone can reduce excessive FM deviation. Raising RF output power doesn't correct overly strong microphone audio.",
+      "reviewHint": "Over-deviating means your voice drives the FM signal too hard. Think about how to reduce that drive.",
       "figure": null
     },
     {
@@ -1457,6 +1534,7 @@
       ],
       "correctIndex": 2,
       "explanation": "A suitable ferrite choke can suppress RF feeding back on a microphone cable. It won't necessarily fix distortion caused by excessive microphone gain, so identify the mechanism first.",
+      "reviewHint": "RF picked up on the wiring to the mic can distort audio. Look for a cure that blocks it there.",
       "figure": null
     },
     {
@@ -1479,6 +1557,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The noise tracks the supply's connected state, making it a supported suspect. Confirm with a suitable substitute before blaming an unrelated station or replacing the antenna.",
+      "reviewHint": "The noise comes and goes with one device. Say only what that test actually supports.",
       "figure": null
     },
     {
@@ -1501,6 +1580,7 @@
       ],
       "correctIndex": 1,
       "explanation": "The improvement follows reduced microphone audio, which supports excessive deviation or drive. An RF-feedback cure isn't justified solely because a different kind of distortion can also occur.",
+      "reviewHint": "Distance from the microphone changed the result. Think about what that distance controls.",
       "figure": null
     },
     {
@@ -1519,6 +1599,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The interface needs receive audio, transmit audio and a means of keying the transmitter. Receiving packets successfully doesn't prove that the transmit-audio or PTT path works.",
+      "reviewHint": "Think about everything that must pass between computer and radio to hear data, send it and switch over.",
       "figure": null
     },
     {
@@ -1537,6 +1618,7 @@
       ],
       "correctIndex": 0,
       "explanation": "FM or PM is commonly used for VHF packet transmission. The digital information doesn't mean that every packet system uses SSB.",
+      "reviewHint": "Most VHF packet stations use an ordinary voice radio. Think about which mode those radios use.",
       "figure": null
     },
     {
@@ -1555,6 +1637,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Packet transmissions can contain addressing, error-detection information and control/header information. A damaged frame can be sent again (ARQ, automatic repeat request). The displayed message text is only part of the transmitted frame.",
+      "reviewHint": "Check each listed feature: packet frames carry more than just the message text.",
       "figure": null
     },
     {
@@ -1573,6 +1656,7 @@
       ],
       "correctIndex": 2,
       "explanation": "ARQ detects an error and requests retransmission. That differs from assuming the original frame arrived correctly or that all packet protocols acknowledge every frame.",
+      "reviewHint": "The letters ARQ mean that something is asked for again. Think about what gets repeated, and why.",
       "figure": null
     },
     {
@@ -1591,6 +1675,7 @@
       ],
       "correctIndex": 3,
       "explanation": "APRS can carry multiple types of information, including position, weather and messages. It isn't limited to location.",
+      "reviewHint": "APRS stands for Automatic Packet Reporting System. Check which listed kinds of report it can carry.",
       "figure": null
     },
     {
@@ -1609,6 +1694,7 @@
       ],
       "correctIndex": 2,
       "explanation": "The rule permits obscuring meaning for the specified space-station or model-craft control exceptions. Ordinary amateur conversation doesn't acquire permission for secrecy merely because it uses a digital format.",
+      "reviewHint": "Hiding meaning is banned except for narrow command purposes. Think about what is being commanded.",
       "figure": null
     },
     {
@@ -1627,6 +1713,7 @@
       ],
       "correctIndex": 0,
       "explanation": "DMR can time-multiplex two digital voice signals on one 12.5 kHz repeater channel. The time slots are not two separately tuned RF channels.",
+      "reviewHint": "DMR squeezes two conversations into one frequency. Look for how they take turns on it.",
       "figure": null
     },
     {
@@ -1645,6 +1732,7 @@
       ],
       "correctIndex": 0,
       "explanation": "An amateur mesh network can use commercial Wi-Fi equipment with modified firmware. It is a data network, not a special exemption from amateur operating rules.",
+      "reviewHint": "A mesh is a network in which amateurs reuse ordinary networking hardware.",
       "figure": null
     },
     {
@@ -1667,6 +1755,7 @@
       ],
       "correctIndex": 0,
       "explanation": "The decoder needs the audio stream from the radio interface. Changing RF power or repeater controls won't route that existing receive audio into the software.",
+      "reviewHint": "The decoder hears only the source you give it. Trace where the received sound comes from.",
       "figure": null
     },
     {
@@ -1689,6 +1778,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The destination's acknowledgment supplies evidence of remote receipt in this exercise's protocol. Local indicators only show that some part of the sending path operated.",
+      "reviewHint": "Your own indicators only show sending. Look for evidence that comes back from the other end.",
       "figure": null
     },
     {
@@ -1707,6 +1797,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Technician ten-meter phone privileges cover 28.300 to 28.500 MHz. Other ten-meter segments have different allowed activities, so a band name alone isn't enough.",
+      "reviewHint": "Technician voice on ten meters is a slice 200 kHz wide that begins above the data segment.",
       "figure": null
     },
     {
@@ -1725,6 +1816,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Technician HF segments have a maximum of 200 W peak envelope power. That ceiling isn't a recommendation to use full power for every contact.",
+      "reviewHint": "The limit on Technician HF segments is far below the general amateur maximum of 1,500 watts.",
       "figure": null
     },
     {
@@ -1743,6 +1835,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Upper sideband is the normal convention for ten-meter, VHF and UHF SSB communication. Selecting the wrong sideband makes the received voice difficult or impossible to understand correctly.",
+      "reviewHint": "Below 10 MHz the habit is lower sideband. Think about what applies at higher frequencies.",
       "figure": null
     },
     {
@@ -1761,6 +1854,7 @@
       ],
       "correctIndex": 3,
       "explanation": "RIT or a clarifier can correct the received pitch without moving the transmitter's operating frequency. Changing the main VFO can move both paths, which is a different action.",
+      "reviewHint": "Look for the control that nudges only your receive frequency, leaving your transmit frequency where it is.",
       "figure": null
     },
     {
@@ -1779,6 +1873,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Long-distance ionospheric propagation is much more common on HF than on VHF and higher bands. It still depends on conditions, so an HF radio doesn't guarantee a distant contact.",
+      "reviewHint": "Think about which bands the ionosphere can bend back to Earth.",
       "figure": null
     },
     {
@@ -1797,6 +1892,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Sporadic E can produce occasional strong beyond-horizon signals on the listed bands. It is different from assuming normal local line-of-sight coverage has permanently expanded.",
+      "reviewHint": "Look for the named effect where patches in a lower ionosphere layer briefly reflect VHF signals.",
       "figure": null
     },
     {
@@ -1815,6 +1911,7 @@
       ],
       "correctIndex": 2,
       "explanation": "CW has the narrowest bandwidth among the listed signal types. A narrow filter can suit CW but would remove information from a wider voice signal.",
+      "reviewHint": "Compare how much each carries: pictures and voice need more spectrum than simple on-off keying.",
       "figure": null
     },
     {
@@ -1833,6 +1930,7 @@
       ],
       "correctIndex": 3,
       "explanation": "Frequency accuracy, drift and occupied bandwidth all matter near a band edge. A displayed carrier frequency inside a segment doesn't prove that the complete emission stays inside it.",
+      "reviewHint": "Think about your signal's width and how far your actual frequency might differ from what the display shows.",
       "figure": null
     },
     {
@@ -1855,6 +1953,7 @@
       ],
       "correctIndex": 1,
       "explanation": "28.400 MHz lies within 28.300 to 28.500 MHz, and USB is the normal ten-meter SSB convention. The other frequencies aren't in that Technician phone segment.",
+      "reviewHint": "Check each setup twice: is the frequency inside the Technician phone segment, and is the mode the usual one?",
       "figure": null
     },
     {
@@ -1877,6 +1976,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Waiting for a suitable propagation opening addresses the missing path described in the report. Healthy local tests don't guarantee ionospheric conditions, and arbitrary repairs won't create them.",
+      "reviewHint": "Your equipment tested fine and the path is what is missing. Think about what changes on its own.",
       "figure": null
     },
     {
@@ -1895,6 +1995,7 @@
       ],
       "correctIndex": 1,
       "explanation": "U/V means a 70-centimeter uplink and a 2-meter downlink. Read the order from the satellite's perspective rather than connecting both radios to the same band.",
+      "reviewHint": "The two letters name uplink first, then downlink: U means UHF and V means VHF.",
       "figure": null
     },
     {
@@ -1913,6 +2014,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Satellite tracking programs use Keplerian orbital elements to predict the orbit. A frequency list alone cannot tell the program where the satellite will be.",
+      "reviewHint": "A tracking program needs numbers that describe the orbit itself.",
       "figure": null
     },
     {
@@ -1931,6 +2033,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Doppler shift is the frequency change observed because of relative motion. A moving satellite can cause it even when both radios are otherwise accurately tuned.",
+      "reviewHint": "Think of how a passing siren changes pitch, and apply that to a moving satellite.",
       "figure": null
     },
     {
@@ -1949,6 +2052,7 @@
       ],
       "correctIndex": 3,
       "explanation": "The control operator must be authorized to transmit on the satellite's uplink frequency. Merely being able to receive the downlink doesn't confer transmit privileges.",
+      "reviewHint": "A satellite contact follows the usual license rule. Ask what you are actually sending on.",
       "figure": null
     },
     {
@@ -1967,6 +2071,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Excessive uplink power can block other users' access to the satellite. A stronger personal signal is not a sufficient reason to increase power on a shared resource.",
+      "reviewHint": "A satellite has limited transmit power shared by everyone using it. Think about what one strong uplink does.",
       "figure": null
     },
     {
@@ -1985,6 +2090,7 @@
       ],
       "correctIndex": 0,
       "explanation": "A grid locator identifies a geographic area using letters and numbers. It isn't a call sign or a measurement of received signal strength.",
+      "reviewHint": "It is a short code, such as FN31, that stations exchange to say where they are.",
       "figure": null
     },
     {
@@ -2003,6 +2109,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Rotation of the satellite and its antennas can cause spin fading. Retuning the receiver isn't the same remedy as managing a polarization-related change.",
+      "reviewHint": "The name is the clue: think about how the satellite itself moves and what that does to its signal.",
       "figure": null
     },
     {
@@ -2021,6 +2128,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Anyone may receive amateur satellite telemetry. Permission to receive doesn't imply permission to transmit an uplink.",
+      "reviewHint": "Licensing rules limit who transmits. Ask whether just listening needs any permission.",
       "figure": null
     },
     {
@@ -2042,6 +2150,7 @@
       ],
       "correctIndex": 3,
       "explanation": "U/V identifies a UHF uplink followed by a VHF downlink, here 70 centimeters and 2 meters. Reversing the two would tune the transmit and receive paths to the wrong bands.",
+      "reviewHint": "The first letter is the uplink and the second the downlink. U is 70 cm and V is 2 m.",
       "figure": null
     },
     {
@@ -2063,6 +2172,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Receiver retuning follows the observed Doppler shift caused by relative motion. A fuse rating or station identity setting has no role in correcting that frequency drift.",
+      "reviewHint": "Doppler changes the frequency you hear during a pass. Think about which setting follows it.",
       "figure": null
     },
     {
@@ -2081,6 +2191,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Net control organizes check-ins and directs communication between participating stations. It doesn't remove the other operators' responsibility for correct operation.",
+      "reviewHint": "Think of net control as the moderator: its job is managing the conversation, not licensing anyone.",
       "figure": null
     },
     {
@@ -2099,6 +2210,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Ordinary net participation means transmitting when directed, with emergency reporting as the stated exception. Hearing a pause doesn't automatically make it your turn during a directed net.",
+      "reviewHint": "A net with a controller has one person in charge of turns. Consider when you may speak without being asked.",
       "figure": null
     },
     {
@@ -2117,6 +2229,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Standard phonetics help convey unusual words accurately. Replacing a word with your own summary can change the message instead of clarifying it.",
+      "reviewHint": "Think about how operators make a hard name clear, letter by letter.",
       "figure": null
     },
     {
@@ -2135,6 +2248,7 @@
       ],
       "correctIndex": 0,
       "explanation": "The radiogram check counts words or word equivalents in the message text. It isn't a signal-strength report or a total including every part of the header.",
+      "reviewHint": "In a radiogram, this count lets the receiver confirm that nothing in the message was lost.",
       "figure": null
     },
     {
@@ -2153,6 +2267,7 @@
       ],
       "correctIndex": 3,
       "explanation": "FCC rules still apply during amateur operation, including emergencies. Specific provisions may address exceptional circumstances, but they don't switch the rules off.",
+      "reviewHint": "Ask whether any emergency organization's membership can switch off federal radio rules.",
       "figure": null
     },
     {
@@ -2171,6 +2286,7 @@
       ],
       "correctIndex": 1,
       "explanation": "An unprotected 12 V battery can deliver enough short-circuit current to cause burns, fire or explosion. Low nominal voltage doesn't remove that stored-energy hazard.",
+      "reviewHint": "A 12-volt battery rarely shocks you, but it can deliver a huge current through metal.",
       "figure": null
     },
     {
@@ -2189,6 +2305,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Overhead electrical wires must be identified and avoided before putting up an antenna structure. A location that is convenient for coverage can still be unsafe for installation.",
+      "reviewHint": "Before raising anything tall, think about what above you could touch it.",
       "figure": null
     },
     {
@@ -2207,6 +2324,7 @@
       ],
       "correctIndex": 0,
       "explanation": "Duty cycle affects average RF exposure during the relevant averaging period. A brief transmit interval and continuous transmission at the same power don't have the same average exposure.",
+      "reviewHint": "Duty cycle is the fraction of time you transmit. Think about what that changes over several minutes.",
       "figure": null
     },
     {
@@ -2229,6 +2347,7 @@
       ],
       "correctIndex": 2,
       "explanation": "Ninety minutes is 1.5 hours, so consumption is 21.6 times 1.5, or 32.4 Wh. Subtracting that from 120 Wh leaves 87.6 Wh, which exceeds the stated reserve.",
+      "reviewHint": "Energy used equals average watts times hours. Subtract that from what you started with.",
       "figure": null
     },
     {
@@ -2251,6 +2370,7 @@
       ],
       "correctIndex": 1,
       "explanation": "Requesting a fill with standard phonetics preserves the intended place name. Guessing or omitting it changes the message rather than resolving the uncertainty.",
+      "reviewHint": "Never guess in a relay. Ask how you can get the exact word from the sender.",
       "figure": null
     }
   ]

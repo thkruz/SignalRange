@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import { createMaterials, type Materials, printMaterial, type RoomUniforms, screenMaterial } from '../../../cctv/indoor/materials';
+import { createMaterials, type Materials, printMaterial, type RoomUniforms } from '../../../cctv/indoor/materials';
 import { loadPicture } from '../../../cctv/indoor/prepare';
 import { loadModel } from '../../../cctv/scene/load-model';
 import { partTransform } from '../../../site3d/layout/transform';
@@ -73,29 +73,13 @@ export interface ShackItems {
   readonly missing: readonly string[];
 }
 
-function drawScreen(): THREE.Texture {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 640 });
-  const c = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const shade = c.createLinearGradient(0, 0, 0, 640);
-  shade.addColorStop(0, '#23333d');
-  shade.addColorStop(1, '#10181d');
-  c.fillStyle = shade;
-  c.fillRect(0, 0, 1024, 640);
-  c.fillStyle = 'rgb(255 255 255 / 85%)';
-  c.font = '300 120px "Segoe UI", sans-serif';
-  c.textAlign = 'center';
-  c.fillText('10:08', 512, 300);
-
-  return Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace, flipY: false });
-}
-
 class Wardrobe {
-  /** The screen of an instrument that nobody has switched on: the bench paints those that are */
+  /** The screen of an instrument or laptop that nobody has switched on: the bench paints those that are */
   private readonly dark_ = new THREE.MeshStandardMaterial({ name: 'Screen', color: '#050607', roughness: 0.4 });
 
   constructor(private readonly library_: Materials) {}
 
-  dress(model: THREE.Object3D, print: THREE.Texture | null, screen?: () => THREE.Texture): THREE.Object3D {
+  dress(model: THREE.Object3D, print: THREE.Texture | null): THREE.Object3D {
     model.traverse((o) => {
       if (!isMesh(o)) return;
       o.castShadow = o.receiveShadow = true;
@@ -105,7 +89,7 @@ class Wardrobe {
         o.castShadow = false;
         if (print) o.material = printMaterial(print, NO_DAYLIGHT);
         else o.visible = false;
-      } else if (name === 'Screen') o.material = screen ? screenMaterial(screen()) : this.dark_;
+      } else if (name === 'Screen') o.material = this.dark_;
       else if (name === 'Blue') o.material = this.library_.PanelBlue ?? o.material;
       else o.material = this.library_[name] ?? o.material;
     });
@@ -118,8 +102,7 @@ async function station(model: string, wardrobe: Wardrobe): Promise<THREE.Object3
   if (FROM_STATION.has(model)) {
     const print = PRINTED.has(model) ? await loadPicture(`${STATION_ASSETS}prints/${model}.webp`) : null;
 
-    // The laptop is the one thing here that idles with a picture
-    return wardrobe.dress(await loadModel(`${STATION_ASSETS}models/${model}.glb`), print, drawScreen);
+    return wardrobe.dress(await loadModel(`${STATION_ASSETS}models/${model}.glb`), print);
   }
 
   return plain(await loadModel(`${STATION_ASSETS}props/${model}.glb`));

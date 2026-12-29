@@ -5,6 +5,7 @@
  */
 
 import { displayPreferences, prefersReducedMotion } from '@app/game-menu/display-preferences';
+import { wasMousePress } from '@app/presentation/last-press';
 import { tabStops } from '@app/presentation/tab-stops';
 import { FreeLook } from '@app/site3d/interaction/free-look';
 import { litThings } from '@app/site3d/interaction/highlight';
@@ -118,8 +119,8 @@ export class FieldView {
       changed: () => this.update_(performance.now()),
     });
     this.listen_();
-    // The click on Start is still good for hiding the cursor
-    if (navigator.userActivation?.isActive) this.look_.want();
+    // The click on Start is still good for hiding the cursor; a key is not, for Tab goes from thing to thing only with the cursor out
+    if (navigator.userActivation?.isActive && wasMousePress()) this.look_.want();
     this.frame_ = requestAnimationFrame((t) => this.tick_(t));
   }
 

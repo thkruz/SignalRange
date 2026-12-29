@@ -65,7 +65,8 @@ export class BenchHost implements BenchView {
 
   constructor(
     private readonly ctx_: PanelContext,
-    private readonly onInspect_: (s: BenchSelection) => void
+    private readonly onInspect_: (s: BenchSelection) => void,
+    private readonly onLook_: () => void = () => undefined
   ) {
     const stage = Bench3dStage.getInstance();
     this.off_ = stage.onStatus(() => this.settle_());
@@ -97,6 +98,7 @@ export class BenchHost implements BenchView {
       const models = missionModels(manager.devices(), manager.config, (part) => manager.ports(part), room.catalog);
       const place = { ...room, layout: room.equip(room.layout, models) };
       const view = new View(this.ctx_, place);
+      view.onLook = this.onLook_;
       standHandhelds(view['model_'], this.ctx_.manager);
       view.render();
       // Radios, meters and the other instruments open in the close-up of the station tab

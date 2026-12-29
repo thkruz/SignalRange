@@ -197,6 +197,8 @@ export class BenchView3d {
   private refusalTimer_: ReturnType<typeof setTimeout> | null = null;
   private places_: HTMLElement | null = null;
   private readonly ctx_: PanelContext;
+  /** Something is looked at from near */
+  onLook: (() => void) | null = null;
 
   constructor(
     ctx: PanelContext,
@@ -858,6 +860,7 @@ export class BenchView3d {
 
   /** A close look finds out what is wrong, as it does on the drawn bench */
   private lookedAt_(pick: string): void {
+    this.onLook?.();
     const id = pick.slice(pick.indexOf(':') + 1);
     if (this.model_.run(id, 'inspect') === null) this.draw_();
   }

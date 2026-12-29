@@ -102,6 +102,9 @@ function makeBackend(): {
     install: async (context) => {
       await context.route('https://user.keeptrack.space/**', handler);
       await context.route('https://*.supabase.co/**', handler);
+      // The full test round is built with local addresses for both services
+      await context.route('http://127.0.0.1:54321/**', handler);
+      await context.route('http://127.0.0.1:54322/**', handler);
     },
   };
 }

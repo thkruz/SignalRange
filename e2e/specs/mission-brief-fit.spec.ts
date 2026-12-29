@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { test as fixtureTest } from '../fixtures/test-fixtures';
-import { openFrontlineScenario } from '../utils/frontline-helpers';
+import { press } from '../utils/bench3d-helpers';
+import { dismissDialogs, openFrontlineScenario } from '../utils/frontline-helpers';
 import { HAM_CAMPAIGN } from '../utils/ham-tech-helpers';
 import { waitForSimulationReady } from '../utils/simulation-helpers';
 
@@ -67,10 +68,11 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize(vp);
     await openFrontlineScenario(page, 1);
     // C6 has no brief window: the brief is the description on the clipboard's cover sheet
-    await page.locator('[data-field-kit="clipboard"]').first().click();
+    await dismissDialogs(page);
+    await page.keyboard.press('c');
     await expect(page.locator('.cbk-brief').first()).toBeVisible();
     const m = await page.evaluate(() => {
-      const paper = document.querySelector<HTMLElement>('.cbk-paper')!.getBoundingClientRect();
+      const paper = document.querySelector<HTMLElement>('.held-board[data-held="clipboard"] .held-paper')!.getBoundingClientRect();
       const rights = [...document.querySelectorAll<HTMLElement>('.cbk-brief, .cbk-subtitle')].map((el) => {
         const range = document.createRange();
         range.selectNodeContents(el);
@@ -112,9 +114,8 @@ fixtureTest('C3 ham-tech S1: picking up a bench device closes the brief window',
   await page.locator('[data-field-kit="logbook"]').click();
   await page.locator('.field-kit-sheets [data-field-mission="brief"]').click();
   await expect(page.locator('#draggable-html-box-mission-brief')).toBeVisible();
-  // Inspect a device on the bench (double-click on the SVG hit layer; a single click only selects): the
-  // close-up opens over the bench drawing (in the tab, not an ImmersiveView dialog) and the brief goes
-  await page.locator('.ham-station-scene g.bench-dev[data-dev]').first().dblclick();
-  await expect(page.locator('.is-inspecting')).toHaveCount(1);
+  // A close look at a device on the 3D bench: its panel comes up in the tab, not in an ImmersiveView dialog, and the brief goes
+  await press(page, 'ham-bench-dev-sdr');
+  await expect(page.locator('.pv-panel')).toBeVisible();
   await expect(page.locator('#draggable-html-box-mission-brief')).toBeHidden();
 });

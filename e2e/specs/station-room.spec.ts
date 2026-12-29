@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { MissionControlPage } from '../pages/mission-control.page';
 import { goTo } from '../utils/room-helpers';
 import { answerQuizByText, waitForQuizToAppear } from '../utils/simulation-helpers';
+import { simAdvance } from '../utils/test-clock';
 
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1600, height: 900 } });
 
@@ -67,6 +68,7 @@ test('a mission in Vermont begins on foot, and the computer keeps its state', as
   await page.getByRole('button', { name: 'Stand up' }).click();
   await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 15000 });
   const before = await clock.textContent();
+  await simAdvance(page, 3000);
   await expect.poll(() => clock.textContent(), { timeout: 15000 }).not.toBe(before);
 
   await spot('Sit down at the computer').click();
@@ -112,7 +114,13 @@ test('the units are read and worked at the rack of the home station', async ({ p
   await see('tx-modem', 'tx-modem');
   await button('Antenna control unit').click();
   await expect(readout).toContainText('Azimuth');
-  const azimuth = (await readout.textContent())?.match(/Azimuth [-\d.]+, elevation [-\d.]+/u)?.[0] ?? 'no azimuth';
+  const pointing = async (): Promise<number[]> =>
+    /Azimuth ([-\d.]+), elevation ([-\d.]+)/u
+      .exec((await readout.textContent()) ?? '')
+      ?.slice(1)
+      .map(Number) ?? [];
+  const home = await pointing();
+  expect(home).toHaveLength(2);
   await see('acu', 'acu');
   await goTo(page, 'Amplifiers');
   await expect(readout).toContainText('Amplifier A');
@@ -147,7 +155,9 @@ test('the units are read and worked at the rack of the home station', async ({ p
   await goTo(page, 'Rack 1');
   await button('Antenna control unit').click();
   await expect(units).toBeVisible();
-  await expect(readout).toContainText(azimuth);
+  // The antenna follows its satellite, so it may have moved a little; the other station points degrees away
+  await expect.poll(async () => (await pointing()).length).toBe(2);
+  for (const [i, angle] of (await pointing()).entries()) expect(Math.abs(angle - home[i])).toBeLessThan(0.3);
 
   // A reload while standing at a unit starts over in the operations room
   await page.reload();

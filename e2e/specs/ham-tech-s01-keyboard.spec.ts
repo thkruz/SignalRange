@@ -73,6 +73,8 @@ test('ham-tech-s01 is played to the end with the keyboard only', async ({ page }
   const done = async (objective: string): Promise<void> => {
     await advanceUntil(page, () => page.evaluate((o) => (window as unknown as Hooks).debugObjective?.(o)?.isCompleted === true, objective), {
       maxMs: 45000,
+      // The radio starts and measures in real time
+      realMs: 30000,
       message: `${objective} is done`,
     });
   };

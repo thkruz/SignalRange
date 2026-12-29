@@ -229,6 +229,8 @@ export class FmReceiverAudio {
       loading = load()
         .catch(() => load())
         .catch((err: unknown) => {
+          // Keep successful and in-flight loads shared, but let the next start retry after an outage.
+          loadedContexts_.delete(ctx);
           const detail = err instanceof Error ? err.message : String(err);
           console.error(`Receiver worklet module failed to load twice (${detail}). The page may be out of date: reload it.`);
           throw err;
@@ -240,7 +242,15 @@ export class FmReceiverAudio {
   }
 
   private connect_(modulation: FmModulation, options: FmReceiverAudioOptions): Promise<void> {
-    const node = new AudioWorkletNode(this.ctx_, FM_RECEIVER_PROCESSOR_NAME, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    // Android WebView can resolve addModule even when evaluation threw before
+    // registerProcessor. A later start must be able to load a working module.
+    let node: AudioWorkletNode;
+    try {
+      node = new AudioWorkletNode(this.ctx_, FM_RECEIVER_PROCESSOR_NAME, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    } catch (error) {
+      loadedContexts_.delete(this.ctx_);
+      throw error;
+    }
     this.node_ = node;
     node.connect(options.destination ?? this.ctx_.destination);
     const ready = new Promise<void>((resolve) => {

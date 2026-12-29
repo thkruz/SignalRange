@@ -13,13 +13,16 @@ export function createReceiverContext(): AudioContext | null {
   if (typeof Ctor !== 'function') {
     return null;
   }
+  // Android's smallest output buffer dropped audio under concurrent canvas rendering.
+  // The balanced hint gave both test phones a 20 ms buffer while retaining responsive tuning.
+  const latencyHint = typeof navigator !== 'undefined' && /Android/iu.test(navigator.userAgent) ? 'balanced' : 'interactive';
   try {
-    return new Ctor({ latencyHint: 'interactive', sampleRate: FM_IQ_SAMPLE_RATE });
+    return new Ctor({ latencyHint, sampleRate: FM_IQ_SAMPLE_RATE });
   } catch {
     // Rate refused: let the browser pick
   }
   try {
-    return new Ctor({ latencyHint: 'interactive' });
+    return new Ctor({ latencyHint });
   } catch {
     return null;
   }

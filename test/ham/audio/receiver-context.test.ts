@@ -28,6 +28,21 @@ describe('createReceiverContext', () => {
     expect(FakeContext.made).toHaveLength(1);
   });
 
+  it('uses balanced buffering on Android including when falling back to the native rate', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 16)' });
+    vi.stubGlobal('AudioContext', FakeContext);
+    FakeContext.refuseRates = true;
+    createReceiverContext();
+    expect(FakeContext.made.map((o) => o?.latencyHint)).toEqual(['balanced', 'balanced']);
+  });
+
+  it('keeps interactive latency on desktop', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' });
+    vi.stubGlobal('AudioContext', FakeContext);
+    createReceiverContext();
+    expect(FakeContext.made[0]?.latencyHint).toBe('interactive');
+  });
+
   it('falls back to the device default when the browser refuses the rate', () => {
     vi.stubGlobal('AudioContext', FakeContext);
     FakeContext.refuseRates = true;

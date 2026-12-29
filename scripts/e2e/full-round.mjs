@@ -222,6 +222,8 @@ const start = async (name, group, files) => {
   const begin = Date.now();
   const ended = await run(command, `${base}.log`, {
     SR_DEV_PORT: String(port),
+    // Without it, tests that need a finished build skip themselves, and the others read this shell's settings instead of the build's
+    E2E_STATIC: '1',
     SR_ROUND_OUT: base,
     SR_ROUND_PROJECT: group.project ?? 'chromium',
     SR_E2E_BROWSER: browser,
@@ -275,7 +277,10 @@ const report = () => {
 // ---- The round ----------------------------------------------------------------------------------------------------------
 const say = (text) => console.log(`${new Date().toLocaleTimeString('en-US', { hour12: false })}  ${text}`);
 say(`Round of ${commit.slice(0, 8)}, ${workers} browser workers, output in ${out}`);
-if (!state.build && wanted.some((name) => name !== 'unit')) {
+// The folder is shared by every build in this checkout, so the build itself says which commit it is
+const stamp = path.join(root, 'dist-e2e/round-commit.txt');
+const isBuilt = () => fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === commit;
+if (!(state.build && isBuilt()) && wanted.some((name) => name !== 'unit')) {
   say('build');
   const built = await run('pnpm run build:e2e', path.join(out, 'build.log'), {
     PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
@@ -283,6 +288,7 @@ if (!state.build && wanted.some((name) => name !== 'unit')) {
     PUBLIC_USER_API_URL: 'http://127.0.0.1:54322',
   });
   if (built.code) stop(`The build failed. See ${path.join(out, 'build.log')}`);
+  fs.writeFileSync(stamp, commit);
   state.build = true;
   save();
 }

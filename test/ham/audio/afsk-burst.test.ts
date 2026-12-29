@@ -18,6 +18,7 @@ describe('experimental single-copy FSK link', () => {
   });
 
   it.each([
+    [1200, 9, 14],
     [1600, 4, 8],
     [1800, 4, 8],
     [2000, 4, 7],

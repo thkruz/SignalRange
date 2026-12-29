@@ -15,3 +15,11 @@ Pass `makeBurst(fixes, baud, mark, space)` to select the symbol rate and tone in
 The transmitter integrates phase across fractional symbol boundaries. The decoder averages fractional sample intervals onto an eight-sample grid. At 2400 baud and above it fits 12 symbols of channel response instead of seven. Each of the 384 states keeps its best path's five older symbols so that reflections over a longer interval can inform decisions without expanding the number of states. This is a reduced-state approximation. It trades some accuracy for bounded computation on the Nexus 5X.
 
 A clean digital loopback alone says little about a real acoustic link. Check the noisy reflection control and both directions over the air with several payload batches before adopting a profile. Frequencies, the room and the two audio paths affect the outcome. The upper input limit of 6000 baud comes from the eight-sample grid.
+
+## Acoustic channel probe
+
+`Channel.signal()` makes 3.45 seconds of 48 kHz signed 16-bit PCM. Play it directly through the test speaker with fixed gain. This deliberately bypasses FM processing to isolate the acoustic path. `Channel.measure(samples)` runs on the receiver with the same sample format. A normalized match locates a 400–4000 Hz linear chirp. The strongest delayed matched-filter peak in the 2–50 ms window includes transducer ringing, filter response and room reflections. Delay is relative to the main peak. The noise estimate uses an 80 ms pause before the tones and may include residual reverberation.
+
+Each frequency entry reports received RMS dBFS and combined second/third harmonics in dB relative to the fundamental. The measurement uses the central 80 ms of each 120 ms tone, with a 30 ms gap. Weak fundamentals can make harmonic ratios unreliable. These readings include playback and capture processing. They cannot separate individual transducers, measure absolute sound pressure or establish a modem error rate.
+
+Run `javac -d /tmp/channel Channel.java ChannelTest.java && java -cp /tmp/channel labs.android.linktest.ChannelTest` from this directory to check silence, synchronization, known tone level and harmonics, a 5 ms echo and clipping.

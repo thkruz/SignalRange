@@ -301,7 +301,7 @@ export const natsEuScenario16Data: ScenarioData = {
       nice: ['S0807', 'K0689'],
       title: 'Resolve the Slipped Pass',
       description:
-        "SAR-2's new Galway window overlaps the SAR-1 command contact by four minutes. Keep the command contact on GW-01, assign the SAR-2 collect to SH-02, and leave the slipped Galway SAR-2 window unassigned, so the plan reads DECONFLICTED.",
+        "SAR-2's new Galway window still overlaps the SAR-1 command contact by four minutes. Keep the command contact on GW-01, assign the SAR-2 collect to SH-02, and leave the slipped Galway SAR-2 window unassigned, so the plan reads DECONFLICTED.",
       groundStation: 'GW-01',
       prerequisiteObjectiveIds: ['review-mission-brief'],
       timeLimitSeconds: 4 * 60,

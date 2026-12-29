@@ -799,7 +799,7 @@ export const natsEuScenario18Data: ScenarioData = {
             pointPenalty: 5,
             documentSection: 'Events',
             documentLine:
-              'Event 2: 10:41:30Z carrier 11690 MHz RF (1410 MHz IF), ~1 MHz, same cadence, inside the MERIDIAN-SAR-1 video band during the SAR-1 pass; Notch 2 applied, C/N held > 7 dB. Assessment: the interferer is following the station frequency plan across passes (cf. INC-2027-0412-GW01, configuration export 12 Apr 02:33). No attribution.',
+              'Event 2: 10:41:30Z carrier 11690 MHz RF (1410 MHz IF), ~1 MHz, same cadence, inside the MERIDIAN-SAR-1 video band during the SAR-1 pass; Notch 2 applied, C/N held > 7 dB. Assessment: the interferer is following the station frequency plan across passes (cf. INC-2027-0412-GW01, configuration export 12 Apr {{rec:nats-eu-scenario17/HH:MM svc-legacy: full station|02:26}}). No attribution.',
           },
           mustMaintain: false,
         },

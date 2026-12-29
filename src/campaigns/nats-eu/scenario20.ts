@@ -805,7 +805,7 @@ export const natsEuScenario20Data: ScenarioData = {
           description: 'What the Offset Did',
           params: {
             character: Character.ANNEKE_VISSER,
-            prompt: "You've put GNSS back up. What is the delta-T doing, and where do you want the reference now?",
+            prompt: 'Put GNSS back up and watch the delta-T. What does it do, and where do you want the reference now?',
             evidence: ['probe-gnss', 'probe-offset'],
             decisionOptions: [
               {

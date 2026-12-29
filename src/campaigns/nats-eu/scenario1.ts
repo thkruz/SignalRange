@@ -570,10 +570,10 @@ export const natsEuScenario1Data: ScenarioData = {
             character: Character.SYSTEM,
             question: 'SAR-2 imagery is at 11730 MHz and its beacon is at 11703 MHz. Where are they at IF, and when is its next window?',
             options: [
-              'Imagery 1370 MHz, beacon 1397 MHz; AOS 14:18 azimuth 130',
-              'Imagery 1414 MHz, beacon 1389 MHz; AOS 14:18 azimuth 130',
-              'Imagery 1430 MHz, beacon 1403 MHz; AOS 14:18 azimuth 130',
-              'Imagery 1370 MHz, beacon 1397 MHz; AOS 15:50 azimuth 199',
+              'Imagery 1370 MHz, beacon 1397 MHz; above 5° at 14:18, azimuth 130',
+              'Imagery 1414 MHz, beacon 1389 MHz; above 5° at 14:18, azimuth 130',
+              'Imagery 1430 MHz, beacon 1403 MHz; above 5° at 14:18, azimuth 130',
+              'Imagery 1370 MHz, beacon 1397 MHz; above 5° at 15:50, azimuth 199',
             ],
             correctIndex: 0,
             explanation:
@@ -743,7 +743,7 @@ export const natsEuScenario1Data: ScenarioData = {
       'analyzer-on-beacon': {
         text: `
         <p>
-          That's where the beacon will show, as a single steady line once the satellite is up. The imagery carrier is too wide to show you anything useful at this span, but that line is going to walk across the screen as the satellite moves, and I want you to see which way. Next, open the pass schedule and find when SAR-1 rises.
+          That's where the beacon will show, as a single steady line once the satellite is up. The imagery carrier is too wide to show you anything useful at this span, but that line is going to walk across the screen as the satellite moves, and I want you to see which way. Next, open the pass schedule and find when SAR-1 climbs above five degrees.
         </p>
         `,
         character: Character.CHARLIE_BROOKS,

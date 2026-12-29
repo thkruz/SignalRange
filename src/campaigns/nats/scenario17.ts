@@ -215,7 +215,7 @@ export const scenario17Data: ScenarioData = {
             character: Character.SYSTEM,
             question: "Why does a clean baseline matter more than usual before today's transit?",
             options: [
-              'Anything odd after the window opens gets blamed on the Sun, so a hidden fault only shows if the board was clean first',
+              'Anything odd after the window opens gets blamed on the Sun, and a clean board first helps you tell a new fault from an old one',
               'The baseline calibrates the prediction sheet, so the peak time only holds if the C/N reading matches the sheet before onset',
               'The SLA exclusion requires a baseline record, so a clean board timestamped before the window opens is the contractual proof',
               'It matters less than usual, because the transit resets the noise floor and the pre-window baseline stops applying at onset',

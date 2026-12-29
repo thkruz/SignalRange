@@ -135,8 +135,9 @@ test('frontline S1 is played to the end with the keyboard only', async ({ page }
     const row = page.locator('.scenario-list-item[data-scenario-id="frontline-scenario1"]');
     const phase = page.locator('.selection-phase').filter({ has: row }).locator('.selection-phase-toggle');
     if ((await phase.count()) > 0 && (await phase.getAttribute('aria-expanded')) !== 'true') await keys.press(phase, 'the phase');
+    // The first mission is chosen already, so Enter on its row opens it
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
     await keys.press(row, 'the mission');
-    await keys.press(page.locator('.scenario-card[data-scenario-id="frontline-scenario1"] .btn-start'), 'Start of the card');
     await page.waitForURL(/scenarios\/frontline-scenario1$/u);
     const start = page.locator('.scene-modal .scene-start');
     await expect(start).toBeVisible({ timeout: 60000 });

@@ -384,7 +384,9 @@ export class RoomInput {
     const isClose = el.classList.contains('is-close');
     const { isShowing, isOpen } = this.question;
     const isOver = (isOpen && !this.moved_.isMoved(this.question.box)) || (isClose && this.panels_().some((panel) => !this.moved_.isMoved(panel)));
-    let panelBottom = isClose ? band.bottom : DOCK_PX;
+    // The strip is higher in a narrow window (--dock)
+    const dock = el.querySelector<HTMLElement>('.station-room-dock')?.offsetHeight || DOCK_PX;
+    let panelBottom = isClose && band.isUnder ? band.bottom : dock;
     if (isShowing && !isOpen) panelBottom += FOLDED_PX;
     else if (isOpen && !isClose) panelBottom = band.bottom + band.height;
     el.classList.toggle('is-under', band.isUnder && isOver);

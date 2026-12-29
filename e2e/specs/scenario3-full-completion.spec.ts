@@ -1186,14 +1186,13 @@ test.describe('Scenario 3 Full Completion', () => {
     await closeOpsLog(page);
     await simAdvance(page, 300);
 
-    // This objective has TWO quiz conditions but they may appear in different order.
-    // The second quiz (Purpose) appears first in the UI with letter prefixes.
-    const purposeQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz1')!;
-    await executeObjective(page, missionControlPage, purposeQuiz);
-
-    // Both status checks are required by the objective's AND condition.
+    // Two questions, asked in the order of the objective: what to log, then why it is logged
     const whatToLogQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz2')!;
     await executeObjective(page, missionControlPage, whatToLogQuiz);
+
+    // Both status checks are required by the objective's AND condition.
+    const purposeQuiz = SCENARIO_3_OBJECTIVES.find((o) => o.id === 'document-handover-event-quiz1')!;
+    await executeObjective(page, missionControlPage, purposeQuiz);
   });
 
   // ============================================================

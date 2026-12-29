@@ -129,6 +129,12 @@ test('C3 exposes a dedicated, working SDR workspace', async ({ page, missionCont
   await expect(page.getByRole('dialog', { name: 'Laptop', exact: true })).toBeVisible();
   const console = page.getByTestId('ham-sdr-console');
   await expect(console).toBeVisible();
+  // A new receiver needs its driver before SignalBench can use it
+  await page.getByTestId('ham-usb-warning').click();
+  await page.getByTestId('ham-install-driver').click();
+  await expect(page.getByText('USB SDR receiver connected')).toBeVisible();
+  await page.getByTestId('ham-console-bench').click();
+  await press(page, 'ham-bench-dev-laptop');
   await expect(console).toContainText('SignalBench');
   await page.getByTestId('ham-sdr-sdr-freq-input').fill('146.55');
   await page.getByTestId('ham-sdr-sdr-freq-enter').click();

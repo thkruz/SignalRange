@@ -338,7 +338,7 @@ html.reduce-motion .fv *, html.reduce-motion .site3d-canvas { transition: none; 
 @media (max-height: 680px) {
   .field-immersive #pcu-faceplate {padding-top:10px}
   .field-immersive #pcu-faceplate .fp-window {margin:3px 0 6px}
-  .field-immersive #pcu-verbs .fp-control {min-height:28px; padding-block:3px}
+  .field-immersive #pcu-verbs .fp-control {min-height:27px; padding-block:2px}
   .field-immersive #pcu-verbs .fp-group-row {gap:2px}
   .field-immersive #pcu-verbs .fp-group {margin-bottom:5px}
   .field-immersive #pcu-indicators:not([hidden]) {margin-bottom:6px; padding:4px 0}

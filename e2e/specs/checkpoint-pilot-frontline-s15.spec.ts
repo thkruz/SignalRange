@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { startAtCheckpoint } from '../utils/checkpoints';
-import { powerSetMode, readBatteryWh, recordsFileRequest } from '../utils/frontline-forward-helpers';
+import { powerSetMode, readBatteryWh, recordsFileRequest, recordsOpenReply } from '../utils/frontline-forward-helpers';
 import {
   advanceClock,
   collectPageProblems,
@@ -13,6 +13,7 @@ import {
   servicesTakeSample,
   startFromPrologue,
   waitForObjective,
+  waitForSiteView,
   workloadsStart,
   workloadsWaitForRun,
 } from '../utils/frontline-helpers';
@@ -40,6 +41,7 @@ test.describe('Frontline S15 from checkpoint', () => {
     await startFromPrologue(page);
     await page.waitForFunction(() => typeof (window as unknown as { __fieldStatus?: unknown }).__fieldStatus === 'function', undefined, { timeout: 60000 });
     await dismissDialogs(page);
+    await waitForSiteView(page);
     await openSiteTab(page);
 
     await test.step('[s15-preserve-package] Preserve the evidence package', async () => {
@@ -79,7 +81,8 @@ test.describe('Frontline S15 from checkpoint', () => {
         evidence: { cites: ALL },
       });
       await recordsFileRequest(page, 's15-investigation-referral');
-      await advanceClock(page, 2000);
+      await advanceClock(page, 20000);
+      await recordsOpenReply(page, 's15-request-reply', 'The source of the interruptions is still unknown.');
       await waitForObjective(page, 's15-submit-referral');
     });
 

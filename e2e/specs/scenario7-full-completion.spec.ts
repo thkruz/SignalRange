@@ -178,7 +178,7 @@ const SCENARIO_7_OBJECTIVES: Scenario7Objective[] = [
       maxAmplitude: -30,
     },
   },
-  // acquire-beacon objective has TWO status-check quizzes - Beacon Purpose appears FIRST, then Beacon Identification
+  // acquire-beacon objective has TWO status-check quizzes - Beacon Identification appears first, then Beacon Purpose
   {
     id: 'acquire-beacon-quiz1',
     title: 'Acquire Beacon - Beacon Purpose Quiz',
@@ -746,13 +746,13 @@ test.describe('Scenario 7 Full Completion', () => {
     await executeObjective(page, missionControlPage, objective);
   });
 
-  test('Objective: Acquire Beacon - Beacon Purpose Quiz', async () => {
-    const objective = SCENARIO_7_OBJECTIVES.find((o) => o.id === 'acquire-beacon-quiz1')!;
+  test('Objective: Acquire Beacon - Beacon Identification Quiz', async () => {
+    const objective = SCENARIO_7_OBJECTIVES.find((o) => o.id === 'acquire-beacon-quiz2')!;
     await executeObjective(page, missionControlPage, objective);
   });
 
-  test('Objective: Acquire Beacon - Beacon Identification Quiz', async () => {
-    const objective = SCENARIO_7_OBJECTIVES.find((o) => o.id === 'acquire-beacon-quiz2')!;
+  test('Objective: Acquire Beacon - Beacon Purpose Quiz', async () => {
+    const objective = SCENARIO_7_OBJECTIVES.find((o) => o.id === 'acquire-beacon-quiz1')!;
     await executeObjective(page, missionControlPage, objective);
   });
 

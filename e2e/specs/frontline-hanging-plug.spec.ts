@@ -39,7 +39,8 @@ const middle = (list: Array<{ x: number; y: number }>) => list[Math.floor(list.l
 const picture = (page: Page) => page.locator('#pcu-stage').screenshot();
 
 test('a pulled plug hangs on its cord, and goes back in from there', async ({ page }, info) => {
-  test.setTimeout(200_000);
+  // One reading of the whole picture takes 10 to 20 s where the 3D graphics are slow
+  test.setTimeout(420_000);
   await openFrontlineScenario(page, 8);
   await cameraStill(page);
   test.skip((await page.evaluate(() => (window as unknown as { __site3d: Hook }).__site3d.status())) !== 'ready', 'No 3D graphics or site files here');
@@ -70,6 +71,6 @@ test('a pulled plug hangs on its cord, and goes back in from there', async ({ pa
   await item(page, /^\s*Plug in/u).click();
   await expect(menu(page)).toHaveCount(0);
 
-  await expect.poll(async () => await seenOn(page, 'table-wiring'), { timeout: 30_000 }).toEqual(before);
+  await expect.poll(async () => await seenOn(page, 'table-wiring'), { timeout: 120_000 }).toEqual(before);
   await info.attach('back', { body: await picture(page), contentType: 'image/png' });
 });

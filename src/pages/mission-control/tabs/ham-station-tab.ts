@@ -138,10 +138,15 @@ export class HamStationTab {
     this.hintHost_ = h('aside', { class: 'ham-hint-strip', 'aria-label': "Riley's note" });
     this.notebook_ = h('div', { class: 'ham-notebook', id: 'ham-notebook', 'data-testid': 'ham-notebook' });
     // The close-up opens over the bench when an instrument is opened on it
-    this.scene_ = new BenchHost(this.ctx_, (sel) => {
-      this.closeup_.select(sel);
-      this.setInspecting_(!!sel);
-    });
+    this.scene_ = new BenchHost(
+      this.ctx_,
+      (sel) => {
+        this.closeup_.select(sel);
+        this.setInspecting_(!!sel);
+      },
+      // The brief window would cover the half of the bench beside the thing that is looked at
+      () => missionItemBridge.closeBrief()
+    );
     this.closeup_ = new Closeup(this.ctx_, this.scene_, devicePanels);
     this.kitTray_ = h('nav', { class: 'fk-tray ham-kit-tray', 'aria-label': 'Beside the bench' });
     for (const item of BENCH_KIT) {

@@ -3,6 +3,7 @@ import { MissionControlPage } from '../pages/mission-control.page';
 import { loadCheckpoint, startAtCheckpoint } from '../utils/checkpoints';
 import { pressControl, readUnit, sitDown, standUp, stationRoom } from '../utils/room-helpers';
 import { dismissDialogIfPresent } from '../utils/simulation-helpers';
+import { advanceUntil } from '../utils/test-clock';
 
 /**
  * NATS S12, power-up-hpa: the amplifier was left in Local. Starts from the game saved as the step opens
@@ -89,14 +90,14 @@ test.describe('S12 amplifier left in Local', () => {
     await standUpWithoutPicture(first);
     await readUnit(first, 'Redundancy controller');
     await pressControl(first, 'Remote');
-    await expect.poll(async () => (await hpaStep(first)).rows['hpa-control-set']).toBe(true);
+    await advanceUntil(first, async () => (await hpaStep(first)).rows['hpa-control-set'] === true, { message: 'the amplifier is in Remote' });
     const saved = await capture(first);
     expect((await hpaStep(first)).isCompleted).toBe(false);
     await first.context().close();
 
     const page = await open();
     await resume(page, saved);
-    await expect.poll(async () => (await hpaStep(page)).rows['hpa-control-set']).toBe(true);
+    await advanceUntil(page, async () => (await hpaStep(page)).rows['hpa-control-set'] === true, { message: 'the amplifier is still in Remote' });
     await standUpWithoutPicture(page);
     const readout = await readUnit(page, 'Redundancy controller');
     await expect(readout).toContainText('Control: Remote');
@@ -104,7 +105,7 @@ test.describe('S12 amplifier left in Local', () => {
     await sitDown(page);
     await power(page).click();
     await expect(power(page)).toBeChecked();
-    await expect.poll(async () => (await hpaStep(page)).isCompleted).toBe(true);
+    await advanceUntil(page, async () => (await hpaStep(page)).isCompleted, { message: 'the step is complete' });
     await page.context().close();
   });
 });

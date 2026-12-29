@@ -39,12 +39,32 @@ async function begin(game: Page | FrameLocator): Promise<void> {
   await expect(room).toHaveAttribute('data-seat', 'standing', { timeout: 90000 });
 }
 
+// wheel: how far back the camera goes; the wall map of Galway is close behind it. ask: without its first cable GPSDO A has no
+// antenna signal and the GPS antenna no power (two problems), and the modem has no data (one)
 const RUNS = [
-  { site: 'vt-01', mission: 'nats-scenario1', campaign: 'nats', part: 'gpsdo.A', blank: 'blank-1u.5', spot: 'GPSDO A' },
-  { site: 'gw-01', mission: 'nats-eu-scenario26', campaign: 'nats-eu', part: 'tx-modem.1', blank: 'blank-1u.13', spot: 'Transmit modem 1' },
+  {
+    site: 'vt-01',
+    mission: 'nats-scenario1',
+    campaign: 'nats',
+    part: 'gpsdo.A',
+    blank: 'blank-1u.5',
+    spot: 'GPSDO A',
+    wheel: 700,
+    ask: 'This draft has 2 connection problems. Play it anyway?',
+  },
+  {
+    site: 'gw-01',
+    mission: 'nats-eu-scenario26',
+    campaign: 'nats-eu',
+    part: 'tx-modem.1',
+    blank: 'blank-1u.13',
+    spot: 'Transmit modem 1',
+    wheel: 100,
+    ask: 'This draft has 1 connection problem. Play it anyway?',
+  },
 ];
 
-for (const { site, mission, campaign, part, blank, spot } of RUNS) {
+for (const { site, mission, campaign, part, blank, spot, wheel, ask } of RUNS) {
   test(`${mission} is played with the draft of ${site}`, async ({ page }) => {
     test.setTimeout(420000);
     await page.addInitScript(() => {
@@ -76,7 +96,7 @@ for (const { site, mission, campaign, part, blank, spot } of RUNS) {
     // The unit goes from the top of the rack to the slot of a blank panel
     await editor.getByRole('combobox', { name: 'Go to' }).selectOption('racks');
     await page.mouse.move(600, 450);
-    await page.mouse.wheel(0, 700);
+    await page.mouse.wheel(0, wheel);
     const panel = await at(page, 'screenOfPart', blank);
     await page.mouse.click(panel.x, panel.y);
     await page.keyboard.press('Delete');
@@ -150,7 +170,7 @@ for (const { site, mission, campaign, part, blank, spot } of RUNS) {
     const broken = await text(page);
     await play();
     await expect(bar).toBeVisible();
-    expect(asked.at(-1)).toBe('This draft has 1 connection problem. Play it anyway?');
+    expect(asked.at(-1)).toBe(ask);
 
     // Loading the page again in the middle ends the test run, and the mission itself has no draft
     await page.reload();

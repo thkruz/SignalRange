@@ -1,4 +1,5 @@
 import niceTasks from './nice-task-descriptions.json';
+import './last-press';
 import { fade, preloadArtwork } from './transitions';
 import './scene-modal.css';
 

@@ -56,6 +56,7 @@
     "changelog": "node scripts/changelog.mjs",
     "test:e2e": "playwright test",
     "docs:shots": "node scripts/docs-shots/run.mjs",
+    "test:round": "node scripts/e2e/full-round.mjs",
     "test:engines": "cross-env SR_ENGINES=1 E2E_STATIC=1 playwright test --workers=1",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",

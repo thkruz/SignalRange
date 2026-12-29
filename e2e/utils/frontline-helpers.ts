@@ -334,7 +334,7 @@ export async function openFrontlineScenario(page: Page, n: number): Promise<void
 }
 
 /** The full view comes when the 3D scene is ready. Without 3D graphics the painted site with its kit tray stays, and nothing is waited for. */
-async function waitForSiteView(page: Page): Promise<void> {
+export async function waitForSiteView(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
       const status = (window as unknown as { __site3d?: { status(): string } }).__site3d?.status();

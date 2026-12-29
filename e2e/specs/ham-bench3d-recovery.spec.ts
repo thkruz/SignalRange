@@ -183,7 +183,7 @@ test('the bench keeps its parts, its place on the page and a clear view while it
           const sum = { walkingFrames: 0, tagWhileWalking: 0, hintWhileWalking: 0 };
           let frames = 0;
           const look = (): void => {
-            if ((window as unknown as { __bench3d: Bench3dHook }).__bench3d.walking()) {
+            if ((window as unknown as { __bench3d: { stage(): { isWalking(): boolean } } }).__bench3d.stage().isWalking()) {
               sum.walkingFrames++;
               if ((document.querySelector('.pv-tag') as HTMLElement).checkVisibility()) sum.tagWhileWalking++;
               sum.hintWhileWalking += document.querySelectorAll('.pp-menu-hint').length;
@@ -240,6 +240,11 @@ test('the bench keeps its parts, its place on the page and a clear view while it
   await dismissDialogIfPresent(page);
   await click(page, 'ham-bench-dev-laptop');
   await expect(page.getByTestId('ham-sdr-console')).toBeVisible();
+  // A new receiver needs its driver before SignalBench can use it
+  await page.getByTestId('ham-usb-warning').click();
+  await page.getByTestId('ham-install-driver').click();
+  await expect(page.getByText('USB SDR receiver connected')).toBeVisible();
+  await page.getByTestId('ham-console-bench').click();
   await tuneRadio(page, 'sdr', 146.55);
   await openStationTab(page, mc);
   await up(page);

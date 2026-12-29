@@ -176,6 +176,25 @@ body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-continue-btn {
   font-size: 18px;
 }
 
+/* A short window (SHORT_PX in band.ts): the answers get more room, so that the question stays under the unit it asks about */
+@media (height < 620px) {
+  body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-modal-content {
+    grid-template-columns: 1fr 2fr;
+    padding: 6px 12px;
+  }
+
+  body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-question {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  body.in-rooms[data-room-seat='standing'] #quiz-modal .quiz-option-btn {
+    padding: 4px 10px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+}
+
 /* A question that was closed waits here, clear of the papers, the watch and the unit */
 body.in-rooms[data-room-seat='standing'] .pending-quiz-indicator {
   top: 76px;

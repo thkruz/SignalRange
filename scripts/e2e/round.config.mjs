@@ -1,6 +1,9 @@
 // The browser part of the full test round (scripts/e2e/full-round.mjs starts it). It tests one finished build and never an older server.
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import base from '../../playwright.config.ts';
+
+// An import of the .ts file fails here ("Cannot use import statement outside a module"); Playwright translates what is required
+const base = createRequire(import.meta.url)('../../playwright.config.ts').default;
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const need = (name) => {

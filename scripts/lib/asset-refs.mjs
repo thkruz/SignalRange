@@ -2,7 +2,7 @@
  * What the source code says about files under public/: shared by the card
  * manifest, the asset audit and the VO manifest. Text matching only, no dependencies.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 export const AUDIO_FILE = /\.(?:mp3|ogg|wav|m4a)$/iu;
@@ -16,8 +16,8 @@ export function listFiles(dir, skip = () => false) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
     if (skip(entry.name)) return [];
-    // A linked directory reports as neither file nor directory
-    return entry.isDirectory() || (entry.isSymbolicLink() && !/\.[a-z0-9]+$/iu.test(entry.name)) ? listFiles(full, skip) : [full];
+    // A link reports as neither file nor directory, and Linux links programs without an extension: look at what it points to
+    return entry.isDirectory() || (entry.isSymbolicLink() && statSync(full, { throwIfNoEntry: false })?.isDirectory()) ? listFiles(full, skip) : [full];
   });
 }
 

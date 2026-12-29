@@ -133,11 +133,14 @@ describe('FmReceiverAudio', () => {
   it('reloads the worklet if module evaluation did not register the processor', async () => {
     const ctx = fakeContext();
     const opts = { context: ctx as unknown as AudioContext, workletUrl: 'bad.js', volumeSource: null };
-    vi.stubGlobal('AudioWorkletNode', class {
-      constructor() {
-        throw new Error('processor missing');
+    vi.stubGlobal(
+      'AudioWorkletNode',
+      class {
+        constructor() {
+          throw new Error('processor missing');
+        }
       }
-    });
+    );
     await expect(FmReceiverAudio.start(source, {}, opts)).rejects.toThrow('processor missing');
     vi.stubGlobal('AudioWorkletNode', FakeNode);
     await FmReceiverAudio.start(source, {}, { ...opts, workletUrl: 'fixed.js' });

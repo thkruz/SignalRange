@@ -84,11 +84,13 @@ const browser =
   process.env.SR_E2E_BROWSER ||
   ['Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe', 'BraveSoftware/Brave-Browser/Application/brave.exe']
     .flatMap((file) => programs.map((folder) => path.join(folder, file)))
+    .concat(process.platform === 'linux' ? ['/usr/bin/google-chrome-stable', '/usr/bin/microsoft-edge-stable', '/usr/bin/brave-browser'] : [])
     .find((file) => fs.existsSync(file));
 if (!browser) stop('No installed Chrome, Edge or Brave was found. Set SR_E2E_BROWSER to the program file.');
 
 const { chromium } = await import('@playwright/test');
-const probe = await chromium.launch({ executablePath: browser, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const angle = process.env.SR_E2E_ANGLE || (process.platform === 'win32' ? 'd3d11' : 'vulkan');
+const probe = await chromium.launch({ executablePath: browser, args: [`--use-angle=${angle}`, '--enable-gpu', '--ignore-gpu-blocklist'] });
 const page = await probe.newPage();
 const graphics = await page.evaluate(() => {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -223,6 +225,7 @@ const start = async (name, group, files) => {
     SR_ROUND_OUT: base,
     SR_ROUND_PROJECT: group.project ?? 'chromium',
     SR_E2E_BROWSER: browser,
+    SR_E2E_ANGLE: angle,
     ...(group.engines ? { SR_ENGINES: '1' } : {}),
     ...group.env,
   });

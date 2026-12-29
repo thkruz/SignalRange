@@ -32,7 +32,7 @@ export default {
           use: {
             ...project.use,
             actionTimeout: 20000,
-            launchOptions: { executablePath: need('SR_E2E_BROWSER'), args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] },
+            launchOptions: { executablePath: need('SR_E2E_BROWSER'), args: [`--use-angle=${need('SR_E2E_ANGLE')}`, '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] },
           },
         })),
   webServer: {

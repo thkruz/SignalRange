@@ -2,6 +2,7 @@
 // audio clock.
 //   node scripts/sdr-probes/run.mjs [--seconds 600] [--dsp js|wasm|wasm-simd] [--isolated] [--browser brave|edge] [--out dir] [--name x]
 import { chromium } from '@playwright/test';
+import { prepareProfile } from './prepare-profile.mjs';
 import { serve } from './server.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -13,7 +14,7 @@ const browserName = arg('browser', 'brave');
 const srv = await serve(port, isolated, outDir);
 const launch = browserName === 'edge' ? { channel: 'msedge' } : { executablePath: 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe' };
 const profile = arg('profile', `${outDir}/profile-${browserName}`);
-const context = await chromium.launchPersistentContext(profile, { ...launch, headless: false, args: ['--autoplay-policy=no-user-gesture-required', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
+const context = await chromium.launchPersistentContext(prepareProfile(profile), { ...launch, headless: false, args: ['--autoplay-policy=no-user-gesture-required', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 const browser = context;
 let code = 1;
 try {

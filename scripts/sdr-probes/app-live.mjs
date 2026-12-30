@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
+import { prepareProfile } from './prepare-profile.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('@playwright/test');
@@ -35,7 +36,7 @@ const proxy = createServer((req, res) => {
 });
 await new Promise((r) => proxy.listen(port, '127.0.0.1', r));
 
-const context = await chromium.launchPersistentContext(`${outDir}/profile-brave`, {
+const context = await chromium.launchPersistentContext(prepareProfile(`${outDir}/profile-brave`), {
   executablePath: 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
   headless: false,
   viewport: { width: 1366, height: 768 },

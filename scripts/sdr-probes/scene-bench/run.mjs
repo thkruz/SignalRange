@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { cpus, loadavg } from 'node:os';
 import { chromium } from '@playwright/test';
+import { prepareProfile } from '../prepare-profile.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
 const rep = arg('rep', '1');
@@ -31,7 +32,7 @@ const srv = createServer((req, res) => {
   } catch { res.writeHead(404).end(); }
 });
 await new Promise((r) => srv.listen(port, '127.0.0.1', r));
-const context = await chromium.launchPersistentContext(`${out}/profile`, {
+const context = await chromium.launchPersistentContext(prepareProfile(`${out}/profile`), {
   executablePath: 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
   headless: false,
   args: ['--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],

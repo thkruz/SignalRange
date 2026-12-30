@@ -337,3 +337,8 @@
 @media (max-width: 768px) {
   .oauth-btn__icon { margin-left: var(--user-account-spacing-lg); }
 }
+
+/* The box is capped at 70% of the screen height, so scroll what does not fit. */
+#modal-login .draggable-box__content {
+  overflow-y: auto;
+}

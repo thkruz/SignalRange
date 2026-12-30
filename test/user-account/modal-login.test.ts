@@ -41,6 +41,7 @@ vi.mock('@app/user-account/auth', () => ({
 }));
 
 import { Mock, vi } from 'vitest';
+import { Auth } from '../../src/user-account/auth';
 import { ModalLogin } from '../../src/user-account/modal-login';
 
 describe('ModalLogin', () => {
@@ -60,6 +61,43 @@ describe('ModalLogin', () => {
     it('should throw when using new after getInstance', () => {
       ModalLogin.getInstance();
       expect(() => new (ModalLogin as unknown as new () => ModalLogin)()).toThrow('Use getInstance() instead of new.');
+    });
+  });
+
+  describe('email news choice at signup', () => {
+    type Internals = { boxEl: HTMLElement; renderEmailForm(): string; signUp_(e: string, p: string): Promise<boolean>; updateAuthModeUI_(): void; isSignUpMode_: boolean };
+    const openForm = () => {
+      const modal = ModalLogin.getInstance() as unknown as Internals;
+
+      modal.boxEl = document.createElement('div');
+      modal.boxEl.innerHTML = modal.renderEmailForm();
+      (Auth.signUp as Mock).mockResolvedValue({ user: null, error: null });
+
+      return { modal, box: modal.boxEl.querySelector<HTMLInputElement>('#auth-email-optin')! };
+    };
+
+    it('starts unchecked and sends false when the user leaves it alone', async () => {
+      const { modal, box } = openForm();
+
+      expect(box.checked).toBe(false);
+      await modal.signUp_('a@example.com', 'secret1');
+      expect(Auth.signUp).toHaveBeenCalledWith('a@example.com', 'secret1', { emailNotifications: false });
+    });
+
+    it('sends true when the user checks it', async () => {
+      const { modal, box } = openForm();
+
+      box.checked = true;
+      await modal.signUp_('a@example.com', 'secret1');
+      expect(Auth.signUp).toHaveBeenCalledWith('a@example.com', 'secret1', { emailNotifications: true });
+    });
+
+    it('is hidden when signing in', () => {
+      const { modal, box } = openForm();
+
+      modal.isSignUpMode_ = false;
+      modal.updateAuthModeUI_();
+      expect(box.closest('label')!.style.display).toBe('none');
     });
   });
 
@@ -371,7 +409,7 @@ describe('ModalLogin', () => {
 
       await (modal as any).handleSignUp('test@example.com', 'password123');
 
-      expect(mockAuth.signUp).toHaveBeenCalledWith('test@example.com', 'password123', {});
+      expect(mockAuth.signUp).toHaveBeenCalledWith('test@example.com', 'password123', { emailNotifications: false });
       expect(mockHideEl).toHaveBeenCalled();
     });
 

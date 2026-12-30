@@ -132,6 +132,11 @@ export class ModalLogin extends DraggableModal {
             />
           </div>
 
+          <label id="auth-email-optin-row" class="auth-form__optin">
+            <input type="checkbox" id="auth-email-optin" />
+            <span>Email me occasional news from SignalRange and KeepTrack. Unsubscribe at any time.</span>
+          </label>
+
           <div id="auth-error" class="auth-form__error"></div>
 
           <div class="auth-form__actions">
@@ -202,7 +207,11 @@ export class ModalLogin extends DraggableModal {
     const toggleText = this.getElement('auth-toggle-text') as HTMLSpanElement;
     const toggleLink = this.getElement('auth-toggle-link') as HTMLAnchorElement;
     const passwordInput = this.getElement('auth-password') as HTMLInputElement;
+    const emailOptinRow = this.getElement('auth-email-optin-row');
 
+    if (emailOptinRow) {
+      emailOptinRow.style.display = this.isSignUpMode_ ? '' : 'none';
+    }
     if (submitBtn) {
       submitBtn.textContent = this.isSignUpMode_ ? 'Sign Up' : 'Sign In';
     }
@@ -349,7 +358,9 @@ export class ModalLogin extends DraggableModal {
   }
 
   private async signUp_(email: string, password: string): Promise<boolean> {
-    const initialProfile: UserProfile = {};
+    const emailOptin = this.getElement('auth-email-optin') as HTMLInputElement | null;
+    // The database copies this choice to users.email_notifications.
+    const initialProfile: UserProfile = { emailNotifications: emailOptin?.checked ?? false };
     const { error } = await Auth.signUp(email, password, initialProfile);
 
     if (error) {

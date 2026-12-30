@@ -518,7 +518,7 @@ export class UserDataService {
       organization: apiProfile.organization || null,
       branch: apiProfile.branch || null,
       rank: apiProfile.rank || null,
-      emailNotifications: apiProfile.email_notifications ?? apiProfile.emailNotifications ?? true,
+      emailNotifications: apiProfile.email_notifications ?? apiProfile.emailNotifications ?? false,
       createdAt: apiProfile.created_at || apiProfile.createdAt || new Date().toISOString(),
       updatedAt: apiProfile.updated_at || apiProfile.updatedAt || new Date().toISOString(),
     };

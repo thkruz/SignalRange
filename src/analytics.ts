@@ -79,7 +79,8 @@ export class Analytics {
     const choice = Analytics.readChoice_();
     if (choice === 'granted') {
       Analytics.loadGtag_();
-    } else if (choice === null) {
+    } else if (choice === null && !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) {
+      // Global Privacy Control already says no, so those visitors are not asked. signalrange.space/privacy can still turn it on.
       Analytics.bannerWanted_ = true;
       Analytics.syncBannerWithRoute_(location.pathname);
     }
@@ -159,8 +160,8 @@ export class Analytics {
     banner.setAttribute('aria-label', 'Privacy choice');
     banner.style.cssText =
       BANNER_POSITION_CSS +
-      'padding:12px;border-radius:8px;background:#111827;color:#f3f4f6;border:1px solid #374151;' +
-      'font:13px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4)';
+      'padding:12px;border-radius:2px;background:#2e2e2e;color:#e0e0e0;border:1px solid #444444;border-top:3px solid #ba160c;' +
+      'font-size:13px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.4)';
 
     const text = document.createElement('p');
     text.style.cssText = 'margin:0 0 12px';
@@ -172,7 +173,7 @@ export class Analytics {
     link.target = '_blank';
     link.rel = 'noopener';
     link.textContent = 'Privacy policy';
-    link.style.cssText = 'color:#93c5fd;text-decoration:underline';
+    link.style.cssText = 'color:#ffffff;text-decoration:underline;text-decoration-color:#ba160c;text-decoration-thickness:2px;text-underline-offset:3px';
     text.appendChild(link);
 
     const row = document.createElement('div');
@@ -185,7 +186,7 @@ export class Analytics {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
-      button.style.cssText = 'min-width:96px;padding:8px 16px;border-radius:6px;border:1px solid #9ca3af;background:#1f2937;color:#f3f4f6;font:inherit;cursor:pointer';
+      button.style.cssText = 'min-width:96px;padding:8px 16px;border-radius:2px;border:1px solid #8f8f8f;background:#222222;color:#ffffff;font:inherit;cursor:pointer';
       button.addEventListener('click', () => {
         Analytics.writeChoice_(choice);
         if (choice === 'granted') {

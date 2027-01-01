@@ -83,6 +83,17 @@ describe('Analytics consent', () => {
     expect(banner()).toBeNull();
   });
 
+  it('does not ask or load anything when the browser sends Global Privacy Control', async () => {
+    Object.defineProperty(navigator, 'globalPrivacyControl', { configurable: true, get: () => true });
+    const { Analytics, EventBus, Events } = await loadModules();
+    Analytics.init();
+    EventBus.getInstance().emit(Events.ROUTE_CHANGED, { path: '/' });
+    delete (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl;
+
+    expect(gtagScript()).toBeNull();
+    expect(banner()).toBeNull();
+  });
+
   it('declining stores the choice and never loads gtag.js', async () => {
     const { Analytics, EventBus, Events } = await loadModules();
     Analytics.init();
